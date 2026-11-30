@@ -305,24 +305,6 @@
         "lineCount": 1
       },
       {
-        "rule": "invalid-argument-type",
-        "startColumn": 36,
-        "endColumn": 39,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 42,
-        "endColumn": 45,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 40,
-        "endColumn": 43,
-        "lineCount": 1
-      },
-      {
         "rule": "invalid-explicit-return",
         "startColumn": 15,
         "endColumn": 20,

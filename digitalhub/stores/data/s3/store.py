@@ -124,20 +124,22 @@ class S3Store(Store):
         # Destination handling
         key = self._get_key(dst)
 
+        # A list with one file is a single file, as for the log path built
+        # by build_log_path_from_source
+        if isinstance(src, list) and len(src) == 1:
+            src = src[0]
+
         # Source handling (files list, dir or single file)
-        src_is_list = isinstance(src, list)
-        if not src_is_list:
-            self._check_local_src(src)
-            src_is_dir = Path(src).is_dir()
-        else:
+        if isinstance(src, list):
             for s in src:
                 self._check_local_src(s)
             src_is_dir = False
-            if len(src) == 1:
-                src = src[0]
+        else:
+            self._check_local_src(src)
+            src_is_dir = Path(src).is_dir()
 
-        # If source is a directory, destination must be a partition
-        if (src_is_dir or src_is_list) and not dst.endswith("/"):
+        # If source is a list of files or a directory, destination must be a partition
+        if (src_is_dir or isinstance(src, list)) and not dst.endswith("/"):
             raise StoreError(
                 "If source is a list of files or a directory, "
                 "destination must be a partition, e.g. 's3://bucket/partition/'"
@@ -146,13 +148,13 @@ class S3Store(Store):
         # S3 client
         client, bucket = self._check_factory(dst)
 
+        # List of files
+        if isinstance(src, list):
+            return self._upload_file_list(src, key, client, bucket, keep_dir_structure=keep_dir_structure)
+
         # Directory
         if src_is_dir:
             return self._upload_dir(src, key, client, bucket)
-
-        # List of files
-        elif src_is_list:
-            return self._upload_file_list(src, key, client, bucket, keep_dir_structure=keep_dir_structure)
 
         # Single file
         return self._upload_single_file(src, key, client, bucket)

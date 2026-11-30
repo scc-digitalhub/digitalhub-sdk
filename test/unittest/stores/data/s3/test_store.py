@@ -71,6 +71,27 @@ def test_upload_file_list_keeps_relative_structure_without_absolute_prefixes(tmp
     ]
 
 
+@pytest.mark.parametrize(
+    ("dst", "key"),
+    [
+        ("s3://bucket/project/artifact/name/id/data.csv", "project/artifact/name/id/data.csv"),
+        ("s3://bucket/target/", "target/data.csv"),
+    ],
+)
+def test_upload_list_with_one_file_is_a_single_file(tmp_path, dst: str, key: str) -> None:
+    file = tmp_path / "data.csv"
+    file.write_text("data")
+    store = object.__new__(S3Store)
+    store._upload_file = Mock()
+    client = Mock()
+    store._check_factory = Mock(return_value=(client, "bucket"))
+
+    paths = store.upload([str(file)], dst)
+
+    assert paths == [(key, "data.csv")]
+    store._upload_file.assert_called_once_with(str(file), key, client, "bucket")
+
+
 def test_download_file_wraps_botocore_errors(tmp_path) -> None:
     client = Mock()
     error = EndpointConnectionError(endpoint_url="https://s3.example")
