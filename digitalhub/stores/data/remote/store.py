@@ -66,7 +66,7 @@ class RemoteStore(Store):
         file_format: str | None = None,
         engine: str | None = None,
         **kwargs,
-    ) -> Dataframe:  # type: ignore
+    ) -> Dataframe:
         """
         Read DataFrame from path.
         """

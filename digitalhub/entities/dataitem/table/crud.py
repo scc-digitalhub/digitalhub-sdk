@@ -35,7 +35,7 @@ class SourceTypes(Enum):
 
 def _eval_source(
     source: SourcesOrListOfSources | None = None,
-    data: Dataframe | None = None,  # type: ignore
+    data: Dataframe | None = None,
     sql: str | None = None,
 ) -> str:
     if sum(value is not None for value in (source, data, sql)) != 1:
@@ -50,7 +50,7 @@ def _eval_source(
 def log_table(
     project: str,
     source: SourcesOrListOfSources | None = None,
-    data: Dataframe | None = None,  # type: ignore
+    data: Dataframe | None = None,
     sql: str | None = None,
     name: str | None = None,
     drop_existing: bool = False,

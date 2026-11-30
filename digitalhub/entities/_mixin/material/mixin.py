@@ -32,13 +32,13 @@ class MaterialMixin(ExtensionsMixin):
 
     @refresh_decorator
     @contextmanager
-    def as_file(self) -> Generator[list[str], None, None]:
+    def as_file(self) -> Generator[str, None, None]:
         """Temporarily download the entity's files.
 
         Returns
         -------
-        Generator[list[str], None, None]
-            Context manager yielding paths to downloaded files.
+        Generator[str, None, None]
+            Context manager yielding the local path of the downloaded files.
         """
         with ContextEntityMaterialProcessor().as_file(self) as files:
             yield files

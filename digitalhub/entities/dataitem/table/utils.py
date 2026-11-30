@@ -26,7 +26,7 @@ def read_data_sample(
     read_df_params: dict | None = None,
     engine: str | None = None,
     project: str | None = None,
-) -> Dataframe:  # type: ignore
+) -> Dataframe:
     """
     Evaluate and load data from source or return provided data.
 
@@ -65,7 +65,7 @@ def read_data_sample(
 def process_data_kwargs(
     project: str,
     name: str,
-    data: Dataframe,  # type: ignore
+    data: Dataframe,
     path: str | None = None,
     source: SourcesOrListOfSources | None = None,
     filename: str | None = None,
@@ -179,7 +179,7 @@ def process_sql_kwargs(
 
 def post_process(
     obj: Dataitem,
-    data: Dataframe,  # type: ignore
+    data: Dataframe,
 ) -> Dataitem:
     """
     Post-process dataitem object with additional metadata and previews.

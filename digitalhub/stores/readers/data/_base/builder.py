@@ -15,13 +15,13 @@ if typing.TYPE_CHECKING:
 
 
 class ReaderBuilder:
-    ENGINE: str = None
-    DATAFRAME_CLASS: Dataframe = None  # type: ignore
+    ENGINE: str
+    DATAFRAME_CLASS: Dataframe
 
     def __init__(self):
-        if self.ENGINE is None:
+        if getattr(self, "ENGINE", None) is None:
             raise BuilderError("ENGINE must be set.")
-        if self.DATAFRAME_CLASS is None:
+        if getattr(self, "DATAFRAME_CLASS", None) is None:
             raise BuilderError("DATAFRAME_CLASS must be set.")
 
     @abstractmethod

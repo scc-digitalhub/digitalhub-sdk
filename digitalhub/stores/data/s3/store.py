@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
 from tempfile import SpooledTemporaryFile
-from typing import Any, BinaryIO
+from typing import IO, Any
 from urllib.parse import urlparse
 
 import boto3
@@ -207,7 +207,7 @@ class S3Store(Store):
         file_format: str | None = None,
         engine: str | None = None,
         **kwargs,
-    ) -> Dataframe:  # type: ignore
+    ) -> Dataframe:
         """
         Read DataFrame from path.
         """
@@ -296,7 +296,7 @@ class S3Store(Store):
         dst_pth: Path,
         client: S3Client,
         bucket: str,
-    ) -> list[str]:
+    ) -> None:
         """
         Download files from S3 partition.
         """
@@ -309,7 +309,7 @@ class S3Store(Store):
         key: str,
         client: S3Client,
         bucket: str,
-    ) -> Generator[BinaryIO, None, None]:
+    ) -> Generator[IO[bytes], None, None]:
         """
         Download fileobject from S3 partition.
         """
@@ -337,9 +337,9 @@ class S3Store(Store):
         """
         # Get list of files
         src_pth = Path(src)
-        files = [i for i in src_pth.rglob("*") if i.is_file()]
+        files = [str(i) for i in src_pth.rglob("*") if i.is_file()]
 
-        relative_paths = [file.relative_to(src_pth).as_posix() for file in files]
+        relative_paths = [Path(file).relative_to(src_pth).as_posix() for file in files]
         keys = [f"{dst}{relative_path}" for relative_path in relative_paths]
 
         # Upload files
@@ -387,7 +387,7 @@ class S3Store(Store):
         dst: str,
         client: S3Client,
         bucket: str,
-    ) -> str:
+    ) -> list[tuple[str, str]]:
         """
         Upload a single file to storage.
         """

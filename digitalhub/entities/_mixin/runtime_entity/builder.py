@@ -22,9 +22,9 @@ class RuntimeEntityBuilder:
     Helper builder for executable entities and their task/run mapping.
     """
 
-    EXECUTABLE_KIND: str = None
-    TASKS_KINDS: list[KindAction] = None
-    RUN_KINDS: list[KindAction] = None
+    EXECUTABLE_KIND: str
+    TASKS_KINDS: list[KindAction]
+    RUN_KINDS: list[KindAction]
     VALIDATE_RUNTIME_ATTRIBUTES = True
 
     def _validate_runtime_attributes(self) -> None:
@@ -35,7 +35,7 @@ class RuntimeEntityBuilder:
             return
 
         for attr_name in ["EXECUTABLE_KIND", "TASKS_KINDS", "RUN_KINDS"]:
-            if getattr(self, attr_name) is None:
+            if getattr(self, attr_name, None) is None:
                 raise EntityError(f"{attr_name} must be set")
 
         for attr_name in ["TASKS_KINDS", "RUN_KINDS"]:

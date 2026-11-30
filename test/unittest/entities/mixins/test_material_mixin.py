@@ -57,13 +57,13 @@ def test_as_file_downloads_to_store_temp_directory_and_cleans_up(monkeypatch) ->
 
     def download(_src, dst):
         download_dirs.append(dst)
-        return [str(dst / "file.txt")]
+        return str(dst)
 
     store.download.side_effect = download
     monkeypatch.setattr(context_material, "get_store", Mock(return_value=store))
 
     with entity.as_file() as result:
-        assert result == [str(download_dirs[0] / "file.txt")]
+        assert result == str(download_dirs[0])
         assert download_dirs[0].is_dir()
 
     assert not download_dirs[0].exists()

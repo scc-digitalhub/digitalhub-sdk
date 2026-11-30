@@ -39,6 +39,6 @@ class RelationshipValidator(BaseModel):
 
     model_config = ConfigDict(use_enum_values=True)
 
-    type_: str = Field(default=None, alias="type")
-    source: str = None
-    dest: str = None
+    type_: str | None = Field(default=None, alias="type")
+    source: str | None = None
+    dest: str | None = None

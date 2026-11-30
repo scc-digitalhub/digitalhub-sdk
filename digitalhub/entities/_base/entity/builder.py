@@ -28,23 +28,16 @@ class EntityBuilder(ABC):
     """
 
     # Class variables
-    ENTITY_TYPE: str = None
-    ENTITY_CLASS: type[BaseEntity] = None
-    ENTITY_SPEC_CLASS: type[Spec] = None
-    ENTITY_STATUS_CLASS: type[Status] = None
-    ENTITY_KIND: str = None
+    ENTITY_TYPE: str
+    ENTITY_CLASS: type[BaseEntity]
+    ENTITY_SPEC_CLASS: type[Spec]
+    ENTITY_STATUS_CLASS: type[Status]
+    ENTITY_KIND: str
 
     def __init__(self) -> None:
-        if self.ENTITY_TYPE is None:
-            raise BuilderError("ENTITY_TYPE must be set")
-        if self.ENTITY_CLASS is None:
-            raise BuilderError("ENTITY_CLASS must be set")
-        if self.ENTITY_SPEC_CLASS is None:
-            raise BuilderError("ENTITY_SPEC_CLASS must be set")
-        if self.ENTITY_STATUS_CLASS is None:
-            raise BuilderError("ENTITY_STATUS_CLASS must be set")
-        if self.ENTITY_KIND is None:
-            raise BuilderError("ENTITY_KIND must be set")
+        for name in ("ENTITY_TYPE", "ENTITY_CLASS", "ENTITY_SPEC_CLASS", "ENTITY_STATUS_CLASS", "ENTITY_KIND"):
+            if getattr(self, name, None) is None:
+                raise BuilderError(f"{name} must be set")
 
         validate_runtime_attributes: Callable[[], None] | None = getattr(self, "_validate_runtime_attributes", None)
         if validate_runtime_attributes is not None:

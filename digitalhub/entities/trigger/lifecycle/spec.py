@@ -19,5 +19,5 @@ class TriggerSpecLifecycle(TriggerSpec):
     key: str | None = Field(pattern=regexp)
     """Entity key."""
 
-    states: list[str] = None
+    states: list[str] | None = None
     """List of entity states."""

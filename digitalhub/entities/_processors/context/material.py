@@ -92,7 +92,7 @@ class ContextEntityMaterialProcessor:
         )
 
     @contextmanager
-    def as_file(self, obj: MaterialProtocol) -> Generator[list[str], None, None]:
+    def as_file(self, obj: MaterialProtocol) -> Generator[str, None, None]:
         """Temporarily download an entity's material into a local directory."""
         store = get_store(obj.spec.path, obj.project)
         with TemporaryDirectory() as temp_dir:

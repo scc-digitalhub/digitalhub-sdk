@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import builtins
 import typing
 from collections.abc import Callable
 from typing import Any, Generic, TypeVar, cast
@@ -63,7 +64,8 @@ class ContextEntityCRUD(Generic[EntityT]):
             reader(**read_kwargs),
         )
 
-    def get_versions(self, identifier: str, project: str | None = None) -> list[EntityT]:
+    # In the class body ``list`` is the method below: annotations use the builtin.
+    def get_versions(self, identifier: str, project: str | None = None) -> builtins.list[EntityT]:
         return cast(
             list[EntityT],
             ContextEntityCRUDProcessor().read_context_entity_versions(
@@ -73,7 +75,7 @@ class ContextEntityCRUD(Generic[EntityT]):
             ),
         )
 
-    def list(self, project: str, **filters: Any) -> list[EntityT]:
+    def list(self, project: str, **filters: Any) -> builtins.list[EntityT]:
         return cast(
             list[EntityT],
             ContextEntityCRUDProcessor().list_context_entities(

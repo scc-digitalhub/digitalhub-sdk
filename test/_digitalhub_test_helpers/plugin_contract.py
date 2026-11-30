@@ -131,8 +131,10 @@ def _check_package_builders(module: ModuleType, registered: dict[str, type], pro
         for _, cls in inspect.getmembers(package_module, inspect.isclass):
             if cls.__module__ != package_module.__name__ or not issubclass(cls, EntityBuilder):
                 continue
-            if cls.ENTITY_KIND is not None and registered.get(cls.ENTITY_KIND) is not cls:
-                problems.append(f"builder {cls.__qualname__} for kind '{cls.ENTITY_KIND}' is not registered")
+            # Base builders of a package declare no kind.
+            kind = getattr(cls, "ENTITY_KIND", None)
+            if kind is not None and registered.get(kind) is not cls:
+                problems.append(f"builder {cls.__qualname__} for kind '{kind}' is not registered")
 
 
 def _check_kinds(kinds: type[Enum] | Iterable[str], registered: dict[str, type], problems: list[str]) -> None:

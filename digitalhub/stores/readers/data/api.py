@@ -38,7 +38,7 @@ def get_reader_by_engine(engine: str | None = None) -> DataframeReader:
         raise ReaderError(msg)
 
 
-def get_reader_by_object(obj: Dataframe) -> DataframeReader:  # type: ignore
+def get_reader_by_object(obj: Dataframe) -> DataframeReader:
     """
     Get Dataframe reader by object.
 
@@ -60,7 +60,7 @@ def get_reader_by_object(obj: Dataframe) -> DataframeReader:  # type: ignore
         raise ReaderError(msg)
 
 
-def get_supported_dataframes() -> list[Dataframe]:  # type: ignore
+def get_supported_dataframes() -> list[Dataframe]:
     """
     Get supported dataframes.
 

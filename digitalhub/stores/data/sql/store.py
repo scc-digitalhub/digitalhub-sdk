@@ -145,7 +145,7 @@ class SqlStore(Store):
         file_format: str | None = None,
         engine: str | None = None,
         **kwargs,
-    ) -> Dataframe:  # type: ignore
+    ) -> Dataframe:
         """
         Read a DataFrame from a SQL table.
         """

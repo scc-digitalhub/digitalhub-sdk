@@ -47,7 +47,7 @@ class ReaderFactory:
     def build(
         self,
         engine: str | None = None,
-        dataframe: Dataframe | None = None,  # type: ignore
+        dataframe: Dataframe | None = None,
         **kwargs,
     ) -> DataframeReader:
         """
@@ -88,7 +88,7 @@ class ReaderFactory:
         """
         return list(self._builders.keys())
 
-    def list_supported_dataframes(self) -> list[Dataframe]:  # type: ignore
+    def list_supported_dataframes(self) -> list[Dataframe]:
         """
         List supported dataframes.
 

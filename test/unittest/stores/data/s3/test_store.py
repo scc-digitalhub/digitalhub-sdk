@@ -38,7 +38,7 @@ def test_upload_dir_uses_posix_relative_keys(tmp_path) -> None:
     paths = store._upload_dir(str(source), "target/", client, "bucket")
 
     assert paths == [("target/nested/data.csv", "nested/data.csv")]
-    store._upload_file.assert_called_once_with(file, "target/nested/data.csv", client, "bucket")
+    store._upload_file.assert_called_once_with(str(file), "target/nested/data.csv", client, "bucket")
 
 
 def test_upload_file_list_keeps_relative_structure_without_absolute_prefixes(tmp_path) -> None:

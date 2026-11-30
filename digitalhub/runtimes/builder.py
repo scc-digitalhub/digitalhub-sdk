@@ -21,13 +21,13 @@ class RuntimeBuilder:
     Runtime implementation to build.
     """
 
-    RUNTIME_CLASS: Runtime = None
+    RUNTIME_CLASS: type[Runtime]
 
     def __init__(self) -> None:
         """
         Initialize a RuntimeBuilder instance.
         """
-        if self.RUNTIME_CLASS is None:
+        if getattr(self, "RUNTIME_CLASS", None) is None:
             raise BuilderError("RUNTIME_CLASS must be set")
 
     def build(self, project: str, *args, **kwargs) -> Runtime:
