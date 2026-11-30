@@ -69,7 +69,7 @@ class RunProcessor:
         try:
             try:
                 run._setup_execution()
-                status = runtime_factory.build_runtime(run.kind, run.project).run(run.to_dict())
+                status = runtime_factory.build_runtime(run.kind, run.project).run(run)
             except Exception as error:
                 self.crud_processor.refresh_context_entity(run)
                 run.status.message = str(error)

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import typing
+from typing import Any
 
 from digitalhub.utils.exceptions import BuilderError
 
@@ -21,7 +22,8 @@ class RuntimeBuilder:
     Runtime implementation to build.
     """
 
-    RUNTIME_CLASS: type[Runtime]
+    # Any: each runtime declares the spec of its runs.
+    RUNTIME_CLASS: type[Runtime[Any]]
 
     def __init__(self) -> None:
         """

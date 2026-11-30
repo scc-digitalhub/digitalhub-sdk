@@ -7,7 +7,9 @@ from __future__ import annotations
 import typing
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Generic
+
+from typing_extensions import TypeVar
 
 from digitalhub.context.api import get_context
 from digitalhub.entities._commons.keys import EntityRef
@@ -18,10 +20,15 @@ from digitalhub.utils.logger.logger import get_logger
 if typing.TYPE_CHECKING:
     from pathlib import Path
 
+    from digitalhub.entities.run._base.entity import Run
+    from digitalhub.entities.run._base.spec import RunSpec
+
 logger = get_logger(__name__)
 
+RunSpecT = TypeVar("RunSpecT", bound="RunSpec", default="RunSpec")
 
-class Runtime(ABC):
+
+class Runtime(ABC, Generic[RunSpecT]):
     """
     Base Runtime class for executing tasks in the DigitalHub platform.
 
@@ -30,6 +37,9 @@ class Runtime(ABC):
     can translate the representation of a given execution as expressed
     in the run into an actual execution operation performed via
     libraries, code, external tools etc.
+
+    A runtime declares the spec of the runs it executes, for example
+    ``Runtime[RunSpecDbtRun]``.
     """
 
     def __init__(self, project: str) -> None:
@@ -60,16 +70,26 @@ class Runtime(ABC):
         }
 
     @abstractmethod
-    def run(self, run: dict) -> dict:
+    def run(self, run: Run[RunSpecT]) -> dict:
         """
-        Execute run task based on the run specification.
+        Execute a run.
+
+        Parameters
+        ----------
+        run : Run
+            The run to execute, with its spec built.
+
+        Returns
+        -------
+        dict
+            Status of the executed run.
         """
 
     ##############################
     # Private methods
     ##############################
 
-    def _validate_task(self, run: dict) -> str:
+    def _validate_task(self, run: Run) -> str:
         """
         Check if task is allowed by validating against allowed actions.
 
@@ -78,8 +98,8 @@ class Runtime(ABC):
 
         Parameters
         ----------
-        run : dict
-            Run object dictionary.
+        run : Run
+            The run to execute.
 
         Returns
         -------
@@ -87,8 +107,8 @@ class Runtime(ABC):
             The validated action name to execute.
         """
         try:
-            task_kind = EntityRef.parse(run["spec"]["task"]).kind
-        except (KeyError, ValueError):
+            task_kind = EntityRef.parse(run.spec.task).kind
+        except ValueError:
             msg = "Malformed run spec."
             logger.exception(msg)
             raise RuntimeError(msg)
