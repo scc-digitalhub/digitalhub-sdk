@@ -18,6 +18,7 @@ from digitalhub.stores.readers.data.polars.utils import (
     serialize_deserialize_preview,
 )
 from digitalhub.utils.data_utils import TableSchema, check_preview_size, finalize_preview, prepare_data, prepare_preview
+from digitalhub.utils.enums import FileExtensions
 from digitalhub.utils.exceptions import ReaderError
 
 
@@ -90,7 +91,7 @@ class DataframeReaderPolars(DataframeReader):
         **kwargs,
     ) -> None:
         """
-        Write DataFrame.
+        Write DataFrame, as parquet unless another extension is given.
 
         Parameters
         ----------
@@ -99,10 +100,12 @@ class DataframeReaderPolars(DataframeReader):
         dst : str | BytesIO
             The destination of the dataframe.
         extension : str | None
-            The extension of the file.
+            The extension of the file. Defaults to parquet.
         **kwargs : dict
             Keyword arguments.
         """
+        if extension is None:
+            extension = FileExtensions.PARQUET.value
         write_function = map_write_function(extension)
         try:
             write_function(df, dst, **kwargs)

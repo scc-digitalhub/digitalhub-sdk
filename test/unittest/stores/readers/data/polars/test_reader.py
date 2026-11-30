@@ -24,3 +24,16 @@ def test_write_table_uses_schema_in_target_table_name(schema: str | None, target
         connection=engine,
         if_table_exists="replace",
     )
+
+
+def test_write_df_writes_parquet_without_extension() -> None:
+    pl = pytest.importorskip("polars")
+    from io import BytesIO
+
+    from digitalhub.stores.readers.data.polars.reader import DataframeReaderPolars
+
+    dst = BytesIO()
+    DataframeReaderPolars().write_df(pl.DataFrame({"a": [1, 2]}), dst)
+
+    dst.seek(0)
+    assert pl.read_parquet(dst)["a"].to_list() == [1, 2]

@@ -24,3 +24,17 @@ def test_read_df_preserves_pandas_value_error() -> None:
 
     assert isinstance(error.value.__cause__, ValueError)
     assert "Usecols do not match" in str(error.value)
+
+
+def test_write_df_writes_parquet_without_extension() -> None:
+    pd = pytest.importorskip("pandas")
+    pytest.importorskip("pyarrow")
+    from io import BytesIO
+
+    from digitalhub.stores.readers.data.pandas.reader import DataframeReaderPandas
+
+    dst = BytesIO()
+    DataframeReaderPandas().write_df(pd.DataFrame({"a": [1, 2]}), dst)
+
+    dst.seek(0)
+    assert pd.read_parquet(dst)["a"].tolist() == [1, 2]

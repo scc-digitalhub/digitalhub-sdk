@@ -69,7 +69,7 @@ class DataitemTable(Dataitem[DataitemSpecTable, DataitemStatus]):
         df : Any
             DataFrame to write.
         extension : str
-            Extension of the file (supported parquet and csv).
+            Extension of the file (supported parquet and csv). Defaults to parquet.
         **kwargs : dict
             Keyword arguments passed to the write_df function.
 

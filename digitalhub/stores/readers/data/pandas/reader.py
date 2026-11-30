@@ -105,7 +105,7 @@ class DataframeReaderPandas(DataframeReader):
         **kwargs,
     ) -> None:
         """
-        Write DataFrame as parquet.
+        Write DataFrame, as parquet unless another extension is given.
 
         Parameters
         ----------
@@ -113,9 +113,13 @@ class DataframeReaderPandas(DataframeReader):
             The dataframe to write.
         dst : str | BytesIO
             The destination of the dataframe.
+        extension : str | None
+            The extension of the file. Defaults to parquet.
         **kwargs : dict
             Keyword arguments.
         """
+        if extension is None:
+            extension = FileExtensions.PARQUET.value
         if "index" not in kwargs:
             kwargs["index"] = False
         try:
