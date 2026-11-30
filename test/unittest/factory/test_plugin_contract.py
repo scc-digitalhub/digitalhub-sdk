@@ -75,6 +75,16 @@ class OrphanBuilder(FunctionBuilder):
     ENTITY_KIND = "fake-orphan"
 """
 
+# The family above, with a shortcut for its function.
+FAMILY_WITH_SHORTCUT = "from .crud import new_function_fake\n" + FAMILY.replace(
+    "from digitalhub.plugins import (\n", "from digitalhub.plugins import (\n    CrudPlugin,\n"
+).replace("base=FunctionBuilder)", "base=FunctionBuilder, shortcuts=(CrudPlugin(new_function_fake),))")
+
+CRUD = '''\
+def new_function_fake(project: str, name: str) -> None:
+    """Create a fake function."""
+'''
+
 MakePackage = Callable[..., str]
 
 
@@ -89,13 +99,14 @@ def make_package(tmp_path: Path, monkeypatch) -> MakePackage:
         runtime_builder: str = "runtimes:Builder",
         extra: dict[str, str] | None = None,
         entry_point: bool = True,
+        family: str = FAMILY,
     ) -> str:
         name = f"fake_runtime_{next(_package_ids)}"
         created.append(name)
         sources = {
             "__init__.py": f"from {name}.entities import entity_plugins\n",
             "runtimes.py": RUNTIME,
-            "entities/family.py": FAMILY.replace("RUNTIME_BUILDER", repr(f"{name}.{runtime_builder}")),
+            "entities/family.py": family.replace("RUNTIME_BUILDER", repr(f"{name}.{runtime_builder}")),
             "entities/__init__.py": (
                 f"from {name}.entities.family import fake\n\n"
                 f"entity_plugins = tuple(plugin for plugin in fake.plugins() if plugin.kind in {registered!r})\n"
@@ -221,3 +232,22 @@ def test_a_package_without_entry_point_is_reported(make_package: MakePackage) ->
 
     with pytest.raises(AssertionError, match="no entry point in the 'digitalhub.runtimes' group"):
         check_plugin_package(package, kinds=ALL_KINDS)
+
+
+def test_shortcuts_must_be_exported_by_the_package(make_package: MakePackage) -> None:
+    package = make_package(family=FAMILY_WITH_SHORTCUT, extra={"entities/crud.py": CRUD})
+
+    with pytest.raises(AssertionError, match="shortcut 'new_function_fake' is not exported by the package"):
+        check_plugin_package(package)
+
+
+def test_exported_shortcuts_pass(make_package: MakePackage) -> None:
+    package = make_package(
+        family=FAMILY_WITH_SHORTCUT,
+        extra={
+            "entities/crud.py": CRUD,
+            "__init__.py": "from .entities import entity_plugins\nfrom .entities.crud import new_function_fake\n",
+        },
+    )
+
+    check_plugin_package(package)

@@ -371,20 +371,6 @@
         "lineCount": 1
       }
     ],
-    "digitalhub/entities/dataitem/croissant/crud.py": [
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 11,
-        "endColumn": 19,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 11,
-        "endColumn": 5,
-        "lineCount": 13
-      }
-    ],
     "digitalhub/entities/dataitem/croissant/utils.py": [
       {
         "rule": "invalid-assignment",
@@ -414,12 +400,6 @@
       },
       {
         "rule": "invalid-argument-type",
-        "startColumn": 32,
-        "endColumn": 35,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
         "startColumn": 38,
         "endColumn": 42,
         "lineCount": 1
@@ -428,12 +408,6 @@
         "rule": "invalid-argument-type",
         "startColumn": 16,
         "endColumn": 20,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 32,
-        "endColumn": 35,
         "lineCount": 1
       },
       {
@@ -447,12 +421,6 @@
         "startColumn": 16,
         "endColumn": 23,
         "lineCount": 1
-      },
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 19,
-        "endColumn": 13,
-        "lineCount": 11
       }
     ],
     "digitalhub/entities/dataitem/table/entity.py": [

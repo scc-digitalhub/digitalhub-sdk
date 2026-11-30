@@ -15,7 +15,7 @@ from digitalhub.utils.file_utils import eval_local_source
 from digitalhub.utils.uri_utils import SqlSchemes, has_sql_scheme
 
 if typing.TYPE_CHECKING:
-    from digitalhub.entities.dataitem._base.entity import Dataitem
+    from digitalhub.entities.dataitem.table.entity import DataitemTable
     from digitalhub.stores.data.sql.store import SqlStore
     from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
 
@@ -178,9 +178,9 @@ def process_sql_kwargs(
 
 
 def post_process(
-    obj: Dataitem,
+    obj: DataitemTable,
     data: Dataframe,
-) -> Dataitem:
+) -> DataitemTable:
     """
     Post-process dataitem object with additional metadata and previews.
 
@@ -190,7 +190,7 @@ def post_process(
 
     Parameters
     ----------
-    obj : Dataitem
+    obj : DataitemTable
         The dataitem object to post-process and enhance.
     data : Dataframe
         The data object used to generate previews and extract
@@ -198,7 +198,7 @@ def post_process(
 
     Returns
     -------
-    Dataitem
+    DataitemTable
         The enhanced dataitem object with updated status information
         and saved changes.
     """

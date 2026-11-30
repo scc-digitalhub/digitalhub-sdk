@@ -52,6 +52,8 @@ def check_plugin_package(
       module must still define the class;
     - a module of the package imports a private core module
       (``digitalhub.<...>._<...>``) instead of ``digitalhub.plugins``;
+    - a shortcut is not exported by the package: ``dh.<name>`` resolves it at
+      runtime, so editors and type checkers see its types only there;
     - no entry point in the ``digitalhub.runtimes`` group loads the package's
       ``entity_plugins``, so the core would not find the runtime.
 
@@ -85,6 +87,7 @@ def check_plugin_package(
     _check_families(registered, problems)
     _check_runtime_builders(module, plugins, problems)
     _check_private_imports(module, problems)
+    _check_exported_shortcuts(module, plugins, problems)
     _check_entry_point(module, plugins, problems)
 
     if problems:
@@ -229,6 +232,13 @@ def _check_private_imports(module: ModuleType, problems: list[str]) -> None:
                     if parts[0] == "digitalhub" and any(part.startswith("_") for part in parts[1:]):
                         location = f"{path.relative_to(Path(root).parent)}:{node.lineno}"
                         problems.append(f"{location} imports the private core module '{name}'; use digitalhub.plugins")
+
+
+def _check_exported_shortcuts(module: ModuleType, plugins: tuple[EntityPlugin, ...], problems: list[str]) -> None:
+    for plugin in plugins:
+        for shortcut in plugin.shortcuts:
+            if getattr(module, shortcut.name, None) is not shortcut.function:
+                problems.append(f"shortcut '{shortcut.name}' is not exported by the package")
 
 
 def _check_entry_point(module: ModuleType, plugins: tuple[EntityPlugin, ...], problems: list[str]) -> None:

@@ -134,7 +134,7 @@ def log_croissant(
         dataitem.metadata.labels = metadata[2]
     dataitem.update()
 
-    return dataitem
+    return typing.cast("DataitemCroissant", dataitem)
 
 
 def register_croissant(
@@ -194,7 +194,7 @@ def register_croissant(
     )
     ```
     """
-    return register_base_dataitem(
+    dataitem = register_base_dataitem(
         project=project,
         source=source,
         entity_kind=EntityKinds.DATAITEM_CROISSANT.value,
@@ -207,3 +207,4 @@ def register_croissant(
         extensions=extensions,
         **kwargs,
     )
+    return typing.cast("DataitemCroissant", dataitem)

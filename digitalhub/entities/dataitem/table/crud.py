@@ -23,7 +23,7 @@ from digitalhub.utils.enums import FileExtensions
 from digitalhub.utils.generic_utils import slugify_string
 
 if typing.TYPE_CHECKING:
-    from digitalhub.entities.dataitem._base.entity import Dataitem
+    from digitalhub.entities.dataitem.table.entity import DataitemTable
     from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
 
 
@@ -63,7 +63,7 @@ def log_table(
     version: str | None = None,
     schema: dict | None = None,
     **kwargs,
-) -> Dataitem:
+) -> DataitemTable:
     """
     Log a dataitem table to the project.
 
@@ -103,7 +103,7 @@ def log_table(
 
     Returns
     -------
-    Dataitem
+    DataitemTable
         Created table dataitem entity with uploaded files.
 
     Examples
@@ -178,7 +178,7 @@ def log_table(
                 labels=labels,
                 **kwargs,
             )
-            return post_process(obj, data)
+            return post_process(typing.cast("DataitemTable", obj), data)
         case SourceTypes.DATA.value:
             filename = slugify_string(name) + f".{FileExtensions.PARQUET.value}"
             kwargs = process_data_kwargs(
@@ -206,7 +206,7 @@ def log_table(
                 labels=labels,
                 **kwargs,
             )
-            return post_process(obj, data)
+            return post_process(typing.cast("DataitemTable", obj), data)
         case SourceTypes.SQL.value:
             kwargs = process_sql_kwargs(
                 name,
@@ -215,7 +215,7 @@ def log_table(
                 project=project,
                 **kwargs,
             )
-            return ContextEntityMaterialProcessor().create_material_entity(
+            obj = ContextEntityMaterialProcessor().create_material_entity(
                 sql=sql,
                 project=project,
                 name=name,
@@ -226,6 +226,7 @@ def log_table(
                 labels=labels,
                 **kwargs,
             )
+            return typing.cast("DataitemTable", obj)
         case _:
             raise ValueError("Invalid data source type.")
 
@@ -242,7 +243,7 @@ def register_table(
     extensions: list[dict] | None = None,
     schema: dict | None = None,
     **kwargs,
-) -> Dataitem:
+) -> DataitemTable:
     """
     Register a table dataitem entity for an existing source.
 
@@ -273,7 +274,7 @@ def register_table(
 
     Returns
     -------
-    Dataitem
+    DataitemTable
         Registered table dataitem entity.
 
     Examples
@@ -296,7 +297,7 @@ def register_table(
     )
     ```
     """
-    return register_base_dataitem(
+    dataitem = register_base_dataitem(
         project=project,
         source=source,
         entity_kind=EntityKinds.DATAITEM_TABLE.value,
@@ -310,3 +311,4 @@ def register_table(
         schema=schema,
         **kwargs,
     )
+    return typing.cast("DataitemTable", dataitem)
