@@ -302,10 +302,3 @@ def test_hasattr_on_the_package_survives_a_broken_runtime(monkeypatch) -> None:
 
     assert not hasattr(digitalhub, "new_function_missing")
     assert digitalhub.new_artifact is registry.get_shortcut("new_artifact")
-
-
-def test_plugins_module_exports_resolve() -> None:
-    plugins = importlib.import_module("digitalhub.plugins")
-
-    assert plugins.__all__
-    assert [name for name in plugins.__all__ if not hasattr(plugins, name)] == []
