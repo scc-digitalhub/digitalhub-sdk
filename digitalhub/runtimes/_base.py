@@ -4,14 +4,19 @@
 
 from __future__ import annotations
 
+import typing
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from typing import Any
 
+from digitalhub.context.api import get_context
 from digitalhub.entities._commons.keys import EntityRef
 from digitalhub.factory.entity import entity_factory
 from digitalhub.utils.exceptions import EntityError
 from digitalhub.utils.logger.logger import get_logger
+
+if typing.TYPE_CHECKING:
+    from pathlib import Path
 
 logger = get_logger(__name__)
 
@@ -94,6 +99,24 @@ class Runtime(ABC):
             msg = f"Task {task_kind} not allowed."
             logger.exception(msg)
             raise RuntimeError(msg)
+
+    def _working_dir(self, name: str) -> Path:
+        """
+        Get a working directory of the runtime, in the root of the project context.
+
+        Parameters
+        ----------
+        name : str
+            Name of the directory, created if missing.
+
+        Returns
+        -------
+        Path
+            The directory.
+        """
+        path = get_context(self.project).root / name
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
     @staticmethod
     def _execute(func: Callable, *args, **kwargs) -> Any:
