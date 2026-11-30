@@ -56,3 +56,14 @@ def test_read_df_empty_directory_raises_store_error(tmp_path) -> None:
         store.read_df(str(directory))
 
     reader.concat_dfs.assert_not_called()
+
+
+def test_get_file_info_leaves_out_files_whose_metadata_cannot_be_read(tmp_path) -> None:
+    file = tmp_path / "a.csv"
+    file.write_text("data")
+
+    infos = LocalStore().get_file_info(
+        str(tmp_path), [(str(file), "a.csv"), (str(tmp_path / "missing.csv"), "missing.csv")]
+    )
+
+    assert [info["path"] for info in infos] == ["a.csv"]

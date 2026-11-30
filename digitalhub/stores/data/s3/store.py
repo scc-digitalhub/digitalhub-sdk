@@ -178,7 +178,7 @@ class S3Store(Store):
         paths: list[tuple[str, str]],
     ) -> list[dict]:
         """
-        Method to get file metadata.
+        Method to get file metadata. Files whose metadata cannot be read are left out.
         """
         client, bucket = self._check_factory(root)
 
@@ -195,7 +195,8 @@ class S3Store(Store):
 
             # Get file info
             info = get_file_info_from_s3(src_path, metadata)
-            infos.append(info)
+            if info is not None:
+                infos.append(info)
 
         return infos
 

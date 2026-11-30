@@ -219,25 +219,11 @@
         "lineCount": 6
       }
     ],
-    "digitalhub/stores/data/local/store.py": [
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 15,
-        "endColumn": 85,
-        "lineCount": 1
-      }
-    ],
     "digitalhub/stores/data/s3/store.py": [
       {
         "rule": "missing-attribute",
         "startColumn": 17,
         "endColumn": 35,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 15,
-        "endColumn": 20,
         "lineCount": 1
       }
     ],

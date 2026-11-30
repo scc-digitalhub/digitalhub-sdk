@@ -30,9 +30,10 @@ class LocalStore(Store):
         paths: list[tuple[str, str]],
     ) -> list[dict]:
         """
-        Method to get file metadata.
+        Method to get file metadata. Files whose metadata cannot be read are left out.
         """
-        return [get_file_info_from_local(path, src_path) for path, src_path in paths]
+        infos = (get_file_info_from_local(path, src_path) for path, src_path in paths)
+        return [info for info in infos if info is not None]
 
     ##############################
     # Datastore methods

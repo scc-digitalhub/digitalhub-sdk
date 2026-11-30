@@ -1,3 +1,4 @@
+from datetime import datetime
 from io import BytesIO
 from unittest.mock import Mock, call
 
@@ -127,6 +128,19 @@ def test_get_file_info_wraps_client_errors() -> None:
         store.get_file_info("s3://bucket/", [("s3://bucket/key", "key")])
 
     assert raised.value.__cause__ is error
+
+
+def test_get_file_info_leaves_out_files_whose_metadata_cannot_be_read() -> None:
+    store = object.__new__(S3Store)
+    client = Mock()
+    # The second object has no ETag, so its file info cannot be built.
+    metadata = {"ContentLength": 4, "ETag": '"abc"', "ContentType": "text/csv", "LastModified": datetime(2026, 1, 1)}
+    client.head_object.side_effect = [metadata, {**metadata, "ETag": None}]
+    store._check_factory = Mock(return_value=(client, "bucket"))
+
+    infos = store.get_file_info("s3://bucket/", [("s3://bucket/a.csv", "a.csv"), ("s3://bucket/b.csv", "b.csv")])
+
+    assert [info["path"] for info in infos] == ["a.csv"]
 
 
 def test_check_factory_wraps_bucket_access_errors() -> None:
