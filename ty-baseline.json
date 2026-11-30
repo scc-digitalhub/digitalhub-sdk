@@ -251,26 +251,6 @@
         "lineCount": 1
       }
     ],
-    "digitalhub/stores/data/remote/store.py": [
-      {
-        "rule": "lost-keyword-for-regular-parameter",
-        "startColumn": 8,
-        "endColumn": 12,
-        "lineCount": 6
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 41,
-        "endColumn": 45,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 30,
-        "endColumn": 34,
-        "lineCount": 1
-      }
-    ],
     "digitalhub/stores/data/s3/store.py": [
       {
         "rule": "missing-attribute",

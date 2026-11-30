@@ -1,11 +1,14 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
 
+import pytest
+
 import digitalhub.stores.data.remote.store as remote_store_module
 import digitalhub.stores.session as session_module
 from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.data.remote.store import RemoteStore
 from digitalhub.stores.session import Session
+from digitalhub.utils.exceptions import StoreError
 
 
 def test_download_file_skips_head_and_streams_response(monkeypatch, tmp_path) -> None:
@@ -49,3 +52,10 @@ def test_download_file_uses_the_timeout_of_the_session(monkeypatch, tmp_path) ->
     object.__new__(RemoteStore)._download_file("https://example.com/file", tmp_path / "file", overwrite=False)
 
     assert get.call_args.kwargs["timeout"] == 7
+
+
+def test_read_df_rejects_a_list_of_urls() -> None:
+    store = object.__new__(RemoteStore)
+
+    with pytest.raises(StoreError, match="single URL"):
+        store.read_df(["https://example.com/a.csv", "https://example.com/b.csv"])

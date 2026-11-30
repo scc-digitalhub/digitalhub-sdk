@@ -10,6 +10,7 @@ import requests
 
 from digitalhub.stores.client.common.config import get_client_config
 from digitalhub.stores.data._base.store import Store
+from digitalhub.utils.exceptions import StoreError
 from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
 
 
@@ -25,7 +26,7 @@ class RemoteStore(Store):
 
     def download(
         self,
-        root: str,
+        src: str,
         dst: Path,
         overwrite: bool = False,
     ) -> str:
@@ -44,7 +45,7 @@ class RemoteStore(Store):
         self._check_overwrite(dst, overwrite)
         self._build_path(dst)
 
-        return self._download_file(root, dst, overwrite)
+        return self._download_file(src, dst, overwrite)
 
     def get_file_info(
         self,
@@ -68,8 +69,10 @@ class RemoteStore(Store):
         **kwargs,
     ) -> Dataframe:
         """
-        Read DataFrame from path.
+        Read DataFrame from path. A remote path is a single URL.
         """
+        if isinstance(path, list):
+            raise StoreError("Remote store reads a single URL, not a list of sources.")
         reader = self._get_reader(engine)
         extension = self._head_extension(path, file_format)
         return reader.read_df(path, extension, **kwargs)
