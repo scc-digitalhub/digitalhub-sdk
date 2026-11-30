@@ -4,12 +4,19 @@
 
 from __future__ import annotations
 
+from typing_extensions import TypeVar
+
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._mixin.runtime_entity.builder import RuntimeEntityBuilder
 from digitalhub.entities._mixin.versioned.builder import VersionedBuilder
+from digitalhub.entities.function._base.entity import Function
+
+# A runtime builder that builds its own function class declares it, for
+# example ``FunctionBuilder[FunctionFlower]``.
+FunctionT_co = TypeVar("FunctionT_co", bound=Function, default=Function, covariant=True)
 
 
-class FunctionBuilder(VersionedBuilder, RuntimeEntityBuilder):
+class FunctionBuilder(VersionedBuilder[FunctionT_co], RuntimeEntityBuilder):
     """
     Function builder.
     """

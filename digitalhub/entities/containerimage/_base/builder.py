@@ -4,17 +4,13 @@
 
 from __future__ import annotations
 
-import typing
-
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._mixin.versioned.builder import VersionedBuilder
+from digitalhub.entities.containerimage._base.entity import Containerimage
 from digitalhub.utils.exceptions import EntityError
 
-if typing.TYPE_CHECKING:
-    from digitalhub.entities.containerimage._base.entity import Containerimage
 
-
-class ContainerimageBuilder(VersionedBuilder):
+class ContainerimageBuilder(VersionedBuilder[Containerimage]):
     """
     Containerimage builder.
     """

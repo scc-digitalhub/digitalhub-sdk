@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._mixin.material.builder import MaterialBuilder
+from digitalhub.entities.dataitem._base.entity import Dataitem
 
 
-class DataitemBuilder(MaterialBuilder):
+class DataitemBuilder(MaterialBuilder[Dataitem]):
     """
     Dataitem builder.
     """

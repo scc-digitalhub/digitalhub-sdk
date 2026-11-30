@@ -4,15 +4,11 @@
 
 from __future__ import annotations
 
-import typing
-
+from digitalhub.entities._base.context.builder import ContextEntityT_co
 from digitalhub.entities._base.entity.builder import EntityBuilder
 
-if typing.TYPE_CHECKING:
-    from digitalhub.entities._base.context.entity import ContextEntity
 
-
-class VersionedBuilder(EntityBuilder):
+class VersionedBuilder(EntityBuilder[ContextEntityT_co]):
     """
     Helper builder for entities with versioned identity fields.
     """
@@ -29,7 +25,7 @@ class VersionedBuilder(EntityBuilder):
         labels: list[str] | None = None,
         embedded: bool = False,
         **kwargs,
-    ) -> ContextEntity:
+    ) -> ContextEntityT_co:
         """
         Create a new object.
 

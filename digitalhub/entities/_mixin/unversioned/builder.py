@@ -4,10 +4,11 @@
 
 from __future__ import annotations
 
+from digitalhub.entities._base.context.builder import ContextEntityT_co
 from digitalhub.entities._base.entity.builder import EntityBuilder
 
 
-class UnversionedBuilder(EntityBuilder):
+class UnversionedBuilder(EntityBuilder[ContextEntityT_co]):
     """
     Helper builder for entities whose name is derived from the identifier.
     """

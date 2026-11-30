@@ -7,6 +7,9 @@ from __future__ import annotations
 import typing
 from abc import ABC, abstractmethod
 from collections.abc import Callable
+from typing import Generic
+
+from typing_extensions import TypeVar
 
 from digitalhub.entities._base.metadata.entity import Metadata
 from digitalhub.entities._constructors.metadata import build_metadata
@@ -21,15 +24,21 @@ if typing.TYPE_CHECKING:
     from digitalhub.entities._base.entity.spec import Spec
     from digitalhub.entities._base.entity.status import Status
 
+# Entity a builder builds. Each entity type builder declares it once, for
+# example ``ContainerimageBuilder(VersionedBuilder[Containerimage])``; the
+# builders generated from ``BuilderDef`` inherit it. Covariant, so that every
+# builder is an ``EntityBuilder``.
+EntityT_co = TypeVar("EntityT_co", bound="BaseEntity", default="BaseEntity", covariant=True)
 
-class EntityBuilder(ABC):
+
+class EntityBuilder(ABC, Generic[EntityT_co]):
     """
     Builder class for building entities.
     """
 
     # Class variables
     ENTITY_TYPE: str
-    ENTITY_CLASS: type[BaseEntity]
+    ENTITY_CLASS: type[EntityT_co]
     ENTITY_SPEC_CLASS: type[Spec]
     ENTITY_STATUS_CLASS: type[Status]
     ENTITY_KIND: str
@@ -73,19 +82,19 @@ class EntityBuilder(ABC):
         """
         return build_status(self.ENTITY_STATUS_CLASS, **kwargs)
 
-    def build_entity(self, **kwargs) -> BaseEntity:
+    def build_entity(self, **kwargs) -> EntityT_co:
         """
         Build entity object.
         """
         return self.ENTITY_CLASS(**kwargs)
 
     @abstractmethod
-    def build(self, *args, **kwargs) -> BaseEntity:
+    def build(self, *args, **kwargs) -> EntityT_co:
         """
         Build whole entity.
         """
 
-    def from_dict(self, obj: dict) -> BaseEntity:
+    def from_dict(self, obj: dict) -> EntityT_co:
         """
         Build whole entity from dictionary.
 

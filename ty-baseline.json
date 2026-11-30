@@ -65,12 +65,6 @@
     ],
     "digitalhub/entities/_mixin/versioned/builder.py": [
       {
-        "rule": "invalid-explicit-return",
-        "startColumn": 15,
-        "endColumn": 9,
-        "lineCount": 9
-      },
-      {
         "rule": "invalid-argument-type",
         "startColumn": 36,
         "endColumn": 51,
@@ -158,14 +152,6 @@
         "rule": "invalid-argument-type",
         "startColumn": 42,
         "endColumn": 45,
-        "lineCount": 1
-      }
-    ],
-    "digitalhub/entities/containerimage/_base/builder.py": [
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 15,
-        "endColumn": 72,
         "lineCount": 1
       }
     ],
@@ -259,14 +245,6 @@
         "lineCount": 1
       }
     ],
-    "digitalhub/entities/log/_base/builder.py": [
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 15,
-        "endColumn": 9,
-        "lineCount": 10
-      }
-    ],
     "digitalhub/entities/log/_base/entity.py": [
       {
         "rule": "invalid-argument-type",
@@ -276,12 +254,6 @@
       }
     ],
     "digitalhub/entities/project/_base/builder.py": [
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 15,
-        "endColumn": 9,
-        "lineCount": 8
-      },
       {
         "rule": "invalid-argument-type",
         "startColumn": 36,
@@ -357,36 +329,12 @@
         "lineCount": 1
       }
     ],
-    "digitalhub/entities/run/_base/builder.py": [
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 15,
-        "endColumn": 9,
-        "lineCount": 10
-      }
-    ],
     "digitalhub/entities/run/_base/processor.py": [
       {
         "rule": "invalid-explicit-return",
         "startColumn": 15,
         "endColumn": 41,
         "lineCount": 1
-      }
-    ],
-    "digitalhub/entities/secret/_base/builder.py": [
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 15,
-        "endColumn": 107,
-        "lineCount": 1
-      }
-    ],
-    "digitalhub/entities/task/_base/builder.py": [
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 15,
-        "endColumn": 9,
-        "lineCount": 8
       }
     ],
     "digitalhub/factory/crud.py": [

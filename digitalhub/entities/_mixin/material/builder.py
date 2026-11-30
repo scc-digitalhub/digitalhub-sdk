@@ -6,15 +6,15 @@ from __future__ import annotations
 
 import typing
 
+from digitalhub.entities._base.context.builder import ContextEntityT_co
 from digitalhub.entities._mixin.versioned.builder import VersionedBuilder
 from digitalhub.utils.exceptions import EntityError
 
 if typing.TYPE_CHECKING:
-    from digitalhub.entities._base.context.entity import ContextEntity
     from digitalhub.entities._mixin.material.protocol import MaterialProtocol
 
 
-class MaterialBuilder(VersionedBuilder):
+class MaterialBuilder(VersionedBuilder[ContextEntityT_co]):
     """
     Builder of the material entities: artifact, dataitem and model.
     """
@@ -28,7 +28,7 @@ class MaterialBuilder(VersionedBuilder):
         path: str | None = None,
         extensions: list[dict] | None = None,
         **kwargs,
-    ) -> ContextEntity:
+    ) -> ContextEntityT_co:
         """
         Create a new object.
 

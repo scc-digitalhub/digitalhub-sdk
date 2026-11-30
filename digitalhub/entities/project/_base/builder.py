@@ -11,7 +11,7 @@ from digitalhub.entities.project._base.entity import Project
 from digitalhub.entities.project._base.spec import ProjectSpec
 
 
-class ProjectProjectBuilder(EntityBuilder):
+class ProjectProjectBuilder(EntityBuilder[Project]):
     """
     ProjectProject builder.
     """

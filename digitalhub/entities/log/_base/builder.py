@@ -11,7 +11,7 @@ from digitalhub.entities.log._base.entity import Log
 from digitalhub.entities.log._base.spec import LogSpec
 
 
-class LogLogBuilder(EntityBuilder):
+class LogLogBuilder(EntityBuilder[Log]):
     """
     LogLogBuilder builder.
     """

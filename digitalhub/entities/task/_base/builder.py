@@ -4,18 +4,14 @@
 
 from __future__ import annotations
 
-import typing
-
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._commons.keys import EntityRef
 from digitalhub.entities._mixin.runtime_entity.builder import EntityError, RuntimeEntityBuilder
 from digitalhub.entities._mixin.unversioned.builder import UnversionedBuilder
-
-if typing.TYPE_CHECKING:
-    from digitalhub.entities.task._base.entity import Task
+from digitalhub.entities.task._base.entity import Task
 
 
-class TaskBuilder(UnversionedBuilder, RuntimeEntityBuilder):
+class TaskBuilder(UnversionedBuilder[Task], RuntimeEntityBuilder):
     """
     Task builder.
     """
@@ -33,26 +29,6 @@ class TaskBuilder(UnversionedBuilder, RuntimeEntityBuilder):
     ) -> Task:
         """
         Create a new object.
-
-        Parameters
-        ----------
-        project : str
-            Project name.
-        kind : str
-            Kind the object.
-        uuid : str
-            ID of the object.
-        name : str
-            Name stored in entity metadata.
-        labels : list[str]
-            List of labels.
-        **kwargs : dict
-            Spec keyword arguments.
-
-        Returns
-        -------
-        Task
-            Object instance.
         """
         if self.VALIDATE_RUNTIME_ATTRIBUTES:
             fnc = kwargs.get("function", None)
@@ -84,11 +60,6 @@ class TaskBuilder(UnversionedBuilder, RuntimeEntityBuilder):
     def _check_kind_validity(self, executable: str) -> None:
         """
         Check kind validity.
-
-        Parameters
-        ----------
-        executable : str
-            Executable string.
         """
         exec_kind = EntityRef.parse(executable).kind
         if self.EXECUTABLE_KIND != exec_kind:
