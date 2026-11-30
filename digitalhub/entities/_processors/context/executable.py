@@ -21,7 +21,7 @@ from digitalhub.entities.task._base.processor import TaskProcessor
 from digitalhub.entities.trigger._base.entity import Trigger
 from digitalhub.factory.entity import entity_factory
 from digitalhub.utils.exceptions import EntityAlreadyExistsError, EntityError, EntityNotExistsError
-from digitalhub.utils.io_utils import read_yaml
+from digitalhub.utils.io_utils import read_yaml_documents
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._mixin.executable.protocol import ExecutableProtocol
@@ -285,22 +285,15 @@ class ContextEntityExecutableProcessor:
         if (file is None) == (key is None):
             raise ValueError("Provide key or file, not both or none.")
 
+        # A file holds the executable followed by its tasks
         if file is not None:
-            dict_obj: dict | list[dict] = read_yaml(file)
+            exec_dict, *tsk_dicts = read_yaml_documents(file)
         else:
-            dict_obj: dict = self.crud_processor.read_context_entity(key).to_dict()
-
-        if isinstance(dict_obj, list):
-            exec_dict = dict_obj[0]
-            exec_dict["status"] = {}
+            exec_dict = self.crud_processor.read_context_entity(key).to_dict()
             tsk_dicts = []
-            for item in dict_obj[1:]:
-                item["status"] = {}
-                tsk_dicts.append(item)
-        else:
-            exec_dict = dict_obj
-            exec_dict["status"] = {}
-            tsk_dicts = []
+        exec_dict["status"] = {}
+        for item in tsk_dicts:
+            item["status"] = {}
 
         if context is None:
             context = exec_dict["project"]
@@ -334,13 +327,8 @@ class ContextEntityExecutableProcessor:
         self,
         file: str,
     ) -> ExecutableProtocol:
-        dict_obj: dict | list[dict] = read_yaml(file)
-        if isinstance(dict_obj, list):
-            exec_dict = dict_obj[0]
-            tsk_dicts = dict_obj[1:]
-        else:
-            exec_dict = dict_obj
-            tsk_dicts = []
+        # The executable followed by its tasks
+        exec_dict, *tsk_dicts = read_yaml_documents(file)
 
         entity_type = EntityKey.parse(exec_dict["key"]).entity_type
         obj: ExecutableProtocol = entity_factory.build_entity_from_dict(exec_dict, entity_type=entity_type)

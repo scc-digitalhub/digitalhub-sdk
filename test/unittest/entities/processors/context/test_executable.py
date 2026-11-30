@@ -391,7 +391,7 @@ def test_import_executable_reads_file_resets_id_and_imports_tasks(monkeypatch) -
     processor.import_tasks = Mock()
     monkeypatch.setattr(
         executable_module,
-        "read_yaml",
+        "read_yaml_documents",
         Mock(
             return_value=[
                 {"project": "project", "key": "store://project/function/function/function:entity-id"},
@@ -418,7 +418,7 @@ def test_import_executable_updates_project_and_identity(monkeypatch) -> None:
     processor.import_tasks = Mock()
     monkeypatch.setattr(
         executable_module,
-        "read_yaml",
+        "read_yaml_documents",
         Mock(
             return_value=[
                 {"project": "project", "key": "store://project/function/function/function:entity-id"},
@@ -447,8 +447,8 @@ def test_import_executable_converts_duplicate_error(monkeypatch) -> None:
     executable = _executable()
     monkeypatch.setattr(
         executable_module,
-        "read_yaml",
-        Mock(return_value={"project": "project", "key": "store://project/function/function/function:entity-id"}),
+        "read_yaml_documents",
+        Mock(return_value=[{"project": "project", "key": "store://project/function/function/function:entity-id"}]),
     )
     monkeypatch.setattr(executable_module.entity_factory, "build_entity_from_dict", Mock(return_value=executable))
     crud_processor.create_context_entity.side_effect = EntityAlreadyExistsError("exists")
@@ -464,7 +464,7 @@ def test_load_executable_updates_existing_entity_and_loads_tasks(monkeypatch) ->
     processor.load_tasks = Mock()
     monkeypatch.setattr(
         executable_module,
-        "read_yaml",
+        "read_yaml_documents",
         Mock(
             return_value=[
                 {"project": "project", "key": "store://project/function/function/function:entity-id"},
@@ -490,8 +490,8 @@ def test_load_executable_creates_missing_entity(monkeypatch) -> None:
     processor.load_tasks = Mock()
     monkeypatch.setattr(
         executable_module,
-        "read_yaml",
-        Mock(return_value={"project": "project", "key": "store://project/function/function/function:entity-id"}),
+        "read_yaml_documents",
+        Mock(return_value=[{"project": "project", "key": "store://project/function/function/function:entity-id"}]),
     )
     monkeypatch.setattr(executable_module.entity_factory, "build_entity_from_dict", Mock(return_value=executable))
 
@@ -525,8 +525,8 @@ def test_import_executable_checks_local_source_in_the_target_project_before_savi
     crud_processor.create_context_entity.side_effect = lambda obj: events.append("saved")
     monkeypatch.setattr(
         executable_module,
-        "read_yaml",
-        Mock(return_value={"project": "project", "key": "store://project/function/function/function:entity-id"}),
+        "read_yaml_documents",
+        Mock(return_value=[{"project": "project", "key": "store://project/function/function/function:entity-id"}]),
     )
     monkeypatch.setattr(executable_module.entity_factory, "build_entity_from_dict", Mock(return_value=executable))
 
@@ -544,8 +544,8 @@ def test_load_executable_checks_local_source_before_saving(monkeypatch) -> None:
     crud_processor.update_context_entity.side_effect = lambda obj: events.append("saved")
     monkeypatch.setattr(
         executable_module,
-        "read_yaml",
-        Mock(return_value={"project": "project", "key": "store://project/function/function/function:entity-id"}),
+        "read_yaml_documents",
+        Mock(return_value=[{"project": "project", "key": "store://project/function/function/function:entity-id"}]),
     )
     monkeypatch.setattr(executable_module.entity_factory, "build_entity_from_dict", Mock(return_value=executable))
 

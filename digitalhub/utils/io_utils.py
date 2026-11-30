@@ -16,13 +16,6 @@ import yaml
 def write_yaml(filepath: str | Path, obj: dict | list[dict]) -> None:
     """
     Write a dict or a list of dicts to a YAML file.
-
-    Parameters
-    ----------
-    filepath : str or Path
-        The YAML file path to write.
-    obj : dict or list of dict
-        The dict or list of dicts to write.
     """
     if isinstance(obj, list):
         with open(filepath, "w", encoding="utf-8") as out_file:
@@ -35,13 +28,6 @@ def write_yaml(filepath: str | Path, obj: dict | list[dict]) -> None:
 def write_text(filepath: Path, text: str) -> None:
     """
     Write text to a file.
-
-    Parameters
-    ----------
-    filepath : Path
-        The file path to write.
-    text : str
-        The text to write.
     """
     filepath.write_text(text, encoding="utf-8")
 
@@ -85,43 +71,24 @@ class NoDatesSafeLoader(yaml.SafeLoader):
 NoDatesSafeLoader.remove_implicit_resolver("tag:yaml.org,2002:timestamp")
 
 
-def read_yaml(filepath: str | Path) -> dict | list[dict]:
+def read_yaml(filepath: str | Path) -> dict:
     """
-    Read a YAML file and return its content as a dict or a list of dicts.
-
-    Parameters
-    ----------
-    filepath : str or Path
-        The YAML file path to read.
-
-    Returns
-    -------
-    dict or list of dict
-        The YAML file content.
+    Read a YAML file with a single document.
     """
-    try:
-        with open(filepath, "r", encoding="utf-8") as in_file:
-            data = yaml.load(in_file, Loader=NoDatesSafeLoader)
+    with open(filepath, "r", encoding="utf-8") as in_file:
+        return yaml.load(in_file, Loader=NoDatesSafeLoader)
 
-    # If yaml contains multiple documents
-    except yaml.composer.ComposerError:
-        with open(filepath, "r", encoding="utf-8") as in_file:
-            data = list(yaml.load_all(in_file, Loader=NoDatesSafeLoader))
-    return data
+
+def read_yaml_documents(filepath: str | Path) -> list[dict]:
+    """
+    Read a YAML file with one or more documents.
+    """
+    with open(filepath, "r", encoding="utf-8") as in_file:
+        return list(yaml.load_all(in_file, Loader=NoDatesSafeLoader))
 
 
 def read_text(filepath: str | Path) -> str:
     """
     Read a file and return its text content.
-
-    Parameters
-    ----------
-    filepath : str or Path
-        The file path to read.
-
-    Returns
-    -------
-    str
-        The file content as a string.
     """
     return Path(filepath).read_text(encoding="utf-8")
