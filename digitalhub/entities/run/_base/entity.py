@@ -280,15 +280,16 @@ class Run(ContextEntity[RunSpecT_co, RunStatusT_co], UnversionedMixin, MetricsMi
             poll_interval=poll_interval,
         )
 
-    def logs(self, as_entity: bool = False) -> list[Log] | list[str]:
+    def logs(self, as_entity: bool = False) -> list[Log] | list[str | None]:
         """
         Get run logs. If no logs are present, an empty list is returned.
         In case of local execution, logs are printed to console.
 
         Returns
         -------
-        list[Log] | list[str]
+        list[Log] | list[str | None]
             List of run logs. If `as_entity` is True, returns a list of `Log` objects, otherwise returns a list of log texts.
+            A log without content has ``None`` as text.
         """
         return RunProcessor().read_logs(self, as_entity=as_entity)
 

@@ -144,8 +144,8 @@ class RunProcessor:
         run: Run,
         as_entity: bool = False,
         state: str | None = None,
-    ) -> list[Log] | list[str]:
-        """Read and build logs associated with a run."""
+    ) -> list[Log] | list[str | None]:
+        """Read and build logs associated with a run. A log without content has ``None`` as text."""
         objects: list[dict] = get_context(run.project).client.execute(
             ClientOp(
                 category=ApiType.CONTEXT,

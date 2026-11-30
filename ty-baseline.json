@@ -135,14 +135,6 @@
         "lineCount": 1
       }
     ],
-    "digitalhub/entities/run/_base/processor.py": [
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 15,
-        "endColumn": 41,
-        "lineCount": 1
-      }
-    ],
     "digitalhub/factory/crud.py": [
       {
         "rule": "missing-attribute",
