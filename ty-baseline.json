@@ -1,22 +1,6 @@
 {
   "version": 0,
   "files": {
-    "digitalhub/context/builder.py": [
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 16,
-        "endColumn": 30,
-        "lineCount": 1
-      }
-    ],
-    "digitalhub/context/context.py": [
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 28,
-        "endColumn": 47,
-        "lineCount": 1
-      }
-    ],
     "digitalhub/entities/_mixin/versioned/builder.py": [
       {
         "rule": "invalid-argument-type",

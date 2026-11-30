@@ -33,8 +33,8 @@ class ProjectSpec(Spec):
     models: list = Field(default_factory=list)
     """List of project's models."""
 
-    config: ProfileConfig | dict = Field(default_factory=dict)
-    """Project's config."""
+    config: dict = Field(default_factory=dict)
+    """Project's config, checked by ``ProfileConfig``."""
 
     @field_validator("config", mode="before")
     @classmethod
