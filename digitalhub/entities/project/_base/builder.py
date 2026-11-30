@@ -97,6 +97,6 @@ class ProjectProjectBuilder(EntityBuilder[Project]):
         """
         return {
             **super()._parse_dict(obj),
-            "name": self.build_name(obj.get("name")),
+            "name": self.build_name(obj["name"]),
             "extensions": obj.get("extensions", []),
         }

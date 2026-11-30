@@ -68,12 +68,10 @@ def next_page(request: BackendReq) -> BackendReq:
     return replace(request, params={**request.params, "page": request.params["page"] + 1})
 
 
-def sanitize_endpoint(endpoint: str | None = None) -> str | None:
+def sanitize_endpoint(endpoint: str) -> str:
     """
     Validate and normalize endpoint URL.
     """
-    if endpoint is None:
-        return
     endpoint = endpoint.strip()
     if not has_remote_scheme(endpoint):
         raise ClientError("Invalid endpoint scheme. Must start with http:// or https://.")

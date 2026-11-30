@@ -282,15 +282,14 @@ class ContextEntityExecutableProcessor:
         reset_id: bool = False,
         context: str | None = None,
     ) -> ExecutableProtocol:
-        if (file is None) == (key is None):
-            raise ValueError("Provide key or file, not both or none.")
-
         # A file holds the executable followed by its tasks
-        if file is not None:
+        if file is not None and key is None:
             exec_dict, *tsk_dicts = read_yaml_documents(file)
-        else:
+        elif key is not None and file is None:
             exec_dict = self.crud_processor.read_context_entity(key).to_dict()
             tsk_dicts = []
+        else:
+            raise ValueError("Provide key or file, not both or none.")
         exec_dict["status"] = {}
         for item in tsk_dicts:
             item["status"] = {}

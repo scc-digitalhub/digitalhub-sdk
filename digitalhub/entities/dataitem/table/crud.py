@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import typing
-from enum import Enum
 
 from digitalhub.context.api import get_default_store
 from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
@@ -25,26 +24,6 @@ from digitalhub.utils.generic_utils import slugify_string
 if typing.TYPE_CHECKING:
     from digitalhub.entities.dataitem.table.entity import DataitemTable
     from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
-
-
-class SourceTypes(Enum):
-    DATA = "data"
-    SQL = "sql"
-    SOURCE = "source"
-
-
-def _eval_source(
-    source: SourcesOrListOfSources | None = None,
-    data: Dataframe | None = None,
-    sql: str | None = None,
-) -> str:
-    if sum(value is not None for value in (source, data, sql)) != 1:
-        raise ValueError("Either source, data, or sql must be provided.")
-    if source is not None:
-        return SourceTypes.SOURCE.value
-    if data is not None:
-        return SourceTypes.DATA.value
-    return SourceTypes.SQL.value
 
 
 def log_table(
@@ -138,97 +117,98 @@ def log_table(
         key: value for key, value in {**kwargs, "version": version, "schema": schema}.items() if value is not None
     }
 
-    data_source = _eval_source(source, data, sql)
+    if sum(value is not None for value in (source, data, sql)) > 1:
+        raise ValueError("Either source, data, or sql must be provided.")
 
-    if data_source == SourceTypes.DATA.value and name is None:
-        raise ValueError("A name is required when logging a table from a dataframe.")
-    if data_source == SourceTypes.SQL.value and name is None:
-        raise ValueError("A name is required when logging a table from SQL.")
+    if source is not None:
+        filename = None
+        if name is None:
+            name = build_log_name_from_source(source)
+        data = read_data_sample(
+            source,
+            file_format,
+            read_df_params,
+            engine,
+            project=project,
+        )
+        kwargs = process_data_kwargs(
+            project,
+            name,
+            data=data,
+            default_store=lambda: get_default_store(project),
+            path=path,
+            source=source,
+            filename=filename,
+            **kwargs,
+        )
+        obj = ContextEntityMaterialProcessor().log_material_entity(
+            source=source,
+            project=project,
+            name=name,
+            kind=EntityKinds.DATAITEM_TABLE.value,
+            entity_type=EntityTypes.DATAITEM.value,
+            drop_existing=drop_existing,
+            description=description,
+            labels=labels,
+            **kwargs,
+        )
+        return post_process(typing.cast("DataitemTable", obj), data)
 
-    match data_source:
-        case SourceTypes.SOURCE.value:
-            filename = None
-            if name is None:
-                name = build_log_name_from_source(source)
-            data = read_data_sample(
-                source,
-                file_format,
-                read_df_params,
-                engine,
-                project=project,
-            )
-            kwargs = process_data_kwargs(
-                project,
-                name,
-                data=data,
-                default_store=lambda: get_default_store(project),
-                path=path,
-                source=source,
-                filename=filename,
-                **kwargs,
-            )
-            obj = ContextEntityMaterialProcessor().log_material_entity(
-                source=source,
-                project=project,
-                name=name,
-                kind=EntityKinds.DATAITEM_TABLE.value,
-                entity_type=EntityTypes.DATAITEM.value,
-                drop_existing=drop_existing,
-                description=description,
-                labels=labels,
-                **kwargs,
-            )
-            return post_process(typing.cast("DataitemTable", obj), data)
-        case SourceTypes.DATA.value:
-            filename = slugify_string(name) + f".{FileExtensions.PARQUET.value}"
-            kwargs = process_data_kwargs(
-                project,
-                name,
-                data=data,
-                default_store=lambda: get_default_store(project),
-                path=path,
-                source=source,
-                filename=filename,
-                **kwargs,
-            )
-            obj = ContextEntityMaterialProcessor().log_entity_with_upload(
-                lambda entity: DataitemTableProcessor().write_df(
-                    entity,
-                    data,
-                    extension=FileExtensions.PARQUET.value,
-                ),
-                project=project,
-                name=name,
-                kind=EntityKinds.DATAITEM_TABLE.value,
-                entity_type=EntityTypes.DATAITEM.value,
-                drop_existing=drop_existing,
-                description=description,
-                labels=labels,
-                **kwargs,
-            )
-            return post_process(typing.cast("DataitemTable", obj), data)
-        case SourceTypes.SQL.value:
-            kwargs = process_sql_kwargs(
-                name,
-                sql=sql,
-                path=path,
-                project=project,
-                **kwargs,
-            )
-            obj = ContextEntityMaterialProcessor().create_material_entity(
-                sql=sql,
-                project=project,
-                name=name,
-                kind=EntityKinds.DATAITEM_TABLE.value,
-                entity_type=EntityTypes.DATAITEM.value,
-                drop_existing=drop_existing,
-                description=description,
-                labels=labels,
-                **kwargs,
-            )
-            return typing.cast("DataitemTable", obj)
-        case _:
-            raise ValueError("Invalid data source type.")
+    if data is not None:
+        if name is None:
+            raise ValueError("A name is required when logging a table from a dataframe.")
+        filename = slugify_string(name) + f".{FileExtensions.PARQUET.value}"
+        kwargs = process_data_kwargs(
+            project,
+            name,
+            data=data,
+            default_store=lambda: get_default_store(project),
+            path=path,
+            source=source,
+            filename=filename,
+            **kwargs,
+        )
+        obj = ContextEntityMaterialProcessor().log_entity_with_upload(
+            lambda entity: DataitemTableProcessor().write_df(
+                entity,
+                data,
+                extension=FileExtensions.PARQUET.value,
+            ),
+            project=project,
+            name=name,
+            kind=EntityKinds.DATAITEM_TABLE.value,
+            entity_type=EntityTypes.DATAITEM.value,
+            drop_existing=drop_existing,
+            description=description,
+            labels=labels,
+            **kwargs,
+        )
+        return post_process(typing.cast("DataitemTable", obj), data)
+
+    if sql is not None:
+        if name is None:
+            raise ValueError("A name is required when logging a table from SQL.")
+        kwargs = process_sql_kwargs(
+            name,
+            sql=sql,
+            path=path,
+            project=project,
+            **kwargs,
+        )
+        obj = ContextEntityMaterialProcessor().create_material_entity(
+            sql=sql,
+            project=project,
+            name=name,
+            kind=EntityKinds.DATAITEM_TABLE.value,
+            entity_type=EntityTypes.DATAITEM.value,
+            drop_existing=drop_existing,
+            description=description,
+            labels=labels,
+            **kwargs,
+        )
+        return typing.cast("DataitemTable", obj)
+
+    raise ValueError("Either source, data, or sql must be provided.")
 
 
 def register_table(

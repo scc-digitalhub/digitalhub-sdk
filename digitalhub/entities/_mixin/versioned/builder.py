@@ -91,6 +91,6 @@ class VersionedBuilder(EntityBuilder[ContextEntityT_co]):
         return {
             **super()._parse_dict(obj),
             "project": obj.get("project"),
-            "name": self.build_name(obj.get("name")),
+            "name": self.build_name(obj["name"]),
             "uuid": self.build_uuid(obj.get("id")),
         }

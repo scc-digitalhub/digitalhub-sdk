@@ -76,6 +76,8 @@ class ContextEntityCRUDProcessor:
     def create_context_entity_from_params(self, entity_type: str, **kwargs) -> ContextEntity:
         """Build an entity of ``entity_type`` from parameters, then create it."""
         entity_kind = kwargs.get("kind")
+        if entity_kind is None:
+            raise BuilderError("Missing 'kind' parameter.")
         try:
             expected_type = entity_factory.get_entity_type_from_kind(entity_kind)
         except BuilderError:
@@ -164,6 +166,8 @@ class ContextEntityCRUDProcessor:
             project=project,
             entity_type=entity_type,
         )
+        if entity_name is None:
+            raise ValueError(f"Entity '{identifier}' has no name, so it has no versions.")
         objs = context.client.execute_list(
             ClientOp(
                 category=ApiType.CONTEXT,
@@ -186,13 +190,12 @@ class ContextEntityCRUDProcessor:
         reset_id: bool = False,
         context: str | None = None,
     ) -> ContextEntity:
-        if (file is None) == (key is None):
-            raise ValueError("Provide key or file, not both or none.")
-
-        if file is not None:
-            dict_obj: dict = read_yaml(file)
-        else:
+        if file is not None and key is None:
+            dict_obj = read_yaml(file)
+        elif key is not None and file is None:
             dict_obj = self.read_context_entity(key).to_dict()
+        else:
+            raise ValueError("Provide key or file, not both or none.")
 
         dict_obj["status"] = {}
 
@@ -280,23 +283,21 @@ class ContextEntityCRUDProcessor:
         delete_all_versions: bool = kwargs.pop("delete_all_versions", False)
 
         if unversioned:
-            if entity_id is None:
-                entity_id = identifier
             op = BackendOp.DELETE
-        else:
-            if delete_all_versions:
-                op = BackendOp.DELETE_ALL_VERSIONS
-            else:
-                if entity_id is None:
-                    raise ValueError("If `delete_all_versions` is False, `entity_id` must be provided.")
-                op = BackendOp.DELETE
-
-        if op == BackendOp.DELETE:
-            target = ContextEntityTarget(context.name, entity_type, entity_id)
+            target = ContextEntityTarget(context.name, entity_type, entity_id if entity_id is not None else identifier)
             options = DeleteOptions(**kwargs)
-        else:
+        elif delete_all_versions:
+            if entity_name is None:
+                raise ValueError(f"Entity '{identifier}' has no name, so it has no versions to delete.")
+            op = BackendOp.DELETE_ALL_VERSIONS
             target = ContextCollectionTarget(context.name, entity_type)
             options = DeleteAllVersionsOptions(name=entity_name, **kwargs)
+        else:
+            if entity_id is None:
+                raise ValueError("If `delete_all_versions` is False, `entity_id` must be provided.")
+            op = BackendOp.DELETE
+            target = ContextEntityTarget(context.name, entity_type, entity_id)
+            options = DeleteOptions(**kwargs)
         return context.client.execute(
             ClientOp(
                 category=ApiType.CONTEXT,

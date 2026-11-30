@@ -225,18 +225,6 @@ def test_log_dataitem_warns_and_delegates_to_base(monkeypatch) -> None:
 
 
 @pytest.mark.parametrize(
-    ("source", "data", "sql", "expected"),
-    [
-        ("data.csv", None, None, "source"),
-        (None, object(), None, "data"),
-        (None, None, "select * from data", "sql"),
-    ],
-)
-def test_eval_source_selects_exactly_one_source(source, data, sql, expected) -> None:
-    assert table_crud._eval_source(source=source, data=data, sql=sql) == expected
-
-
-@pytest.mark.parametrize(
     ("source", "data", "sql"),
     [
         (None, None, None),
@@ -245,9 +233,34 @@ def test_eval_source_selects_exactly_one_source(source, data, sql, expected) -> 
         (None, object(), "select * from data"),
     ],
 )
-def test_eval_source_rejects_zero_or_multiple_sources(source, data, sql) -> None:
+def test_log_table_rejects_zero_or_multiple_sources(source, data, sql) -> None:
     with pytest.raises(ValueError, match="Either source, data, or sql must be provided"):
-        table_crud._eval_source(source=source, data=data, sql=sql)
+        table_crud.log_table("my-project", source=source, data=data, sql=sql, name="data")
+
+
+@pytest.mark.parametrize(
+    ("data", "sql", "message"),
+    [
+        (object(), None, "from a dataframe"),
+        (None, "select * from data", "from SQL"),
+    ],
+)
+def test_log_table_requires_a_name_for_data_and_sql(data, sql, message) -> None:
+    with pytest.raises(ValueError, match=f"A name is required when logging a table {message}"):
+        table_crud.log_table("my-project", data=data, sql=sql)
+
+
+def test_log_table_from_sql_creates_the_entity_without_upload(monkeypatch) -> None:
+    entity = Mock(spec=Dataitem)
+    create_entity = Mock(return_value=entity)
+    monkeypatch.setattr(ContextEntityMaterialProcessor, "create_material_entity", create_entity)
+    monkeypatch.setattr(table_crud, "process_sql_kwargs", Mock(return_value={"path": "sql://db/data"}))
+
+    assert table_crud.log_table("my-project", sql="select * from data", name="data") is entity
+
+    assert create_entity.call_args.kwargs["sql"] == "select * from data"
+    assert create_entity.call_args.kwargs["path"] == "sql://db/data"
+    assert create_entity.call_args.kwargs["kind"] == EntityKinds.DATAITEM_TABLE.value
 
 
 @pytest.mark.parametrize(

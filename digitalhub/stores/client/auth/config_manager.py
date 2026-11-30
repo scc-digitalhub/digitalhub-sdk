@@ -88,7 +88,8 @@ class ConfigManager:
 
     def get_proxy(self) -> str | None:
         """Get the proxy in front of the cluster, published by Core as ``dhcore_proxy``."""
-        return sanitize_endpoint(self._configuration.get(ConfigurationVars.DHCORE_PROXY.value))
+        proxy = self._configuration.get(ConfigurationVars.DHCORE_PROXY.value)
+        return sanitize_endpoint(proxy) if proxy is not None else None
 
     def load_credentials(self) -> dict[str, Any]:
         """Load credentials with file > env precedence."""

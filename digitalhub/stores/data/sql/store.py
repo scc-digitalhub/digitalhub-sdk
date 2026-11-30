@@ -333,6 +333,9 @@ class SqlStore(Store):
                     raise
                 logger.debug("SQL connection setup failed, retrying with refreshed credentials.")
 
+        # Not reached: the last attempt returns or raises.
+        raise StoreError("SQL connection setup ended without a result.")
+
     @staticmethod
     def _check_access(engine: Engine) -> None:
         """

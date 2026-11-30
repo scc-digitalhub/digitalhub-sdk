@@ -169,6 +169,9 @@ class TokenRefreshService:
                 logger.debug(f"Creds refresh attempt {attempt} succeeded.")
                 return True
 
+        # Not reached: max_refresh_attempts is at least 1, and the last attempt returns or raises.
+        raise ClientError("Creds refresh ended without a result.")
+
     def _test_token_validity(self) -> bool:
         """
         Test the validity of the current access token.
