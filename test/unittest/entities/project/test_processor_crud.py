@@ -9,6 +9,7 @@ import pytest
 
 import digitalhub.entities.project._base.processor as base_crud_module
 from digitalhub.entities.project._base.processor import ProjectProcessor
+from digitalhub.entities.workflow._base.entity import Workflow
 from digitalhub.utils.exceptions import EntityError
 
 
@@ -42,7 +43,7 @@ def test_refresh_reads_the_project_and_updates_the_same_object() -> None:
 def test_create_project_entity_from_params_builds_the_project_and_creates_it(monkeypatch) -> None:
     processor = ProjectProcessor()
     processor.create_project_entity = Mock(return_value="stored-project")
-    project = Mock()
+    project = Mock(ENTITY_TYPE="project")
     build_from_params = Mock(return_value=project)
     monkeypatch.setattr(base_crud_module.entity_factory, "build_entity_from_params", build_from_params)
 
@@ -58,6 +59,7 @@ def _project_with_workflows(workflows: list[dict]) -> SimpleNamespace:
 
 def test_get_project_workflow_refreshes_and_reads_the_workflow_by_key() -> None:
     crud_processor = Mock()
+    crud_processor.read_context_entity.return_value = Mock(spec=Workflow)
     processor = ProjectProcessor(crud_processor)
     processor.refresh_project_entity = Mock()
     project = _project_with_workflows([{"name": "train", "key": "train-key"}, {"name": "main", "key": "main-key"}])
@@ -71,6 +73,7 @@ def test_get_project_workflow_refreshes_and_reads_the_workflow_by_key() -> None:
 
 def test_get_project_workflow_uses_main_by_default_and_matches_keys() -> None:
     crud_processor = Mock()
+    crud_processor.read_context_entity.return_value = Mock(spec=Workflow)
     processor = ProjectProcessor(crud_processor)
     processor.refresh_project_entity = Mock()
 

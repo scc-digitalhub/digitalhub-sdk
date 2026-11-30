@@ -10,10 +10,12 @@ import digitalhub.entities.function.crud as function_crud
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
+from digitalhub.entities.function._base.entity import Function
 
 
 def test_new_function_delegates_to_context_processor(monkeypatch) -> None:
-    create_entity = Mock(return_value="function")
+    entity = Mock(spec=Function)
+    create_entity = Mock(return_value=entity)
     monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity_from_params", create_entity)
 
     result = function_crud.new_function(
@@ -29,7 +31,7 @@ def test_new_function_delegates_to_context_processor(monkeypatch) -> None:
         handler="handler",
     )
 
-    assert result == "function"
+    assert result is entity
     create_entity.assert_called_once_with(
         project="my-project",
         name="handler",
@@ -122,12 +124,14 @@ def test_function_operations_delegate_to_processor(
     expected_kwargs: dict,
     monkeypatch,
 ) -> None:
-    processor = Mock(return_value="result")
+    entity = Mock(spec=Function)
+    returned = [entity] if processor_name in ("list_context_entities", "read_context_entity_versions") else entity
+    processor = Mock(return_value=returned)
     monkeypatch.setattr(ContextEntityCRUDProcessor, processor_name, processor)
 
     result = getattr(function_crud, function_name)(**kwargs)
 
-    assert result == "result"
+    assert result == returned
     processor.assert_called_once_with(**expected_kwargs)
 
 
@@ -150,12 +154,13 @@ def test_function_import_and_load_delegate_to_executable_processor(
     expected_args: tuple,
     monkeypatch,
 ) -> None:
-    processor = Mock(return_value="function")
+    entity = Mock(spec=Function)
+    processor = Mock(return_value=entity)
     monkeypatch.setattr(ContextEntityExecutableProcessor, processor_name, processor)
 
     result = getattr(function_crud, function_name)(**kwargs)
 
-    assert result == "function"
+    assert result is entity
     processor.assert_called_once_with(*expected_args)
 
 

@@ -91,7 +91,8 @@ def get_context_from_remote(project: str) -> Context:
                 target=BaseEntityTarget(EntityTypes.PROJECT.value, project),
             )
         )
-        return build_context(entity_factory.build_entity_from_dict(obj))
+        # The project entity imports this module through its processor: the class is only promised.
+        return build_context(typing.cast("Project", entity_factory.build_entity_from_dict(obj)))
     except EntityNotExistsError:
         raise ContextError(f"Project '{project}' not found.")
 

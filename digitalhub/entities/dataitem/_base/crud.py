@@ -6,15 +6,14 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._processors.crud_factory import MaterialEntityCRUD
+from digitalhub.entities.dataitem._base.entity import Dataitem
 
 if typing.TYPE_CHECKING:
-    from digitalhub.entities.dataitem._base.entity import Dataitem
     from digitalhub.utils.types import SourcesOrListOfSources
 
 
-_crud: MaterialEntityCRUD[Dataitem] = MaterialEntityCRUD(EntityTypes.DATAITEM.value)
+_crud = MaterialEntityCRUD(Dataitem)
 
 
 def new_dataitem(

@@ -16,7 +16,6 @@ from digitalhub.utils.logger.logger import get_logger
 
 if TYPE_CHECKING:
     from digitalhub.entities._base.entity.builder import EntityBuilder
-    from digitalhub.entities._mixin.runtime_entity.builder import RuntimeEntityBuilder
     from digitalhub.runtimes.builder import RuntimeBuilder
 
 BuilderT = TypeVar("BuilderT")
@@ -42,8 +41,8 @@ class BuilderRegistry:
     """
 
     def __init__(self) -> None:
-        self._entity_builders: dict[str, EntityBuilder | RuntimeEntityBuilder] = {}
-        self._generic_entity_builders: dict[str, EntityBuilder | RuntimeEntityBuilder] = {}
+        self._entity_builders: dict[str, EntityBuilder] = {}
+        self._generic_entity_builders: dict[str, EntityBuilder] = {}
         # A str value is a runtime builder path that has not been imported yet.
         self._runtime_builders: dict[str, RuntimeBuilder | str] = {}
         self._crud_plugins: dict[str, CrudPlugin] = {}
@@ -67,7 +66,7 @@ class BuilderRegistry:
         self,
         kind: str,
         entity_type: str | None = None,
-    ) -> EntityBuilder | RuntimeEntityBuilder:
+    ) -> EntityBuilder:
         """
         Retrieve the entity builder for the given kind, ensuring lazy registration.
 
@@ -78,7 +77,7 @@ class BuilderRegistry:
 
         Returns
         -------
-        EntityBuilder | RuntimeEntityBuilder
+        EntityBuilder
             The builder instance.
         """
         if not self._entities_registered:
@@ -268,7 +267,7 @@ class BuilderRegistry:
     def _register_entity_plugins(
         self,
         entity_plugins: Iterable[EntityPlugin],
-        entity_builders: dict[str, EntityBuilder | RuntimeEntityBuilder],
+        entity_builders: dict[str, EntityBuilder],
         crud_plugins: dict[str, CrudPlugin],
         runtime_builders: dict[str, RuntimeBuilder | str],
     ) -> None:

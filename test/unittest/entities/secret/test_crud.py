@@ -10,11 +10,12 @@ import pytest
 import digitalhub.entities.secret.crud as secret_crud
 from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
+from digitalhub.entities.secret._base.entity import Secret
 from digitalhub.utils.exceptions import EntityNotExistsError
 
 
 def test_new_secret_creates_entity_and_sets_secret_value(monkeypatch) -> None:
-    entity = Mock()
+    entity = Mock(spec=Secret)
     create_entity = Mock(return_value=entity)
     monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity_from_params", create_entity)
 
@@ -55,7 +56,7 @@ def test_new_secret_requires_secret_value(monkeypatch) -> None:
 
 
 def test_get_secret_by_key_delegates_to_processor(monkeypatch) -> None:
-    entity = object()
+    entity = Mock(spec=Secret)
     read_entity = Mock(return_value=entity)
     monkeypatch.setattr(secret_crud, "is_valid_key", Mock(return_value=True))
     monkeypatch.setattr(ContextEntityCRUDProcessor, "read_context_entity", read_entity)
@@ -144,12 +145,14 @@ def test_secret_operations_delegate_to_processor(
     expected_kwargs: dict | None,
     monkeypatch,
 ) -> None:
-    processor = Mock(return_value="result")
+    entity = Mock(spec=Secret)
+    returned = [entity] if processor_name in ("list_context_entities", "read_context_entity_versions") else entity
+    processor = Mock(return_value=returned)
     monkeypatch.setattr(ContextEntityCRUDProcessor, processor_name, processor)
 
     result = getattr(secret_crud, function_name)(**kwargs)
 
-    assert result == "result"
+    assert result == returned
     if function_name == "import_secret":
         processor.assert_called_once_with(
             kwargs["file"],

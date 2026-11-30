@@ -8,8 +8,10 @@ import typing
 
 from digitalhub.entities._commons.enums import EntityKinds, EntityTypes, State
 from digitalhub.entities._commons.keys import EntityRef
+from digitalhub.entities._commons.utils import ensure_instance
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.utils import get_context
+from digitalhub.entities.log._base.entity import Log
 from digitalhub.entities.run._base.polling import finished, wait_until
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
 from digitalhub.factory.entity import entity_factory
@@ -21,7 +23,6 @@ from digitalhub.stores.client.compiler.targets import ContextEntityTarget
 from digitalhub.utils.exceptions import EntityError
 
 if typing.TYPE_CHECKING:
-    from digitalhub.entities.log._base.entity import Log
     from digitalhub.entities.run._base.entity import Run
 
 # States a local run goes through. Core keeps the state machine of the runs it
@@ -157,7 +158,7 @@ class RunProcessor:
         for obj in objects:
             content = obj.pop("content", None)
             obj["kind"] = EntityKinds.LOG_LOG.value
-            log: Log = entity_factory.build_entity_from_dict(obj)
+            log = ensure_instance(entity_factory.build_entity_from_dict(obj), Log)
             log.set_content(content)
             logs.append(log)
         if as_entity:

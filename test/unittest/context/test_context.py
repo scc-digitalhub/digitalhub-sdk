@@ -10,6 +10,7 @@ from digitalhub.context.context import Context
 from digitalhub.entities._commons.enums import Relationship
 from digitalhub.entities.project._base.entity import Project
 from digitalhub.entities.project._base.processor import ProjectProcessor
+from digitalhub.entities.run._base.entity import Run
 from digitalhub.runtimes.enums import RuntimeEnvVar
 from digitalhub.utils.exceptions import BackendError, ContextError, EntityNotExistsError
 
@@ -39,7 +40,7 @@ def test_project_context_io_is_lazy(monkeypatch, tmp_path) -> None:
     root = tmp_path / "non-existent-dir-xyz"
     client = Mock()
     builder = ContextBuilder()
-    run = SimpleNamespace(key="run-key", id="run-id")
+    run = Mock(spec=Run, key="run-key", id="run-id")
 
     monkeypatch.setattr("digitalhub.context.context.resolve_client", Mock(return_value=client))
     monkeypatch.setattr(

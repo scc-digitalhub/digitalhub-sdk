@@ -4,16 +4,10 @@
 
 from __future__ import annotations
 
-import typing
-
-from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._processors.crud_factory import ContextEntityCRUD
+from digitalhub.entities.artifact._base.entity import Artifact
 
-if typing.TYPE_CHECKING:
-    from digitalhub.entities.artifact._base.entity import Artifact
-
-
-_crud: ContextEntityCRUD[Artifact] = ContextEntityCRUD(EntityTypes.ARTIFACT.value)
+_crud = ContextEntityCRUD(Artifact)
 
 
 def get_artifact(

@@ -4,16 +4,10 @@
 
 from __future__ import annotations
 
-import typing
-
-from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._processors.crud_factory import ContextEntityCRUD
+from digitalhub.entities.containerimage._base.entity import Containerimage
 
-if typing.TYPE_CHECKING:
-    from digitalhub.entities.containerimage._base.entity import Containerimage
-
-
-_crud: ContextEntityCRUD[Containerimage] = ContextEntityCRUD(EntityTypes.CONTAINERIMAGE.value)
+_crud = ContextEntityCRUD(Containerimage)
 
 
 def new_containerimage(

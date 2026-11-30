@@ -70,10 +70,11 @@ def test_list_project_entities_uses_paginated_execution(monkeypatch) -> None:
     client = Mock()
     client.execute_list.return_value = [{"name": "demo"}]
     monkeypatch.setattr(processor_module, "resolve_client", Mock(return_value=client))
-    build_entity = Mock(return_value="project")
+    project = Mock(ENTITY_TYPE="project")
+    build_entity = Mock(return_value=project)
     monkeypatch.setattr(processor_module.entity_factory, "build_entity_from_dict", build_entity)
 
-    assert ProjectProcessor(Mock()).list_project_entities("project") == ["project"]
+    assert ProjectProcessor(Mock()).list_project_entities("project") == [project]
 
     client.execute_list.assert_called_once_with(
         ClientOp(

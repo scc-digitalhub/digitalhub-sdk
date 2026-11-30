@@ -9,10 +9,12 @@ import pytest
 import digitalhub.entities.containerimage.crud as containerimage_crud
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
+from digitalhub.entities.containerimage._base.entity import Containerimage
 
 
 def test_new_containerimage_delegates_to_context_processor(monkeypatch) -> None:
-    create_entity = Mock(return_value="containerimage")
+    entity = Mock(spec=Containerimage)
+    create_entity = Mock(return_value=entity)
     monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity_from_params", create_entity)
 
     result = containerimage_crud.new_containerimage(
@@ -28,7 +30,7 @@ def test_new_containerimage_delegates_to_context_processor(monkeypatch) -> None:
         architecture="amd64",
     )
 
-    assert result == "containerimage"
+    assert result is entity
     create_entity.assert_called_once_with(
         project="my-project",
         name="api",
@@ -128,12 +130,14 @@ def test_containerimage_operations_delegate_to_processor(
     expected_kwargs: dict | None,
     monkeypatch,
 ) -> None:
-    processor = Mock(return_value="result")
+    entity = Mock(spec=Containerimage)
+    returned = [entity] if processor_name in ("list_context_entities", "read_context_entity_versions") else entity
+    processor = Mock(return_value=returned)
     monkeypatch.setattr(ContextEntityCRUDProcessor, processor_name, processor)
 
     result = getattr(containerimage_crud, function_name)(**kwargs)
 
-    assert result == "result"
+    assert result == returned
     if function_name == "import_containerimage":
         processor.assert_called_once_with(
             kwargs["file"],

@@ -7,9 +7,9 @@ from __future__ import annotations
 import builtins
 import typing
 from collections.abc import Callable
-from typing import Any, Generic, TypeVar, cast
+from typing import Any, Generic, TypeVar
 
-from digitalhub.entities._commons.utils import build_log_name_from_source
+from digitalhub.entities._commons.utils import build_log_name_from_source, ensure_instance
 from digitalhub.entities._mixin.material.utils import build_register_name, kind_warning
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
@@ -25,23 +25,29 @@ EntityT = TypeVar("EntityT", bound="ContextEntity")
 
 
 class ContextEntityCRUD(Generic[EntityT]):
-    """Shared CRUD operations for typed context entity shortcut modules."""
+    """
+    Shared CRUD operations for typed context entity shortcut modules.
+
+    The entity class gives the entity type and the static type of the results,
+    and every entity built from the backend is checked against it.
+    """
 
     def __init__(
         self,
-        entity_type: str,
+        entity_class: type[EntityT],
         *,
         unversioned: bool = False,
         executable: bool = False,
     ) -> None:
-        self.entity_type = entity_type
+        self.entity_class = entity_class
+        self.entity_type = entity_class.ENTITY_TYPE
         self.unversioned = unversioned
         self.executable = executable
 
     def create(self, **kwargs: Any) -> EntityT:
-        return cast(
-            EntityT,
+        return ensure_instance(
             ContextEntityCRUDProcessor().create_context_entity_from_params(entity_type=self.entity_type, **kwargs),
+            self.entity_class,
         )
 
     def get(
@@ -59,29 +65,22 @@ class ContextEntityCRUD(Generic[EntityT]):
         }
         if not self.unversioned or entity_id is not None:
             read_kwargs["entity_id"] = entity_id
-        return cast(
-            EntityT,
-            reader(**read_kwargs),
-        )
+        return ensure_instance(reader(**read_kwargs), self.entity_class)
 
     # In the class body ``list`` is the method below: annotations use the builtin.
     def get_versions(self, identifier: str, project: str | None = None) -> builtins.list[EntityT]:
-        return cast(
-            list[EntityT],
-            ContextEntityCRUDProcessor().read_context_entity_versions(
-                identifier=identifier,
-                entity_type=self.entity_type,
-                project=project,
-            ),
+        versions = ContextEntityCRUDProcessor().read_context_entity_versions(
+            identifier=identifier,
+            entity_type=self.entity_type,
+            project=project,
         )
+        return [ensure_instance(entity, self.entity_class) for entity in versions]
 
     def list(self, project: str, **filters: Any) -> builtins.list[EntityT]:
-        return cast(
-            list[EntityT],
-            ContextEntityCRUDProcessor().list_context_entities(
-                project=project, entity_type=self.entity_type, **filters
-            ),
+        entities = ContextEntityCRUDProcessor().list_context_entities(
+            project=project, entity_type=self.entity_type, **filters
         )
+        return [ensure_instance(entity, self.entity_class) for entity in entities]
 
     def import_entity(
         self,
@@ -91,16 +90,17 @@ class ContextEntityCRUD(Generic[EntityT]):
         context: str | None = None,
     ) -> EntityT:
         if self.executable:
-            return cast(
-                EntityT,
-                ContextEntityExecutableProcessor().import_executable_entity(file, key, reset_id, context),
-            )
-        return cast(EntityT, ContextEntityCRUDProcessor().import_context_entity(file, key, reset_id, context))
+            entity = ContextEntityExecutableProcessor().import_executable_entity(file, key, reset_id, context)
+        else:
+            entity = ContextEntityCRUDProcessor().import_context_entity(file, key, reset_id, context)
+        return ensure_instance(entity, self.entity_class)
 
     def load(self, file: str) -> EntityT:
         if self.executable:
-            return cast(EntityT, ContextEntityExecutableProcessor().load_executable_entity(file))
-        return cast(EntityT, ContextEntityCRUDProcessor().load_context_entity(file))
+            entity = ContextEntityExecutableProcessor().load_executable_entity(file)
+        else:
+            entity = ContextEntityCRUDProcessor().load_context_entity(file)
+        return ensure_instance(entity, self.entity_class)
 
     def update(self, entity: EntityT) -> EntityT:
         return ContextEntityCRUDProcessor().update_context_entity(entity)
@@ -152,8 +152,7 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
             path=path,
             **kwargs,
         )
-        return cast(
-            EntityT,
+        return ensure_instance(
             ContextEntityMaterialProcessor().log_material_entity(
                 source=source,
                 project=project,
@@ -166,6 +165,7 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
                 labels=labels,
                 **kwargs,
             ),
+            self.entity_class,
         )
 
     def register(

@@ -4,16 +4,10 @@
 
 from __future__ import annotations
 
-import typing
-
-from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._processors.crud_factory import ContextEntityCRUD
+from digitalhub.entities.run._base.entity import Run
 
-if typing.TYPE_CHECKING:
-    from digitalhub.entities.run._base.entity import Run
-
-
-_crud: ContextEntityCRUD[Run] = ContextEntityCRUD(EntityTypes.RUN.value, unversioned=True)
+_crud = ContextEntityCRUD(Run, unversioned=True)
 
 
 def new_run(

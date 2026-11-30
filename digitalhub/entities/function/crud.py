@@ -4,15 +4,10 @@
 
 from __future__ import annotations
 
-import typing
-
-from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._processors.crud_factory import ContextEntityCRUD
+from digitalhub.entities.function._base.entity import Function
 
-if typing.TYPE_CHECKING:
-    from digitalhub.entities.function._base.entity import Function
-
-_crud: ContextEntityCRUD[Function] = ContextEntityCRUD(EntityTypes.FUNCTION.value, executable=True)
+_crud = ContextEntityCRUD(Function, executable=True)
 
 
 def new_function(

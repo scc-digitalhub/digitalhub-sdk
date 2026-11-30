@@ -12,6 +12,7 @@ import digitalhub.entities.model.model.crud as model_crud
 from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
+from digitalhub.entities.model._base.entity import Model
 
 MODEL_SPEC_FIELDS = {
     "framework",
@@ -102,7 +103,8 @@ def test_register_base_model_passes_source_as_path(monkeypatch) -> None:
 
 
 def test_new_model_delegates_to_context_processor(monkeypatch) -> None:
-    create_entity = Mock(return_value="model")
+    entity = Mock(spec=Model)
+    create_entity = Mock(return_value=entity)
     monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity_from_params", create_entity)
 
     result = base_crud.new_model(
@@ -119,7 +121,7 @@ def test_new_model_delegates_to_context_processor(monkeypatch) -> None:
         framework="custom",
     )
 
-    assert result == "model"
+    assert result is entity
     create_entity.assert_called_once_with(
         project="my-project",
         name="model",
@@ -140,10 +142,11 @@ def test_log_base_model_builds_payload_for_local_source(monkeypatch, tmp_path) -
     source = tmp_path / "model.bin"
     source.write_bytes(b"model")
     captured = {}
+    model = Mock(spec=Model)
 
     def log_material_entity(**kwargs):
         captured.update(kwargs)
-        return "logged-model"
+        return model
 
     monkeypatch.setattr(ContextEntityMaterialProcessor, "log_material_entity", staticmethod(log_material_entity))
 
@@ -157,7 +160,7 @@ def test_log_base_model_builds_payload_for_local_source(monkeypatch, tmp_path) -
         algorithm="resnet",
     )
 
-    assert result == "logged-model"
+    assert result is model
     assert captured == {
         "source": str(source),
         "project": "my-project",
@@ -284,12 +287,14 @@ def test_model_read_operations_delegate_to_processor(
     expected_kwargs: dict,
     monkeypatch,
 ) -> None:
-    processor = Mock(return_value="model")
+    entity = Mock(spec=Model)
+    returned = [entity] if processor_name in ("list_context_entities", "read_context_entity_versions") else entity
+    processor = Mock(return_value=returned)
     monkeypatch.setattr(ContextEntityCRUDProcessor, processor_name, processor)
 
     result = getattr(context_crud, function_name)(**kwargs)
 
-    assert result == "model"
+    assert result == returned
     if function_name == "import_model":
         processor.assert_called_once_with(
             expected_kwargs["file"],

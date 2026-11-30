@@ -4,16 +4,10 @@
 
 from __future__ import annotations
 
-import typing
-
-from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._processors.crud_factory import ContextEntityCRUD
+from digitalhub.entities.trigger._base.entity import Trigger
 
-if typing.TYPE_CHECKING:
-    from digitalhub.entities.trigger._base.entity import Trigger
-
-
-_crud: ContextEntityCRUD[Trigger] = ContextEntityCRUD(EntityTypes.TRIGGER.value)
+_crud = ContextEntityCRUD(Trigger)
 
 
 def new_trigger(

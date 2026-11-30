@@ -16,6 +16,7 @@ from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
 from digitalhub.entities._processors import crud_factory
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
+from digitalhub.entities.dataitem._base.entity import Dataitem
 
 
 def test_register_dataitem_delegates_to_base_with_specific_kind(monkeypatch) -> None:
@@ -106,7 +107,8 @@ def test_register_dataitem_specialized_delegates_to_base(crud_module, register_n
 
 
 def test_new_dataitem_delegates_to_context_processor(monkeypatch) -> None:
-    create_entity = Mock(return_value="dataitem")
+    entity = Mock(spec=Dataitem)
+    create_entity = Mock(return_value=entity)
     monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity_from_params", create_entity)
 
     result = base_crud.new_dataitem(
@@ -123,7 +125,7 @@ def test_new_dataitem_delegates_to_context_processor(monkeypatch) -> None:
         format="csv",
     )
 
-    assert result == "dataitem"
+    assert result is entity
     create_entity.assert_called_once_with(
         project="my-project",
         name="data",
@@ -144,7 +146,8 @@ def test_log_base_dataitem_validates_source_and_builds_storage_kwargs(monkeypatc
     eval_source = Mock()
     build_name = Mock(return_value="inferred-data")
     build_kwargs = Mock(return_value={"path": "s3://bucket/data.csv", "format": "csv"})
-    log_entity = Mock(return_value="dataitem")
+    entity = Mock(spec=Dataitem)
+    log_entity = Mock(return_value=entity)
     monkeypatch.setattr(crud_factory, "eval_local_source", eval_source)
     monkeypatch.setattr(crud_factory, "build_log_name_from_source", build_name)
     monkeypatch.setattr(ContextEntityMaterialProcessor, "build_log_kwargs", build_kwargs)
@@ -163,7 +166,7 @@ def test_log_base_dataitem_validates_source_and_builds_storage_kwargs(monkeypatc
         format="csv",
     )
 
-    assert result == "dataitem"
+    assert result is entity
     eval_source.assert_called_once_with(source)
     build_name.assert_called_once_with(source)
     build_kwargs.assert_called_once_with(
@@ -282,7 +285,8 @@ def test_log_dataitem_specialized_delegates_to_implementation(crud_module, log_n
         dataitem.update.assert_called_once_with()
         return
 
-    log_entity = Mock(return_value="dataitem")
+    entity = Mock(spec=Dataitem)
+    log_entity = Mock(return_value=entity)
     monkeypatch.setattr(ContextEntityMaterialProcessor, "log_material_entity", log_entity)
     monkeypatch.setattr(crud_module, "read_data_sample", Mock(return_value=object()))
     monkeypatch.setattr(crud_module, "process_data_kwargs", Mock(return_value={}))
@@ -377,12 +381,14 @@ def test_dataitem_read_operations_delegate_to_processor(
     expected_kwargs: dict,
     monkeypatch,
 ) -> None:
-    processor = Mock(return_value="dataitem")
+    entity = Mock(spec=Dataitem)
+    returned = [entity] if processor_name in ("list_context_entities", "read_context_entity_versions") else entity
+    processor = Mock(return_value=returned)
     monkeypatch.setattr(ContextEntityCRUDProcessor, processor_name, processor)
 
     result = getattr(context_crud, function_name)(**kwargs)
 
-    assert result == "dataitem"
+    assert result == returned
     if function_name == "import_dataitem":
         processor.assert_called_once_with(
             expected_kwargs["file"],

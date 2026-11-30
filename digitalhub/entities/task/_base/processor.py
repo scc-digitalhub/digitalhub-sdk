@@ -40,5 +40,5 @@ class TaskProcessor:
             "entity_type": EntityTypes.RUN.value,
         }
         if save:
-            return self.crud_processor.create_context_entity_from_params(**params)
-        return entity_factory.build_entity_from_params(**params)
+            return typing.cast("Run", self.crud_processor.create_context_entity_from_params(**params))
+        return typing.cast("Run", entity_factory.build_entity_from_params(**params))

@@ -15,6 +15,7 @@ from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
 from digitalhub.entities._processors import crud_factory
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
+from digitalhub.entities.artifact._base.entity import Artifact
 from digitalhub.factory.entity import entity_factory
 
 
@@ -175,7 +176,8 @@ def test_name_warning_logs_inferred_name(monkeypatch) -> None:
 
 
 def test_new_artifact_delegates_to_context_processor(monkeypatch) -> None:
-    create_entity = Mock(return_value="artifact")
+    entity = Mock(spec=Artifact)
+    create_entity = Mock(return_value=entity)
     monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity_from_params", create_entity)
 
     result = artifact_base_crud.new_artifact(
@@ -192,7 +194,7 @@ def test_new_artifact_delegates_to_context_processor(monkeypatch) -> None:
         format="bin",
     )
 
-    assert result == "artifact"
+    assert result is entity
     create_entity.assert_called_once_with(
         project="my-project",
         name="artifact",
@@ -213,7 +215,8 @@ def test_log_base_artifact_validates_source_and_builds_storage_kwargs(monkeypatc
     eval_source = Mock()
     build_name = Mock(return_value="inferred-artifact")
     build_kwargs = Mock(return_value={"path": "s3://bucket/artifact.bin", "format": "bin"})
-    log_entity = Mock(return_value="artifact")
+    entity = Mock(spec=Artifact)
+    log_entity = Mock(return_value=entity)
     monkeypatch.setattr(crud_factory, "eval_local_source", eval_source)
     monkeypatch.setattr(crud_factory, "build_log_name_from_source", build_name)
     monkeypatch.setattr(ContextEntityMaterialProcessor, "build_log_kwargs", build_kwargs)
@@ -232,7 +235,7 @@ def test_log_base_artifact_validates_source_and_builds_storage_kwargs(monkeypatc
         format="bin",
     )
 
-    assert result == "artifact"
+    assert result is entity
     eval_source.assert_called_once_with(source)
     build_name.assert_called_once_with(source)
     build_kwargs.assert_called_once_with(
@@ -382,12 +385,14 @@ def test_artifact_operations_delegate_to_processor(
     expected_kwargs: dict | None,
     monkeypatch,
 ) -> None:
-    processor = Mock(return_value="result")
+    entity = Mock(spec=Artifact)
+    returned = [entity] if processor_name in ("list_context_entities", "read_context_entity_versions") else entity
+    processor = Mock(return_value=returned)
     monkeypatch.setattr(ContextEntityCRUDProcessor, processor_name, processor)
 
     result = getattr(context_crud, function_name)(**kwargs)
 
-    assert result == "result"
+    assert result == returned
     if function_name == "import_artifact":
         processor.assert_called_once_with(kwargs["file"], kwargs["key"], kwargs["reset_id"], kwargs["context"])
     elif function_name == "load_artifact":

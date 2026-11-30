@@ -15,6 +15,8 @@ from types import MappingProxyType
 from typing import NamedTuple
 
 from digitalhub.entities._commons.enums import EntityTypes, Relationship
+from digitalhub.entities._commons.utils import ensure_instance
+from digitalhub.entities.run._base.entity import Run
 from digitalhub.factory.entity import entity_factory
 from digitalhub.runtimes.enums import RuntimeEnvVar
 from digitalhub.stores.client.common.enums import ApiType, BackendOp
@@ -27,7 +29,6 @@ from digitalhub.utils.logger.logger import get_logger
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.context.entity import ContextEntity
     from digitalhub.entities.project._base.entity import Project
-    from digitalhub.entities.run._base.entity import Run
     from digitalhub.stores.client.client import Client
 
 logger = get_logger(__name__)
@@ -230,4 +231,10 @@ class Context:
                 target=ContextEntityTarget(self.name, EntityTypes.RUN.value, run_id),
             )
         )
-        return entity_factory.build_entity_from_dict(obj=run_dict, entity_type=EntityTypes.RUN.value)
+        return ensure_instance(
+            entity_factory.build_entity_from_dict(
+                obj=run_dict,
+                entity_type=EntityTypes.RUN.value,
+            ),
+            Run,
+        )

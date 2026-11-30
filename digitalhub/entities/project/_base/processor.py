@@ -13,10 +13,12 @@ from warnings import warn
 from digitalhub.context.api import build_context, delete_context
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._commons.keys import EntityKey
+from digitalhub.entities._commons.utils import ensure_instance
 from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
 from digitalhub.entities._processors.utils import get_context
+from digitalhub.entities.workflow._base.entity import Workflow
 from digitalhub.factory.entity import entity_factory
 from digitalhub.stores.client.common.enums import ApiType, BackendOp
 from digitalhub.stores.client.compiler.operation import ClientOp
@@ -30,10 +32,22 @@ from digitalhub.utils.uri_utils import has_local_scheme
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.context.entity import ContextEntity
+    from digitalhub.entities._base.entity.entity import BaseEntity
     from digitalhub.entities.project._base.entity import Project
-    from digitalhub.entities.workflow._base.entity import Workflow
 
 logger = get_logger(__name__)
+
+
+def _as_project(entity: BaseEntity) -> Project:
+    """
+    Check that an entity built from backend data or a file is a project.
+
+    The project entity imports this processor, so the class cannot be
+    imported here: the check uses the entity type.
+    """
+    if entity.ENTITY_TYPE != EntityTypes.PROJECT.value:
+        raise EntityError(f"Expected a project, got {type(entity).__name__}.")
+    return typing.cast("Project", entity)
 
 
 class ProjectProcessor:
@@ -68,7 +82,7 @@ class ProjectProcessor:
         Contexts change only here, with what the backend returned: building a
         project elsewhere, from a listing or a YAML file, leaves them alone.
         """
-        project = typing.cast("Project", entity_factory.build_entity_from_dict(obj))
+        project = _as_project(entity_factory.build_entity_from_dict(obj))
         build_context(project)
         return project
 
@@ -87,7 +101,7 @@ class ProjectProcessor:
 
     def create_project_entity_from_params(self, **kwargs) -> Project:
         """Build a project from parameters, then create it."""
-        return self.create_project_entity(typing.cast("Project", entity_factory.build_entity_from_params(**kwargs)))
+        return self.create_project_entity(_as_project(entity_factory.build_entity_from_params(**kwargs)))
 
     def read_project_entity(self, entity_type: str, entity_name: str) -> Project:
         """Read a project from the backend and register its context."""
@@ -114,12 +128,12 @@ class ProjectProcessor:
                 target=BaseCollectionTarget(entity_type),
             )
         )
-        return [typing.cast("Project", entity_factory.build_entity_from_dict(obj)) for obj in stored]
+        return [_as_project(entity_factory.build_entity_from_dict(obj)) for obj in stored]
 
     def import_project_entity(self, file: str, **kwargs) -> Project:
         obj: dict = read_yaml(file)
         obj["status"] = {}
-        ent: Project = entity_factory.build_entity_from_dict(obj)
+        ent = _as_project(entity_factory.build_entity_from_dict(obj))
         reset_id = kwargs.pop("reset_id", False)
 
         try:
@@ -138,7 +152,7 @@ class ProjectProcessor:
 
     def load_project_entity(self, file: str) -> Project:
         obj: dict = read_yaml(file)
-        ent: Project = entity_factory.build_entity_from_dict(obj)
+        ent = _as_project(entity_factory.build_entity_from_dict(obj))
 
         try:
             self.update_project_entity(ent)
@@ -283,11 +297,11 @@ class ProjectProcessor:
         workflow = "main" if workflow is None else workflow
         for entry in project.spec.workflows:
             if workflow in (entry["name"], entry["key"]):
-                return typing.cast(
-                    "Workflow",
+                return ensure_instance(
                     self.crud_processor.read_context_entity(
                         entry["key"], entity_type=EntityTypes.WORKFLOW.value, project=project.name
                     ),
+                    Workflow,
                 )
         raise EntityError(f"Workflow {workflow} not found.")
 

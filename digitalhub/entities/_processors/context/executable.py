@@ -8,6 +8,7 @@ import typing
 
 from digitalhub.entities._commons.enums import EntityTypes, Relationship
 from digitalhub.entities._commons.keys import EntityKey
+from digitalhub.entities._commons.utils import ensure_instance
 from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._mixin.source.entity import SourceEntityMixin
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
@@ -15,7 +16,9 @@ from digitalhub.entities._processors.utils import (
     update_entity_identity,
 )
 from digitalhub.entities.run._base.processor import RunProcessor
+from digitalhub.entities.task._base.entity import Task
 from digitalhub.entities.task._base.processor import TaskProcessor
+from digitalhub.entities.trigger._base.entity import Trigger
 from digitalhub.factory.entity import entity_factory
 from digitalhub.utils.exceptions import EntityAlreadyExistsError, EntityError, EntityNotExistsError
 from digitalhub.utils.io_utils import read_yaml
@@ -23,8 +26,6 @@ from digitalhub.utils.io_utils import read_yaml
 if typing.TYPE_CHECKING:
     from digitalhub.entities._mixin.executable.protocol import ExecutableProtocol
     from digitalhub.entities.run._base.entity import Run
-    from digitalhub.entities.task._base.entity import Task
-    from digitalhub.entities.trigger._base.entity import Trigger
 
 
 class ContextEntityExecutableProcessor:
@@ -130,8 +131,8 @@ class ContextEntityExecutableProcessor:
         for task in tasks:
             if not isinstance(task, dict):
                 continue
-            task_obj = typing.cast(
-                "Task", entity_factory.build_entity_from_dict(task, entity_type=EntityTypes.TASK.value)
+            task_obj = ensure_instance(
+                entity_factory.build_entity_from_dict(task, entity_type=EntityTypes.TASK.value), Task
             )
             update_entity_identity(task_obj, executable.project, build_uuid() if reset_id else None)
             setattr(task_obj.spec, executable.ENTITY_TYPE, executable._get_executable_string())
@@ -257,16 +258,19 @@ class ContextEntityExecutableProcessor:
         template["task"] = task_string
         template[executable.ENTITY_TYPE] = executable_string
 
-        trigger = entity_factory.build_entity_from_params(
-            **kwargs,
-            project=executable.project,
-            kind=kind,
-            name=name,
-            **{
-                executable.ENTITY_TYPE: executable_string,
-                "task": task_string,
-                "template": entity_factory.build_spec(run_kind, **template).to_dict(),
-            },
+        trigger = ensure_instance(
+            entity_factory.build_entity_from_params(
+                **kwargs,
+                project=executable.project,
+                kind=kind,
+                name=name,
+                **{
+                    executable.ENTITY_TYPE: executable_string,
+                    "task": task_string,
+                    "template": entity_factory.build_spec(run_kind, **template).to_dict(),
+                },
+            ),
+            Trigger,
         )
         self.crud_processor.create_context_entity(trigger)
         return trigger

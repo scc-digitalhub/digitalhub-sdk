@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import ClassVar, Concatenate, ParamSpec, Protocol, TypeVar
 from urllib.parse import unquote, urlparse
 
-from digitalhub.utils.exceptions import EntityNotExistsError
+from digitalhub.utils.exceptions import EntityError, EntityNotExistsError
 from digitalhub.utils.file_utils import eval_zip_sources
 from digitalhub.utils.generic_utils import slugify_string
 from digitalhub.utils.logger.logger import get_logger
@@ -26,6 +26,7 @@ class _Refreshable(Protocol):
 _RefreshableT = TypeVar("_RefreshableT", bound=_Refreshable)
 _P = ParamSpec("_P")
 _R = TypeVar("_R")
+_T = TypeVar("_T")
 
 
 def build_log_path_from_source(
@@ -156,3 +157,32 @@ def refresh_decorator(
         return fn(self, *args, **kwargs)
 
     return wrapper
+
+
+def ensure_instance(entity: object, cls: type[_T]) -> _T:
+    """
+    Check that an entity built from backend data is of the expected class.
+
+    The factory chooses the class from the kind, so only the caller knows
+    which class it asked for.
+
+    Parameters
+    ----------
+    entity : object
+        The entity to check.
+    cls : type
+        The expected class.
+
+    Returns
+    -------
+    object
+        The entity, typed as ``cls``.
+
+    Raises
+    ------
+    EntityError
+        If the entity is not an instance of ``cls``.
+    """
+    if not isinstance(entity, cls):
+        raise EntityError(f"Expected {cls.__name__}, got {type(entity).__name__}.")
+    return entity

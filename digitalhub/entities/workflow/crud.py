@@ -4,16 +4,10 @@
 
 from __future__ import annotations
 
-import typing
-
-from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._processors.crud_factory import ContextEntityCRUD
+from digitalhub.entities.workflow._base.entity import Workflow
 
-if typing.TYPE_CHECKING:
-    from digitalhub.entities.workflow._base.entity import Workflow
-
-
-_crud: ContextEntityCRUD[Workflow] = ContextEntityCRUD(EntityTypes.WORKFLOW.value, executable=True)
+_crud = ContextEntityCRUD(Workflow, executable=True)
 
 
 def new_workflow(

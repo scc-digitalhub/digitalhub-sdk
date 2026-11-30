@@ -14,6 +14,7 @@ from digitalhub.entities._mixin.versioned.mixin import VersionedMixin
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
 from digitalhub.entities.run._base.processor import RunProcessor
 from digitalhub.entities.task._base.processor import TaskProcessor
+from digitalhub.entities.trigger._base.entity import Trigger
 from digitalhub.utils.exceptions import EntityAlreadyExistsError, EntityError, EntityNotExistsError
 
 
@@ -312,7 +313,7 @@ def test_create_trigger_builds_spec_without_mutating_template(monkeypatch) -> No
     spec = Mock()
     spec.to_dict.return_value = {"validated": True}
     build_spec = Mock(return_value=spec)
-    trigger = Mock()
+    trigger = Mock(spec=Trigger)
     build_entity = Mock(return_value=trigger)
     monkeypatch.setattr(executable_module.entity_factory, "get_run_kind_from_action", Mock(return_value="python+run"))
     monkeypatch.setattr(executable_module.entity_factory, "build_spec", build_spec)

@@ -1,14 +1,6 @@
 {
   "version": 0,
   "files": {
-    "digitalhub/context/api.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 29,
-        "endColumn": 71,
-        "lineCount": 1
-      }
-    ],
     "digitalhub/context/builder.py": [
       {
         "rule": "invalid-assignment",
@@ -22,12 +14,6 @@
         "rule": "invalid-assignment",
         "startColumn": 28,
         "endColumn": 47,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 15,
-        "endColumn": 101,
         "lineCount": 1
       }
     ],
@@ -156,6 +142,12 @@
       }
     ],
     "digitalhub/entities/_processors/context/material.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 32,
+        "endColumn": 81,
+        "lineCount": 1
+      },
       {
         "rule": "invalid-assignment",
         "startColumn": 18,
@@ -306,20 +298,8 @@
       },
       {
         "rule": "invalid-assignment",
-        "startColumn": 23,
-        "endColumn": 65,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
         "startColumn": 20,
         "endColumn": 35,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 23,
-        "endColumn": 65,
         "lineCount": 1
       },
       {
@@ -387,12 +367,6 @@
     ],
     "digitalhub/entities/run/_base/processor.py": [
       {
-        "rule": "invalid-assignment",
-        "startColumn": 23,
-        "endColumn": 65,
-        "lineCount": 1
-      },
-      {
         "rule": "invalid-explicit-return",
         "startColumn": 15,
         "endColumn": 41,
@@ -415,20 +389,6 @@
         "lineCount": 8
       }
     ],
-    "digitalhub/entities/task/_base/processor.py": [
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 19,
-        "endColumn": 82,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-explicit-return",
-        "startColumn": 15,
-        "endColumn": 64,
-        "lineCount": 1
-      }
-    ],
     "digitalhub/factory/crud.py": [
       {
         "rule": "missing-attribute",
@@ -439,81 +399,9 @@
     ],
     "digitalhub/factory/entity.py": [
       {
-        "rule": "inconsistent-overload-implementation",
-        "startColumn": 8,
-        "endColumn": 32,
-        "lineCount": 1
-      },
-      {
-        "rule": "inconsistent-overload-implementation",
-        "startColumn": 8,
-        "endColumn": 32,
-        "lineCount": 1
-      },
-      {
-        "rule": "inconsistent-overload-implementation",
-        "startColumn": 8,
-        "endColumn": 32,
-        "lineCount": 1
-      },
-      {
-        "rule": "inconsistent-overload-implementation",
-        "startColumn": 8,
-        "endColumn": 32,
-        "lineCount": 1
-      },
-      {
-        "rule": "inconsistent-overload-implementation",
-        "startColumn": 8,
-        "endColumn": 32,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-union-attribute",
-        "startColumn": 15,
-        "endColumn": 28,
-        "lineCount": 1
-      },
-      {
         "rule": "invalid-explicit-return",
         "startColumn": 15,
         "endColumn": 38,
-        "lineCount": 1
-      },
-      {
-        "rule": "inconsistent-overload-implementation",
-        "startColumn": 8,
-        "endColumn": 30,
-        "lineCount": 1
-      },
-      {
-        "rule": "inconsistent-overload-implementation",
-        "startColumn": 8,
-        "endColumn": 30,
-        "lineCount": 1
-      },
-      {
-        "rule": "inconsistent-overload-implementation",
-        "startColumn": 8,
-        "endColumn": 30,
-        "lineCount": 1
-      },
-      {
-        "rule": "inconsistent-overload-implementation",
-        "startColumn": 8,
-        "endColumn": 30,
-        "lineCount": 1
-      },
-      {
-        "rule": "inconsistent-overload-implementation",
-        "startColumn": 8,
-        "endColumn": 30,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-union-attribute",
-        "startColumn": 15,
-        "endColumn": 32,
         "lineCount": 1
       },
       {
