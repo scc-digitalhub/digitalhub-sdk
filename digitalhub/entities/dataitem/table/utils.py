@@ -29,22 +29,6 @@ def read_data_sample(
 ) -> Dataframe:
     """
     Evaluate and load data from source or return provided data.
-
-    Parameters
-    ----------
-    source : SourcesOrListOfSources
-        The source specification(s) to load data from.
-    file_format : str
-        The file format specification for reading the source (e.g., 'parquet', 'csv').
-    engine : str
-        The engine to use for reading the data (e.g., 'pandas', 'polars').
-    project : str, optional
-        Project the source belongs to, used to resolve its store.
-
-    Returns
-    -------
-    Dataframe
-        Loaded data object.
     """
     from digitalhub.stores.readers.data.api import get_reader_by_engine
 
@@ -75,50 +59,23 @@ def process_data_kwargs(
 ) -> dict:
     """
     Process and enhance specification parameters for dataitem creation.
-
-    Parameters
-    ----------
-    project : str
-        The name of the project.
-    name : str
-        The name of the dataitem entity.
-    kind : str
-        The kind of dataitem being created (e.g., 'table').
-    default_store : str, optional
-        The default store URI used when generating an output path.
-    path : str
-        The destination path for the dataitem entity.
-        If None, a path will be automatically generated.
-    data : Dataframe
-        The data object for schema extraction and processing.
-        Used as an alternative to source for table dataitems.
-    source
-    **kwargs : dict
-        Additional specification parameters to be processed
-        and passed to the dataitem creation.
-
-    Returns
-    -------
-    dict
-        The enhanced specification parameters for dataitem creation.
     """
     if (source is None) == (filename is None):
         raise ValueError("Either source or filename must be provided.")
-    if source is None:
-        fn = build_log_path_from_filename
-        arg = filename
-    else:
-        fn = build_log_path_from_source
-        arg = source
 
     if path is None:
-        if callable(default_store):
-            default_store = default_store()
-        if default_store is None:
+        store = default_store if default_store is None or isinstance(default_store, str) else default_store()
+        if store is None:
             raise ValueError("A default store is required when no output path is provided.")
         uuid = build_uuid()
         kwargs["uuid"] = uuid
-        kwargs["path"] = fn(project, EntityTypes.DATAITEM.value, name, uuid, arg, default_store=default_store)
+        entity_type = EntityTypes.DATAITEM.value
+        if source is not None:
+            kwargs["path"] = build_log_path_from_source(project, entity_type, name, uuid, source, default_store=store)
+        elif filename is not None:
+            kwargs["path"] = build_log_path_from_filename(
+                project, entity_type, name, uuid, filename, default_store=store
+            )
     else:
         kwargs["path"] = path
 
@@ -137,26 +94,6 @@ def process_sql_kwargs(
 ) -> dict:
     """
     Process and enhance specification parameters for SQL-based dataitem creation.
-
-    Parameters
-    ----------
-    name : str
-        The name of the dataitem entity.
-    sql : str
-        The SQL query string that defines the dataitem's content.
-    path : str
-        The destination path for the dataitem entity.
-        If None, a path will be automatically generated.
-    project : str, optional
-        Project the dataitem belongs to, used to resolve the SQL store.
-    **kwargs : dict
-        Additional specification parameters to be processed
-        and passed to the dataitem creation.
-
-    Returns
-    -------
-    dict
-        The enhanced specification parameters for SQL-based dataitem creation.
     """
     store: SqlStore = get_store(SqlSchemes.SQL.value + "://", project)
     engine = store.get_engine()
@@ -183,24 +120,6 @@ def post_process(
 ) -> DataitemTable:
     """
     Post-process dataitem object with additional metadata and previews.
-
-    Enhances the dataitem object with additional information extracted
-    from the data. For table dataitems, generates and stores a data
-    preview in the object's status.
-
-    Parameters
-    ----------
-    obj : DataitemTable
-        The dataitem object to post-process and enhance.
-    data : Dataframe
-        The data object used to generate previews and extract
-        additional metadata information.
-
-    Returns
-    -------
-    DataitemTable
-        The enhanced dataitem object with updated status information
-        and saved changes.
     """
     from digitalhub.stores.readers.data.api import get_reader_by_object
 

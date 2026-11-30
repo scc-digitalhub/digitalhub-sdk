@@ -4,11 +4,16 @@
 
 from __future__ import annotations
 
+import typing
+
 from digitalhub.entities._base.entity.entity import BaseEntity
 from digitalhub.entities._base.entity.status import Status
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities.log._base.spec import LogSpec
 from digitalhub.utils.generic_utils import decode_base64_string
+
+if typing.TYPE_CHECKING:
+    from digitalhub.entities._base.metadata.entity import Metadata
 
 
 class Log(BaseEntity[LogSpec, Status]):
@@ -24,7 +29,7 @@ class Log(BaseEntity[LogSpec, Status]):
         project: str,
         uuid: str,
         kind: str,
-        metadata: dict,
+        metadata: Metadata,
         spec: LogSpec,
         status: Status,
         run: str,

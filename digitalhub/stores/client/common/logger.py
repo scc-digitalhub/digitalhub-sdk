@@ -49,7 +49,9 @@ def _truncate_body(body: str) -> str:
     return body[: MAX_LOG_BODY_LENGTH - len(_TRUNCATION_MARKER)] + _TRUNCATION_MARKER
 
 
-def _format_body(body: Any, content_type: str) -> str:
+def _format_body(body: Any, content_type: str | bytes) -> str:
+    if isinstance(content_type, bytes):
+        content_type = content_type.decode("latin-1")
     if body is None:
         return "<empty>"
     if isinstance(body, Mapping):

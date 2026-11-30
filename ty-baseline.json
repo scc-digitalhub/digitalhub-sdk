@@ -17,52 +17,6 @@
         "lineCount": 1
       }
     ],
-    "digitalhub/entities/_commons/utils.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 14,
-        "endColumn": 20,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 14,
-        "endColumn": 20,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 25,
-        "endColumn": 31,
-        "lineCount": 1
-      }
-    ],
-    "digitalhub/entities/_mixin/metrics/metrics.py": [
-      {
-        "rule": "missing-union-attribute",
-        "startColumn": 8,
-        "endColumn": 27,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 8,
-        "endColumn": 44,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-union-attribute",
-        "startColumn": 8,
-        "endColumn": 27,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 8,
-        "endColumn": 45,
-        "lineCount": 1
-      }
-    ],
     "digitalhub/entities/_mixin/versioned/builder.py": [
       {
         "rule": "invalid-argument-type",
@@ -155,20 +109,6 @@
         "lineCount": 1
       }
     ],
-    "digitalhub/entities/dataitem/croissant/utils.py": [
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 28,
-        "endColumn": 43,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 12,
-        "endColumn": 39,
-        "lineCount": 1
-      }
-    ],
     "digitalhub/entities/dataitem/table/crud.py": [
       {
         "rule": "invalid-argument-type",
@@ -210,46 +150,8 @@
     "digitalhub/entities/dataitem/table/utils.py": [
       {
         "rule": "invalid-assignment",
-        "startColumn": 28,
-        "endColumn": 43,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 77,
-        "endColumn": 80,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 77,
-        "endColumn": 80,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 82,
-        "endColumn": 109,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 82,
-        "endColumn": 109,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
         "startColumn": 22,
         "endColumn": 70,
-        "lineCount": 1
-      }
-    ],
-    "digitalhub/entities/log/_base/entity.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 31,
-        "endColumn": 39,
         "lineCount": 1
       }
     ],
@@ -272,60 +174,6 @@
         "rule": "invalid-assignment",
         "startColumn": 20,
         "endColumn": 35,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 38,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 38,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 38,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 38,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 38,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 38,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 38,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 38,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 38,
-        "endColumn": 46,
         "lineCount": 1
       }
     ],
@@ -398,14 +246,6 @@
         "rule": "invalid-argument-type",
         "startColumn": 16,
         "endColumn": 23,
-        "lineCount": 1
-      }
-    ],
-    "digitalhub/stores/client/common/logger.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 12,
-        "endColumn": 60,
         "lineCount": 1
       }
     ],

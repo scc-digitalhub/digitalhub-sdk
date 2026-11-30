@@ -368,29 +368,22 @@ class ProjectProcessor:
         **kwargs,
     ) -> tuple[list[ContextEntity], list[dict]]:
         context = get_context(project)
-        params = {**kwargs}
-        if query is not None:
-            params["query"] = query
-        if entity_types is not None:
-            params["entity_types"] = entity_types
-        if name is not None:
-            params["name"] = name
-        if kind is not None:
-            params["kind"] = kind
-        if created is not None:
-            params["created"] = created
-        if updated is not None:
-            params["updated"] = updated
-        if description is not None:
-            params["description"] = description
-        if labels is not None:
-            params["labels"] = labels
         entities = context.client.execute_list(
             ClientOp(
                 category=ApiType.CONTEXT,
                 operation=BackendOp.SEARCH,
                 target=ContextProjectTarget(context.name),
-                options=SearchOptions(**params),
+                options=SearchOptions(
+                    query=query,
+                    entity_types=entity_types,
+                    name=name,
+                    kind=kind,
+                    created=created,
+                    updated=updated,
+                    description=description,
+                    labels=labels,
+                    **kwargs,
+                ),
             )
         )
         living_entities = []

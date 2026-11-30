@@ -14,14 +14,6 @@ MetricType = float | int | list[float | int]
 class Metric(BaseModel):
     """
     Pydantic model for validating metric values.
-
-    This model ensures that metric values are of the correct type,
-    accepting single numeric values or lists of numeric values.
-
-    Attributes
-    ----------
-    value : MetricType
-        The metric value, which can be a float, int, or list of floats/ints.
     """
 
     value: MetricType
@@ -30,19 +22,6 @@ class Metric(BaseModel):
 def validate_metric_value(value: Any) -> MetricType:
     """
     Validate and convert a value to a proper metric type.
-
-    Uses Pydantic validation to ensure the input value conforms to
-    the MetricType specification (float, int, or list of floats/ints).
-
-    Parameters
-    ----------
-    value : Any
-        The value to validate and convert.
-
-    Returns
-    -------
-    MetricType
-        The validated metric value.
     """
     if isinstance(value, bool) or isinstance(value, list) and any(isinstance(item, bool) for item in value):
         raise ValueError("Invalid metric value. Must be a list of floats or ints or a float or an int.")
@@ -62,29 +41,6 @@ def update_metrics(
 ) -> dict[str, MetricType]:
     """
     Set or update a metric value in the metrics dictionary.
-
-    This function routes to appropriate handling based on the value type
-    and the single_value flag. It can handle single values, lists, and
-    appending to existing metrics.
-
-    Parameters
-    ----------
-    metrics : dict[str, MetricType]
-        The metrics dictionary to update.
-    key : str
-        The metric key to set or update.
-    value : Any
-        The value to set for the metric.
-    overwrite : bool
-        Whether to overwrite existing metrics.
-    single_value : bool
-        Whether to treat the value as a single metric rather than
-        appending to a list.
-
-    Returns
-    -------
-    dict[str, MetricType]
-        The updated metrics dictionary.
     """
     if isinstance(value, list):
         return handle_metric_list(metrics, key, value, overwrite)
@@ -101,25 +57,6 @@ def handle_metric_single(
 ) -> dict:
     """
     Handle setting a single metric value.
-
-    Sets or overwrites a metric with a single numeric value. If the key
-    already exists and overwrite is False, the existing value is preserved.
-
-    Parameters
-    ----------
-    metrics : dict[str, MetricType]
-        The metrics dictionary to update.
-    key : str
-        The metric key to set.
-    value : float | int
-        The single numeric value to set.
-    overwrite : bool
-        Whether to overwrite an existing metric with the same key.
-
-    Returns
-    -------
-    dict
-        The updated metrics dictionary.
     """
     if key not in metrics or overwrite:
         metrics[key] = value
@@ -134,33 +71,15 @@ def handle_metric_list_append(
 ) -> dict:
     """
     Handle appending a single value to a metric list.
-
-    If the metric doesn't exist or overwrite is True, creates a new list
-    with the single value. If the metric exists as a list, appends to it.
-    If the metric exists as a single value, converts it to a list and appends.
-
-    Parameters
-    ----------
-    metrics : dict[str, MetricType]
-        The metrics dictionary to update.
-    key : str
-        The metric key to append to.
-    value : float | int
-        The numeric value to append.
-    overwrite : bool
-        Whether to overwrite an existing metric instead of appending.
-
-    Returns
-    -------
-    dict
-        The updated metrics dictionary.
     """
     if key not in metrics or overwrite:
         metrics[key] = [value]
-    elif isinstance(metrics[key], list):
-        metrics[key].append(value)
+        return metrics
+    current = metrics[key]
+    if isinstance(current, list):
+        current.append(value)
     else:
-        metrics[key] = [metrics[key], value]
+        metrics[key] = [current, value]
     return metrics
 
 
@@ -172,31 +91,13 @@ def handle_metric_list(
 ) -> dict:
     """
     Handle setting or extending a metric with a list of values.
-
-    If the metric doesn't exist or overwrite is True, sets the metric to
-    the provided list. If the metric exists and overwrite is False, extends
-    the existing list with the new values.
-
-    Parameters
-    ----------
-    metrics : dict[str, MetricType]
-        The metrics dictionary to update.
-    key : str
-        The metric key to set or extend.
-    value : list[int | float]
-        The list of numeric values to set or extend with.
-    overwrite : bool
-        Whether to overwrite an existing metric instead of extending it.
-
-    Returns
-    -------
-    dict
-        The updated metrics dictionary.
     """
     if key not in metrics or overwrite:
         metrics[key] = value
-    elif isinstance(metrics[key], list):
-        metrics[key].extend(value)
+        return metrics
+    current = metrics[key]
+    if isinstance(current, list):
+        current.extend(value)
     else:
-        metrics[key] = [metrics[key], *value]
+        metrics[key] = [current, *value]
     return metrics

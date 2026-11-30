@@ -46,7 +46,7 @@ def build_log_path_from_source(
     prefix = "zip+" if eval_zip_sources(source) else ""
     path = f"{prefix}{path}"
 
-    if isinstance(source, list) and len(source) >= 1:
+    if isinstance(source, list):
         if len(source) > 1:
             path += "/"
         else:
