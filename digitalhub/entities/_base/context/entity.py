@@ -7,17 +7,15 @@ from __future__ import annotations
 import typing
 
 from digitalhub.context.api import get_context
-from digitalhub.entities._base.entity.entity import PersistedEntity
+from digitalhub.entities._base.entity.entity import PersistedEntity, SpecT_co, StatusT_co
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 
 if typing.TYPE_CHECKING:
     from digitalhub.context.context import Context
-    from digitalhub.entities._base.entity.spec import Spec
-    from digitalhub.entities._base.entity.status import Status
     from digitalhub.entities._base.metadata.entity import Metadata
 
 
-class ContextEntity(PersistedEntity):
+class ContextEntity(PersistedEntity[SpecT_co, StatusT_co]):
     """Active Record facade for entities persisted in a project context.
 
     Identity, spec, and status stay on the entity. Backend persistence and
@@ -31,8 +29,8 @@ class ContextEntity(PersistedEntity):
         project: str,
         kind: str,
         metadata: Metadata,
-        spec: Spec,
-        status: Status,
+        spec: SpecT_co,
+        status: StatusT_co,
         user: str | None = None,
     ) -> None:
         super().__init__(kind, metadata, spec, status, user)

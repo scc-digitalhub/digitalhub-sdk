@@ -10,14 +10,15 @@ from digitalhub.entities._mixin.executable.base import ExecutableBaseMixin
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
 
 if typing.TYPE_CHECKING:
+    from digitalhub.entities._mixin.executable.protocol import ExecutableProtocol
     from digitalhub.entities.task._base.entity import Task
 
 
 class ExecutableTaskMixin(ExecutableBaseMixin):
-    def _get_or_create_task(self, action: str) -> Task:
+    def _get_or_create_task(self: ExecutableProtocol, action: str) -> Task:
         return ContextEntityExecutableProcessor().get_or_create_task(self, action)
 
-    def import_tasks(self, tasks: list[dict]) -> None:
+    def import_tasks(self: ExecutableProtocol, tasks: list[dict]) -> None:
         """Create serialized tasks for the executable, in its project and pointing to it.
 
         Parameters
@@ -27,7 +28,7 @@ class ExecutableTaskMixin(ExecutableBaseMixin):
         """
         ContextEntityExecutableProcessor().import_tasks(self, tasks)
 
-    def new_task(self, action: str, **kwargs) -> Task:
+    def new_task(self: ExecutableProtocol, action: str, **kwargs) -> Task:
         """Create and persist a task for an executable action.
 
         Parameters
@@ -49,7 +50,7 @@ class ExecutableTaskMixin(ExecutableBaseMixin):
         """
         return ContextEntityExecutableProcessor().create_task(self, action, **kwargs)
 
-    def get_task(self, action: str) -> Task:
+    def get_task(self: ExecutableProtocol, action: str) -> Task:
         """Get the task associated with an executable action.
 
         Parameters
@@ -70,7 +71,7 @@ class ExecutableTaskMixin(ExecutableBaseMixin):
         return ContextEntityExecutableProcessor().get_task(self, action)
 
     def list_tasks(
-        self,
+        self: ExecutableProtocol,
         q: str | None = None,
         name: str | None = None,
         kind: str | None = None,
@@ -114,7 +115,7 @@ class ExecutableTaskMixin(ExecutableBaseMixin):
             updated=updated,
         )
 
-    def update_task(self, action: str, **kwargs) -> Task:
+    def update_task(self: ExecutableProtocol, action: str, **kwargs) -> Task:
         """Update the task associated with an executable action.
 
         Parameters
@@ -136,7 +137,7 @@ class ExecutableTaskMixin(ExecutableBaseMixin):
         """
         return ContextEntityExecutableProcessor().update_task(self, action, **kwargs)
 
-    def delete_task(self, action: str, cascade: bool = True) -> dict:
+    def delete_task(self: ExecutableProtocol, action: str, cascade: bool = True) -> dict:
         """Delete the task associated with an executable action.
 
         Parameters
@@ -153,7 +154,7 @@ class ExecutableTaskMixin(ExecutableBaseMixin):
         """
         return ContextEntityExecutableProcessor().delete_task(self, action, cascade=cascade)
 
-    def set_task(self, action: str, **kwargs) -> Task:
+    def set_task(self: ExecutableProtocol, action: str, **kwargs) -> Task:
         """Create or replace the task associated with an executable action.
 
         Parameters

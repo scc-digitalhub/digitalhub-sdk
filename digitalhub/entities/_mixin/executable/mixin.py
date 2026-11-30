@@ -12,12 +12,13 @@ from digitalhub.entities._mixin.executable.trigger import ExecutableTriggerMixin
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
 
 if typing.TYPE_CHECKING:
+    from digitalhub.entities._mixin.executable.protocol import ExecutableProtocol
     from digitalhub.entities.run._base.entity import Run
 
 
 class ExecutableMixin(ExecutableTaskMixin, ExecutableRunMixin, ExecutableTriggerMixin):
     def run(
-        self,
+        self: ExecutableProtocol,
         action: str,
         wait: bool = False,
         log_info: bool = True,

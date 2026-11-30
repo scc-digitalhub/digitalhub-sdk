@@ -4,28 +4,19 @@
 
 from __future__ import annotations
 
-import typing
 from typing import Any
 
 from digitalhub.entities._commons.utils import refresh_decorator
 from digitalhub.entities.dataitem._base.entity import Dataitem
+from digitalhub.entities.dataitem._base.status import DataitemStatus
 from digitalhub.entities.dataitem.table.processor import DataitemTableProcessor
-
-if typing.TYPE_CHECKING:
-    from digitalhub.entities.dataitem._base.status import DataitemStatus
-    from digitalhub.entities.dataitem.table.spec import DataitemSpecTable
+from digitalhub.entities.dataitem.table.spec import DataitemSpecTable
 
 
-class DataitemTable(Dataitem):
+class DataitemTable(Dataitem[DataitemSpecTable, DataitemStatus]):
     """
     DataitemTable class.
     """
-
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-
-        self.spec: DataitemSpecTable
-        self.status: DataitemStatus
 
     @refresh_decorator
     def as_df(

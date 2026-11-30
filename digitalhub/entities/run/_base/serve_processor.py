@@ -33,8 +33,10 @@ class InvokableRun(Protocol):
 
     id: str
     project: str
-    status: RunStatus
     _direct_service: tuple[str, bool] | None
+
+    @property
+    def status(self) -> RunStatus: ...
 
 
 def _service(run: Run | InvokableRun) -> dict | None:

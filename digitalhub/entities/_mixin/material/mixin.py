@@ -16,23 +16,22 @@ from digitalhub.utils.types import SourcesOrListOfSources
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._mixin.material.files import MaterialFile
-    from digitalhub.entities._mixin.material.spec import MaterialSpec
-    from digitalhub.entities._mixin.material.status import MaterialStatus
+    from digitalhub.entities._mixin.material.protocol import MaterialProtocol
 
 
 class MaterialMixin(ExtensionsMixin):
+    """Mixin for entities with files; its methods require a ``MaterialProtocol``."""
+
     ENTITY_TYPE: ClassVar[str]
     project: str
     kind: str
     name: str
     id: str
     key: str
-    spec: MaterialSpec
-    status: MaterialStatus
 
     @refresh_decorator
     @contextmanager
-    def as_file(self) -> Generator[str, None, None]:
+    def as_file(self: MaterialProtocol) -> Generator[str, None, None]:
         """Temporarily download the entity's files.
 
         Returns
@@ -45,7 +44,7 @@ class MaterialMixin(ExtensionsMixin):
 
     @refresh_decorator
     def download(
-        self,
+        self: MaterialProtocol,
         destination: str | None = None,
         overwrite: bool = False,
     ) -> str:
@@ -72,7 +71,7 @@ class MaterialMixin(ExtensionsMixin):
 
     @refresh_decorator
     def upload(
-        self,
+        self: MaterialProtocol,
         source: SourcesOrListOfSources,
         keep_dir_structure: bool = False,
     ) -> None:
@@ -100,7 +99,7 @@ class MaterialMixin(ExtensionsMixin):
         )
 
     @property
-    def files(self) -> list[MaterialFile]:
+    def files(self: MaterialProtocol) -> list[MaterialFile]:
         """Return file objects associated with the entity.
 
         Returns

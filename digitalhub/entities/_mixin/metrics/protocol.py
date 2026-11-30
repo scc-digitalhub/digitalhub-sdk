@@ -15,8 +15,10 @@ if typing.TYPE_CHECKING:
 
 
 class MetricsEntityProtocol(UnversionedEntityProtocol, Protocol):
-    status: MetricsStatus
     _entity_has_metrics: bool | None
+
+    @property
+    def status(self) -> MetricsStatus: ...
 
     @property
     def metrics(self) -> dict: ...

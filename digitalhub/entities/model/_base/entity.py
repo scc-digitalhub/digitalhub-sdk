@@ -4,20 +4,16 @@
 
 from __future__ import annotations
 
-import typing
-
 from digitalhub.entities._base.context.entity import ContextEntity
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._mixin.material.mixin import MaterialMixin
 from digitalhub.entities._mixin.metrics.mixin import MetricsMixin
 from digitalhub.entities._mixin.versioned.mixin import VersionedMixin
-
-if typing.TYPE_CHECKING:
-    from digitalhub.entities.model._base.spec import ModelSpec
-    from digitalhub.entities.model._base.status import ModelStatus
+from digitalhub.entities.model._base.spec import ModelSpec
+from digitalhub.entities.model._base.status import ModelStatus
 
 
-class Model(ContextEntity, VersionedMixin, MaterialMixin, MetricsMixin):
+class Model(ContextEntity[ModelSpec, ModelStatus], VersionedMixin, MaterialMixin, MetricsMixin):
     """
     A class representing a model.
     """
@@ -40,6 +36,4 @@ class Model(ContextEntity, VersionedMixin, MaterialMixin, MetricsMixin):
         super().__init__(project, kind, metadata, spec, status, user)
         self._init_versioned_identity(project, name, uuid, kind)
         self._init_metrics_state()
-        self.spec: ModelSpec
-        self.status: ModelStatus
         self._init_extensions(extensions)

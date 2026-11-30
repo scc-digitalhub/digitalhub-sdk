@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import typing
 
+from typing_extensions import TypeVar
+
 from digitalhub.entities._base.context.entity import ContextEntity
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._mixin.material.mixin import MaterialMixin
@@ -16,7 +18,11 @@ if typing.TYPE_CHECKING:
     from digitalhub.entities.dataitem._base.status import DataitemStatus
 
 
-class Dataitem(ContextEntity, VersionedMixin, MaterialMixin):
+DataitemSpecT_co = TypeVar("DataitemSpecT_co", bound="MaterialSpec", default="MaterialSpec", covariant=True)
+DataitemStatusT_co = TypeVar("DataitemStatusT_co", bound="DataitemStatus", default="DataitemStatus", covariant=True)
+
+
+class Dataitem(ContextEntity[DataitemSpecT_co, DataitemStatusT_co], VersionedMixin, MaterialMixin):
     """
     A class representing a dataitem.
     """
@@ -38,6 +44,4 @@ class Dataitem(ContextEntity, VersionedMixin, MaterialMixin):
     ) -> None:
         super().__init__(project, kind, metadata, spec, status, user)
         self._init_versioned_identity(project, name, uuid, kind)
-        self.spec: MaterialSpec
-        self.status: DataitemStatus
         self._init_extensions(extensions)

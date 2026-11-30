@@ -4,19 +4,15 @@
 
 from __future__ import annotations
 
-import typing
-
 from digitalhub.entities._base.context.entity import ContextEntity
+from digitalhub.entities._base.entity.status import Status
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._mixin.versioned.mixin import VersionedMixin
 from digitalhub.entities.secret._base.processor import SecretProcessor
-
-if typing.TYPE_CHECKING:
-    from digitalhub.entities._base.entity.status import Status
-    from digitalhub.entities.secret._base.spec import SecretSpec
+from digitalhub.entities.secret._base.spec import SecretSpec
 
 
-class Secret(ContextEntity, VersionedMixin):
+class Secret(ContextEntity[SecretSpec, Status], VersionedMixin):
     """
     A class representing a secret.
     """
@@ -36,8 +32,6 @@ class Secret(ContextEntity, VersionedMixin):
     ) -> None:
         super().__init__(project, kind, metadata, spec, status, user)
         self._init_versioned_identity(project, name, uuid, kind)
-        self.spec: SecretSpec
-        self.status: Status
 
     ##############################
     #  Secret methods

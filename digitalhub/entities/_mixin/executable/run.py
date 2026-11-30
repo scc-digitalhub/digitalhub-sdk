@@ -10,12 +10,13 @@ from digitalhub.entities._mixin.executable.base import ExecutableBaseMixin
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
 
 if typing.TYPE_CHECKING:
+    from digitalhub.entities._mixin.executable.protocol import ExecutableProtocol
     from digitalhub.entities.run._base.entity import Run
 
 
 class ExecutableRunMixin(ExecutableBaseMixin):
     def new_run(
-        self,
+        self: ExecutableProtocol,
         action: str,
         extensions: list[dict] | None = None,
         **kwargs,
@@ -43,7 +44,7 @@ class ExecutableRunMixin(ExecutableBaseMixin):
             **kwargs,
         )
 
-    def get_run(self, identifier: str) -> Run:
+    def get_run(self: ExecutableProtocol, identifier: str) -> Run:
         """Get a run belonging to the executable.
 
         Parameters
@@ -64,7 +65,7 @@ class ExecutableRunMixin(ExecutableBaseMixin):
         return ContextEntityExecutableProcessor().get_executable_run(self, identifier)
 
     def list_runs(
-        self,
+        self: ExecutableProtocol,
         q: str | None = None,
         name: str | None = None,
         kind: str | None = None,
@@ -116,7 +117,7 @@ class ExecutableRunMixin(ExecutableBaseMixin):
             action=action,
         )
 
-    def delete_run(self, identifier: str) -> dict:
+    def delete_run(self: ExecutableProtocol, identifier: str) -> dict:
         """Delete a run belonging to the executable.
 
         Parameters

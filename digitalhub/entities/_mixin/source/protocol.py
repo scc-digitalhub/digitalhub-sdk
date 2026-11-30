@@ -5,10 +5,9 @@
 from __future__ import annotations
 
 import typing
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 from digitalhub.entities._mixin.source.models import SourceCode
-from digitalhub.entities._mixin.versioned.protocol import VersionedEntityProtocol
 
 if typing.TYPE_CHECKING:
     from digitalhub.context.context import Context
@@ -18,7 +17,15 @@ class SourceSpecProtocol(Protocol):
     source: SourceCode | None
 
 
-class SourceEntityProtocol(VersionedEntityProtocol, Protocol):
-    spec: SourceSpecProtocol
+class SourceEntityProtocol(Protocol):
+    """What ``SourceEntityMixin`` needs from the entity, whose spec has a ``source``."""
+
+    ENTITY_TYPE: ClassVar[str]
+    project: str
+    name: str
+    id: str
+
+    @property
+    def spec(self) -> SourceSpecProtocol: ...
 
     def _context(self) -> Context: ...

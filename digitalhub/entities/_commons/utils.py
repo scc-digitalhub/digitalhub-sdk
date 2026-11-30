@@ -4,11 +4,10 @@
 
 from __future__ import annotations
 
-import typing
 from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
-from typing import Concatenate, ParamSpec, Protocol, TypeVar
+from typing import ClassVar, Concatenate, ParamSpec, Protocol, TypeVar
 from urllib.parse import unquote, urlparse
 
 from digitalhub.utils.exceptions import EntityNotExistsError
@@ -16,9 +15,6 @@ from digitalhub.utils.file_utils import eval_zip_sources
 from digitalhub.utils.generic_utils import slugify_string
 from digitalhub.utils.logger.logger import get_logger
 from digitalhub.utils.uri_utils import SchemeCategory, map_uri_scheme, parse_sql_path
-
-if typing.TYPE_CHECKING:
-    from digitalhub.entities._mixin.versioned.protocol import VersionedEntityProtocol
 
 logger = get_logger(__name__)
 
@@ -126,7 +122,14 @@ def _get_base_path(
     return f"{default_store}/{project}/{entity_type}/{name}/{uuid}"
 
 
-def build_zip_path(entity: VersionedEntityProtocol, filename: str, *, default_store: str) -> str:
+class _ZipTarget(Protocol):
+    ENTITY_TYPE: ClassVar[str]
+    project: str
+    name: str
+    id: str
+
+
+def build_zip_path(entity: _ZipTarget, filename: str, *, default_store: str) -> str:
     """
     Get destination path.
     """

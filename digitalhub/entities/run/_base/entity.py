@@ -5,7 +5,9 @@
 from __future__ import annotations
 
 import typing
-from typing import Any
+from typing import Any, Protocol
+
+from typing_extensions import TypeVar
 
 from digitalhub.entities._base.context.entity import ContextEntity
 from digitalhub.entities._commons.enums import EntityTypes
@@ -28,12 +30,19 @@ if typing.TYPE_CHECKING:
     from digitalhub.entities.run._base.status import RunStatus
 
 
+RunSpecT_co = TypeVar("RunSpecT_co", bound="RunSpec", default="RunSpec", covariant=True)
+RunStatusT_co = TypeVar("RunStatusT_co", bound="RunStatus", default="RunStatus", covariant=True)
+
+
+class _LocalExecutionRun(Protocol):
+    @property
+    def spec(self) -> LocalExecutionSpecMixin: ...
+
+
 class LocalExecutionRunMixin:
     """Entity mixin for runs that support local execution."""
 
-    spec: LocalExecutionSpecMixin
-
-    def local_execution(self) -> bool:
+    def local_execution(self: _LocalExecutionRun) -> bool:
         """Return whether this run is configured for local execution."""
         return self.spec.local_execution
 
@@ -192,7 +201,7 @@ class ResultsRunMixin:
         return getattr(typing.cast("Run", self).status, "results", None) or {}
 
 
-class Run(ContextEntity, UnversionedMixin, MetricsMixin, ExtensionsMixin):
+class Run(ContextEntity[RunSpecT_co, RunStatusT_co], UnversionedMixin, MetricsMixin, ExtensionsMixin):
     """
     A class representing a run.
     """
@@ -207,16 +216,13 @@ class Run(ContextEntity, UnversionedMixin, MetricsMixin, ExtensionsMixin):
         uuid: str,
         kind: str,
         metadata: Metadata,
-        spec: RunSpec,
-        status: RunStatus,
+        spec: RunSpecT_co,
+        status: RunStatusT_co,
         extensions: list[dict] | None = None,
         user: str | None = None,
     ) -> None:
         super().__init__(project, kind, metadata, spec, status, user)
         self._init_unversioned_identity(project, uuid, kind)
-
-        self.spec: RunSpec
-        self.status: RunStatus
 
         self.name = name
         self._init_metrics_state()
@@ -340,7 +346,8 @@ class Run(ContextEntity, UnversionedMixin, MetricsMixin, ExtensionsMixin):
         status : dict
             Status to set.
         """
-        self.status = entity_factory.build_status(self.kind, **status)
+        # The factory builds the status class of the kind, typed as the base one.
+        self.status = typing.cast("RunStatusT_co", entity_factory.build_status(self.kind, **status))
 
 
 class BuildRun(BuildRunMixin, Run):

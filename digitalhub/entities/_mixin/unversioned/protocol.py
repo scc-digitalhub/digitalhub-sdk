@@ -21,9 +21,14 @@ class UnversionedEntityProtocol(Protocol):
     id: str
     key: str
     metadata: Metadata
-    spec: Spec
-    status: Status
     user: str | None
+
+    # Read-only, so that entities with more precise sections match.
+    @property
+    def spec(self) -> Spec: ...
+
+    @property
+    def status(self) -> Status: ...
 
     def to_dict(self) -> dict: ...
 

@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import typing
 from abc import ABC, abstractmethod
-from typing import ClassVar
+from typing import ClassVar, Generic
+
+from typing_extensions import TypeVar
 
 from digitalhub.entities._base._base.entity import Base
 
@@ -15,8 +17,15 @@ if typing.TYPE_CHECKING:
     from digitalhub.entities._base.entity.status import Status
     from digitalhub.entities._base.metadata.entity import Metadata
 
+# Types of the spec and the status of an entity. A subclass whose sections are
+# more precise declares them as parameters, for example
+# ``Run[RunSpecPythonRunJob, RunStatusBaseRun]``; without parameters they are
+# the base sections. Covariant, so that every entity is a ``BaseEntity``.
+SpecT_co = TypeVar("SpecT_co", bound="Spec", default="Spec", covariant=True)
+StatusT_co = TypeVar("StatusT_co", bound="Status", default="Status", covariant=True)
 
-class BaseEntity(Base):
+
+class BaseEntity(Base, Generic[SpecT_co, StatusT_co]):
     """
     Base class for entity identity, metadata, spec, status, and serialization.
 
@@ -26,7 +35,7 @@ class BaseEntity(Base):
 
     # Entity type
     # Need to be set in subclasses
-    ENTITY_TYPE: str
+    ENTITY_TYPE: ClassVar[str]
 
     # Attributes to render as dict. Need to be expanded in subclasses.
     _obj_attr: ClassVar[tuple[str, ...]] = ("kind", "metadata", "spec", "status", "user", "key")
@@ -35,8 +44,8 @@ class BaseEntity(Base):
         self,
         kind: str,
         metadata: Metadata,
-        spec: Spec,
-        status: Status,
+        spec: SpecT_co,
+        status: StatusT_co,
         user: str | None = None,
     ) -> None:
         self.kind = kind
@@ -185,7 +194,7 @@ class BaseEntity(Base):
         return str(self.to_dict())
 
 
-class PersistedEntity(BaseEntity, ABC):
+class PersistedEntity(BaseEntity[SpecT_co, StatusT_co], ABC):
     """Abstract base for entities that support backend persistence."""
 
     @abstractmethod

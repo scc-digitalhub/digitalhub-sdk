@@ -7,23 +7,23 @@ from __future__ import annotations
 import typing
 
 from digitalhub.entities._base.entity.entity import PersistedEntity
+from digitalhub.entities._base.entity.status import Status
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._commons.keys import build_project_key
 from digitalhub.entities._mixin.extensions.mixin import ExtensionsMixin
 from digitalhub.entities.project._base.processor import ProjectProcessor
+from digitalhub.entities.project._base.spec import ProjectSpec
 from digitalhub.factory.crud import bind_project_shortcut
 from digitalhub.factory.registry import registry
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.context.entity import ContextEntity
-    from digitalhub.entities._base.entity.status import Status
     from digitalhub.entities._base.metadata.entity import Metadata
     from digitalhub.entities.artifact._base.entity import Artifact
     from digitalhub.entities.dataitem._base.entity import Dataitem
     from digitalhub.entities.function._base.entity import Function
     from digitalhub.entities.model._base.entity import Model
     from digitalhub.entities.project._base.shortcuts import ProjectShortcuts
-    from digitalhub.entities.project._base.spec import ProjectSpec
     from digitalhub.entities.run._base.entity import Run
     from digitalhub.entities.workflow._base.entity import Workflow
 else:
@@ -33,7 +33,7 @@ else:
         pass
 
 
-class Project(PersistedEntity, ProjectShortcuts, ExtensionsMixin):
+class Project(PersistedEntity[ProjectSpec, Status], ProjectShortcuts, ExtensionsMixin):
     """
     A class representing a project.
     """
@@ -52,8 +52,6 @@ class Project(PersistedEntity, ProjectShortcuts, ExtensionsMixin):
         user: str | None = None,
     ) -> None:
         super().__init__(kind, metadata, spec, status, user)
-        self.spec: ProjectSpec
-        self.status: Status
         self._init_extensions(extensions)
 
         self.id = name  # Unique identifier for the project

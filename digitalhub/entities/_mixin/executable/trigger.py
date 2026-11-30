@@ -10,12 +10,13 @@ from digitalhub.entities._mixin.executable.base import ExecutableBaseMixin
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
 
 if typing.TYPE_CHECKING:
+    from digitalhub.entities._mixin.executable.protocol import ExecutableProtocol
     from digitalhub.entities.trigger._base.entity import Trigger
 
 
 class ExecutableTriggerMixin(ExecutableBaseMixin):
     def trigger(
-        self,
+        self: ExecutableProtocol,
         action: str,
         kind: str,
         name: str,
@@ -61,7 +62,7 @@ class ExecutableTriggerMixin(ExecutableBaseMixin):
             **kwargs,
         )
 
-    def get_trigger(self, identifier: str) -> Trigger:
+    def get_trigger(self: ExecutableProtocol, identifier: str) -> Trigger:
         """Get a trigger belonging to the executable.
 
         Parameters
@@ -82,7 +83,7 @@ class ExecutableTriggerMixin(ExecutableBaseMixin):
         return ContextEntityExecutableProcessor().get_executable_trigger(self, identifier)
 
     def list_triggers(
-        self,
+        self: ExecutableProtocol,
         q: str | None = None,
         name: str | None = None,
         kind: str | None = None,

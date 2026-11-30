@@ -11,11 +11,11 @@ from digitalhub.entities._mixin.metrics.metrics import MetricType
 from digitalhub.entities._processors.context.metrics import ContextEntityMetricsProcessor
 
 if typing.TYPE_CHECKING:
-    from digitalhub.entities._mixin.metrics.status import MetricsStatus
+    from digitalhub.entities._mixin.metrics.protocol import MetricsEntityProtocol
 
 
 class MetricsMixin:
-    """Mixin for entities that expose metric logging and retrieval."""
+    """Mixin for entities that expose metric logging and retrieval; its methods require a ``MetricsEntityProtocol``."""
 
     ENTITY_TYPE: ClassVar[str]
     project: str
@@ -23,13 +23,12 @@ class MetricsMixin:
     name: str
     id: str
     key: str
-    status: MetricsStatus
 
     def _init_metrics_state(self) -> None:
         self._entity_has_metrics: bool | None = None
 
     @property
-    def metrics(self) -> dict[str, MetricType]:
+    def metrics(self: MetricsEntityProtocol) -> dict[str, MetricType]:
         """
         Get metrics from entity status.
 
@@ -41,7 +40,7 @@ class MetricsMixin:
         return ContextEntityMetricsProcessor().get_metrics(self)
 
     def log_metric(
-        self,
+        self: MetricsEntityProtocol,
         key: str,
         value: MetricType,
         overwrite: bool = False,
@@ -98,7 +97,7 @@ class MetricsMixin:
         ContextEntityMetricsProcessor().log_metric(self, key, value, overwrite, single_value)
 
     def log_metrics(
-        self,
+        self: MetricsEntityProtocol,
         metrics: dict[str, MetricType],
         overwrite: bool = False,
     ) -> None:

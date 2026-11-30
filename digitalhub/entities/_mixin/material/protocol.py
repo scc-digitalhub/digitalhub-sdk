@@ -18,9 +18,13 @@ if typing.TYPE_CHECKING:
 
 
 class MaterialProtocol(VersionedEntityProtocol, Protocol):
-    spec: MaterialSpec
-    status: MaterialStatus
     extensions: list[dict]
+
+    @property
+    def spec(self) -> MaterialSpec: ...
+
+    @property
+    def status(self) -> MaterialStatus: ...
 
     def as_file(self) -> AbstractContextManager[str]: ...
 
