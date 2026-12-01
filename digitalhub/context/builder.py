@@ -32,16 +32,6 @@ class ContextBuilder:
     def build(self, project: Project) -> Context:
         """
         Add a project as context and return the created Context instance.
-
-        Parameters
-        ----------
-        project : Project
-            The project instance to create a context for.
-
-        Returns
-        -------
-        Context
-            The newly created or existing Context instance.
         """
         with self._lock:
             context = self._instances.get(project.name)
@@ -64,16 +54,6 @@ class ContextBuilder:
     def get(self, project: str) -> Context:
         """
         Retrieve a context instance by project name.
-
-        Parameters
-        ----------
-        project : str
-            The name of the project whose context to retrieve.
-
-        Returns
-        -------
-        Context
-            The context instance associated with the project.
         """
         with self._lock:
             context = self._instances.get(project)
@@ -84,11 +64,6 @@ class ContextBuilder:
     def remove(self, project: str) -> None:
         """
         Remove a project's context from the registry.
-
-        Parameters
-        ----------
-        project : str
-            The name of the project whose context should be removed.
         """
         with self._lock:
             self._instances.pop(project, None)

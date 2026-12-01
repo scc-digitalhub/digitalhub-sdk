@@ -12,16 +12,6 @@ from digitalhub.utils.generic_utils import slugify_string
 def build_uuid(uuid: str | None = None) -> str:
     """
     Create a uuid if not given. If given, validate it.
-
-    Parameters
-    ----------
-    uuid : str
-        ID of the object.
-
-    Returns
-    -------
-    str
-        Validated UUID4.
     """
     if uuid is not None:
         if slugify_string(uuid) != uuid:

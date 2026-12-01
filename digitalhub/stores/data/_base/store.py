@@ -95,11 +95,6 @@ class Store(ABC):
     def _check_local_src(self, src: str) -> None:
         """
         Check if the source path is local.
-
-        Parameters
-        ----------
-        src : str
-            The source path.
         """
         if not has_local_scheme(src):
             raise StoreError(f"Source '{src}' is not a local path.")
@@ -107,11 +102,6 @@ class Store(ABC):
     def _check_local_dst(self, dst: str) -> None:
         """
         Check if the destination path is local.
-
-        Parameters
-        ----------
-        dst : str
-            The destination path.
         """
         if not has_local_scheme(dst):
             raise StoreError(f"Destination '{dst}' is not a local path.")
@@ -119,13 +109,6 @@ class Store(ABC):
     def _check_overwrite(self, dst: Path, overwrite: bool) -> None:
         """
         Check if destination path exists for overwrite.
-
-        Parameters
-        ----------
-        dst : Path
-            Destination path as filename.
-        overwrite : bool
-            Specify if overwrite an existing file.
         """
         if dst.exists() and not overwrite:
             raise StoreError(f"Destination {dst!s} already exists.")
@@ -133,12 +116,7 @@ class Store(ABC):
     @staticmethod
     def _build_path(path: str | Path) -> None:
         """
-        Get path from store path and path.
-
-        Parameters
-        ----------
-        path : str | Path
-            The path to build.
+        Create the directory of a path: its parent if it looks like a file, the path itself otherwise.
         """
         if not isinstance(path, Path):
             path = Path(path)
@@ -155,11 +133,6 @@ class Store(ABC):
     def _build_temp(prefix: str | None = None) -> Path:
         """
         Build a temporary path.
-
-        Returns
-        -------
-        Path
-            Temporary path.
         """
         tmpdir = mkdtemp(prefix=prefix)
         return Path(tmpdir)
@@ -168,16 +141,6 @@ class Store(ABC):
     def _get_reader(engine: str | None = None) -> DataframeReader:
         """
         Get Dataframe reader.
-
-        Parameters
-        ----------
-        engine : str
-            Dataframe engine (pandas, polars, etc.).
-
-        Returns
-        -------
-        Any
-            Reader object.
         """
         return get_reader_by_engine(engine)
 
@@ -185,18 +148,6 @@ class Store(ABC):
     def _get_extension(extension: str | None = None, path: str | None = None) -> str:
         """
         Get extension from path.
-
-        Parameters
-        ----------
-        extension : str
-            The extension to get.
-        path : str
-            The path to get the extension from.
-
-        Returns
-        -------
-        str
-            The extension.
         """
         if extension is not None:
             return extension

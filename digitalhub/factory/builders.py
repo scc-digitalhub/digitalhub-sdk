@@ -37,24 +37,6 @@ if typing.TYPE_CHECKING:
 class BuilderDef:
     """
     The classes an entity kind is made of.
-
-    Parameters
-    ----------
-    kind : Enum
-        Kind, for example ``EntityKinds.DATAITEM_TABLE``. Its value is the kind name.
-    entity : type[BaseEntity]
-        Entity class.
-    spec : type[Spec]
-        Spec class.
-    status : type[Status]
-        Status class.
-    base : type[EntityBuilder]
-        Builder of the entity type, for example ``DataitemBuilder``. It also
-        gives the entity type.
-    mixins : tuple[type, ...]
-        Builder mixins placed before ``base``, for example ``SourceBuilderMixin``.
-    shortcuts : tuple[CrudPlugin, ...]
-        Public shortcuts of the kind, for example ``new_function_dbt``.
     """
 
     kind: Enum
@@ -74,16 +56,6 @@ class BuilderDef:
 class Action:
     """
     The task and the run of an executable action.
-
-    Parameters
-    ----------
-    task : BuilderDef
-        Task kind.
-    run : BuilderDef
-        Run kind.
-    runtime_builder : type[RuntimeBuilder] | str | None
-        Runtime builder of the task and the run, when it is not the one of
-        the family.
     """
 
     task: BuilderDef
@@ -95,17 +67,6 @@ class Action:
 class ExecFamily:
     """
     An executable (function or workflow) and its actions.
-
-    Parameters
-    ----------
-    executable : BuilderDef
-        Executable kind.
-    actions : Mapping[Enum, Action]
-        Action, for example ``Actions.TRANSFORM``, to its task and run. Its
-        value is the action name.
-    runtime_builder : type[RuntimeBuilder] | str
-        Runtime builder of the family, or its ``"package.module:Class"`` path
-        (see ``EntityPlugin``). An action can declare its own.
     """
 
     executable: BuilderDef

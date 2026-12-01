@@ -31,28 +31,6 @@ class RunBuilder(UnversionedBuilder[Run], RuntimeEntityBuilder):
     ) -> Run:
         """
         Create a new object.
-
-        Parameters
-        ----------
-        project : str
-            Project name.
-        kind : str
-            Kind the object.
-        uuid : str
-            ID of the object.
-        name : str
-            Name stored in entity metadata.
-        labels : list[str]
-            List of labels.
-        task : str
-            Name of the task associated with the run.
-        **kwargs : dict
-            Spec keyword arguments.
-
-        Returns
-        -------
-        Run
-            Object instance.
         """
         if self.VALIDATE_RUNTIME_ATTRIBUTES:
             if task is None:
@@ -83,11 +61,6 @@ class RunBuilder(UnversionedBuilder[Run], RuntimeEntityBuilder):
     def _check_kind_validity(self, task: str) -> None:
         """
         Check kind validity.
-
-        Parameters
-        ----------
-        task : str
-            Task string.
         """
         task_kind = EntityRef.parse(task).kind
         if task_kind not in self.get_all_kinds():
@@ -97,16 +70,6 @@ class RunBuilder(UnversionedBuilder[Run], RuntimeEntityBuilder):
         """
         Add the name, taken from the metadata when missing, and the
         extensions to the unversioned fields.
-
-        Parameters
-        ----------
-        obj : dict
-            Dictionary to parse.
-
-        Returns
-        -------
-        dict
-            Keyword arguments of the entity constructor.
         """
         name = obj.get("name")
         if name is None:

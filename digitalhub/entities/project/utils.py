@@ -20,18 +20,6 @@ SETUP_FUNCTION = "setup"
 def setup_project(project: Project, setup_kwargs: dict | None = None) -> Project:
     """
     Search for setup_project.py file and launch setup hanlder as project hook.
-
-    Parameters
-    ----------
-    project : Project
-        The project to scafold.
-    setup_kwargs : dict
-        Arguments to pass to setup handler.
-
-    Returns
-    -------
-    Project
-        Set up project.
     """
     setup_kwargs = setup_kwargs if setup_kwargs is not None else {}
     check_pth = Path(project.spec.source, CHECK_FILENAME)

@@ -15,11 +15,6 @@ from digitalhub.stores.client.common.enums import ConfigurationVars
 def _get_config_file_path() -> Path:
     """
     Get the path to the configuration file.
-
-    Returns
-    -------
-    Path
-        Path to the configuration file.
     """
     dh_config_env = os.getenv(ConfigurationVars.DH_CONFIG.value)
     if dh_config_env is not None:
@@ -85,15 +80,10 @@ class ClientConfig:
 
 def get_client_config() -> ClientConfig:
     """
-    Get the client configuration of the session.
+    Return the client configuration of the session.
 
     The session builds it on first use, so ``DH_CONFIG`` is read then, like
     the other configuration variables, and not when ``digitalhub`` is imported.
-
-    Returns
-    -------
-    ClientConfig
-        Configuration of the session.
     """
     # Imported here: the session module imports this one.
     from digitalhub.stores.session import get_session

@@ -32,16 +32,4 @@ class AuthProvider(Protocol):
     def invalidate(self, rejected: BackendReq) -> bool:
         """
         Drop or refresh credentials the backend rejected.
-
-        Parameters
-        ----------
-        rejected : BackendReq
-            The request the backend rejected, as it was sent. A provider
-            shared by threads uses it to tell whether another thread already
-            replaced the credentials.
-
-        Returns
-        -------
-        bool
-            True if a retry with fresh credentials may succeed.
         """

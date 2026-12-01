@@ -46,23 +46,9 @@ class EntityKey:
     @classmethod
     def parse(cls, key: str) -> EntityKey:
         """
-        Parse an entity key.
+        Parse an entity key, or raise ValueError if the string is not one.
 
-        Parameters
-        ----------
-        key : str
-            Entity key.
-
-        Returns
-        -------
-        EntityKey
-            The parsed key. For tasks, runs and logs the form ``<id>:<id>``,
-            used in relationships, gives the id.
-
-        Raises
-        ------
-        ValueError
-            If the string is not an entity key.
+        For tasks, runs and logs the form ``<id>:<id>``, used in relationships, gives the id.
         """
         match = _KEY_PATTERN.fullmatch(key)
         if match is None:
@@ -101,23 +87,9 @@ class EntityRef:
     @classmethod
     def parse(cls, ref: str) -> EntityRef:
         """
-        Parse an entity reference.
+        Parse an entity reference, or raise ValueError if the string is not one.
 
-        Parameters
-        ----------
-        ref : str
-            Entity reference.
-
-        Returns
-        -------
-        EntityRef
-            The parsed reference. Without ``:<id>`` the last part is the id
-            and the name is ``None``.
-
-        Raises
-        ------
-        ValueError
-            If the string is not an entity reference.
+        Without ``:<id>`` the last part is the id and the name is None.
         """
         match = _REF_PATTERN.fullmatch(ref)
         if match is None:

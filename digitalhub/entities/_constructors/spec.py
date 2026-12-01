@@ -20,18 +20,6 @@ def build_spec(
     Build entity spec object. This method is used to build entity
     specifications and is used to validate the parameters passed
     to the constructor.
-
-    Parameters
-    ----------
-    spec_cls : type[Spec]
-        Spec class.
-    **kwargs : dict
-        Keyword arguments for the constructor.
-
-    Returns
-    -------
-    SpecT
-        Spec object.
     """
     if not spec_cls.ALLOW_EXTRA_INPUTS:
         allowed_fields = set(spec_cls.model_fields)

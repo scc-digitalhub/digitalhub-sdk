@@ -26,17 +26,10 @@ if typing.TYPE_CHECKING:
 
 def fetch_source(path: Path, source: str) -> None:
     """
-    Fetch the source of an executable into a directory.
+    Fetch the source of an executable into a directory, created if missing.
 
     A git repository is cloned and an http(s) file is downloaded; a ``zip+``
     archive, over http(s) or S3, is downloaded and extracted.
-
-    Parameters
-    ----------
-    path : Path
-        Directory of the source, created if missing.
-    source : str
-        URI of the source.
     """
     path.mkdir(parents=True, exist_ok=True)
     if has_git_scheme(source):

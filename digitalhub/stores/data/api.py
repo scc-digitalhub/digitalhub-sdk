@@ -17,16 +17,6 @@ if typing.TYPE_CHECKING:
 def get_default_store_uri(project_config: dict | None = None) -> str:
     """
     Resolve the default store URI from project settings or client configuration.
-
-    Parameters
-    ----------
-    project_config : dict, optional
-        Project-specific configuration.
-
-    Returns
-    -------
-    str
-        The default store URI.
     """
     var = ConfigurationVars.DEFAULT_FILES_STORE.value
 
@@ -50,18 +40,5 @@ def get_default_store_uri(project_config: dict | None = None) -> str:
 def get_store(uri: str, project: str | None = None) -> Store:
     """
     Returns the session's store for the given URI.
-
-    Parameters
-    ----------
-    uri : str
-        The URI to parse.
-    project : str, optional
-        Project the data belongs to. Pass it whenever it is known: stores
-        will use the project's credentials.
-
-    Returns
-    -------
-    Store
-        The store instance corresponding to the URI.
     """
     return get_session().store(uri, project)

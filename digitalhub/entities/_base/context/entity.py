@@ -95,10 +95,5 @@ class ContextEntity(PersistedEntity[SpecT_co, StatusT_co]):
     def _context(self) -> Context:
         """
         Get context.
-
-        Returns
-        -------
-        Context
-            Context object.
         """
         return get_context(self.project)

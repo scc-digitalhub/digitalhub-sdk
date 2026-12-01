@@ -31,26 +31,6 @@ class MaterialBuilder(VersionedBuilder[ContextEntityT_co]):
     ) -> ContextEntityT_co:
         """
         Create a new object.
-
-        Parameters
-        ----------
-        kind : str
-            Kind the object.
-        project : str
-            Project name.
-        name : str
-            Object name.
-        path : str
-            Object path on local file system or remote storage. It is also the destination path of upload() method.
-        extensions : list[dict]
-            List of extension dictionaries.
-        **kwargs : dict
-            Other parameters of ``VersionedBuilder.build()``, then spec keyword arguments.
-
-        Returns
-        -------
-        ContextEntity
-            Object instance.
         """
         if path is None:
             raise EntityError("Path must be provided.")
@@ -62,15 +42,5 @@ class MaterialBuilder(VersionedBuilder[ContextEntityT_co]):
     def _parse_dict(self, obj: dict) -> dict:
         """
         Add the extensions to the versioned fields.
-
-        Parameters
-        ----------
-        obj : dict
-            Dictionary to parse.
-
-        Returns
-        -------
-        dict
-            Keyword arguments of the entity constructor.
         """
         return {**super()._parse_dict(obj), "extensions": obj.get("extensions", [])}

@@ -26,12 +26,6 @@ class SqlStoreConfigurator:
     def get_sql_conn_string(self) -> str:
         """
         Generate PostgreSQL connection string from stored credentials.
-
-        Returns
-        -------
-        str
-            A PostgreSQL connection string in the format:
-            'postgresql+pg8000://username:password@host:port/database'
         """
         creds = self.get_credentials(lowercase_keys=False)
         user = creds[CredentialsVars.DB_USERNAME.value]
@@ -51,18 +45,6 @@ class SqlStoreConfigurator:
     def get_credentials(self, lowercase_keys: bool = True) -> dict:
         """
         Get all configured database credentials as a dictionary.
-
-        Parameters
-        ----------
-        lowercase_keys : bool
-            Whether to return credential keys in lowercase format.
-
-        Returns
-        -------
-        dict
-            Dictionary containing all credential key-value pairs from self.keys.
-            Keys correspond to database connection parameters such as
-            username, password, host, port, database, and platform.
         """
         keys = [
             CredentialsVars.DB_USERNAME.value,
@@ -78,12 +60,7 @@ class SqlStoreConfigurator:
 
     def eval_retry(self) -> bool:
         """
-        Evaluate the status of retry lifecycle.
-
-        Returns
-        -------
-        bool
-            True if a retry should be attempted, False otherwise.
+        Refresh the rejected credentials and return whether the operation can be retried.
         """
         return self._credentials.refresh()
 

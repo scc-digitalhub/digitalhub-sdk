@@ -63,14 +63,7 @@ class StoreBuilder:
 
     Stores are built on first use, one per store type, with the credentials
     given to the builder. Store modules are imported only when a store of
-    that type is first needed.
-
-    Parameters
-    ----------
-    credentials : StoreCredentials
-        Credentials passed to the stores that need them.
-    factories : Mapping[str, StoreFactory], optional
-        Store factories by store type. Defaults to ``DEFAULT_STORE_FACTORIES``.
+    that type is first needed. ``factories`` defaults to ``DEFAULT_STORE_FACTORIES``.
     """
 
     def __init__(
@@ -86,13 +79,6 @@ class StoreBuilder:
     def register(self, store_type: str, store: StoreFactory) -> None:
         """
         Register a store type with its factory.
-
-        Parameters
-        ----------
-        store_type : str
-            The unique identifier for the store type (e.g., 's3', 'sql').
-        store : StoreFactory
-            The factory used to create stores for this type.
         """
         with self._lock:
             if store_type in self._builders:
@@ -102,16 +88,6 @@ class StoreBuilder:
     def get(self, uri: str) -> Store:
         """
         Get or create the store for the URI scheme.
-
-        Parameters
-        ----------
-        uri : str
-            The URI whose scheme (e.g., 's3://', 'sql://') selects the store.
-
-        Returns
-        -------
-        Store
-            The store instance appropriate for handling the given URI.
         """
         store_type = map_uri_scheme(uri)
         with self._lock:

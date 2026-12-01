@@ -54,25 +54,10 @@ _STATE_KEYS = itertools.count()
 
 class Context:
     """
-    Context class built from a Project instance.
+    Context of a project: its name, client, configuration, local root and current run.
 
-    Contains project-specific information and state, including project name,
-    client instance, local context paths, and run-time information.
-
-    Attributes
-    ----------
-    name : str
-        The name of the project.
-    client : Client
-        The client for the project's operations, resolved on every access.
-    config : dict
-        Project configuration profile.
-    root : Path
-        The local context project path.
-    is_running : bool
-        Flag indicating if the context has an active run.
-    run : Run | None
-        Active Run in the current execution context, or the container run fallback.
+    ``client`` is resolved on every access. ``run`` is the active run of the execution
+    context or, as a fallback, the run of the container.
     """
 
     def __init__(self, project: Project) -> None:

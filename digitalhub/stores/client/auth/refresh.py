@@ -67,10 +67,7 @@ class TokenRefreshService:
 
     def refresh_credentials(self) -> None:
         """
-        Refresh authentication tokens using OAuth2 flows.
-
-        Exchanges personal access tokens or refreshes OAuth2 tokens depending
-        on the current authentication type. Persists new credentials to file.
+        Exchange a personal access token or refresh the OAuth2 tokens, and save the new credentials to file.
         """
         if not self._auth_session.is_refreshable():
             raise ClientError(f"Auth type {self._auth_session.auth_type} does not support refresh.")
@@ -104,18 +101,11 @@ class TokenRefreshService:
         """
         Refresh the active credentials and report whether a refresh or fallback succeeded.
 
-        When ``check_token_validity`` is true, validate the current access token
-        first. If it is valid, return false without attempting a refresh.
-        Otherwise, attempt to refresh credentials up to the configured maximum,
-        switching credential sources when the retry policy allows it.
-
-        Returns
-        -------
-        bool
-            True if credentials were refreshed or a valid environment access
-            token was confirmed. False if no refresh was needed because the
-            current token was valid, or if environment fallback credentials
-            cannot be refreshed or used.
+        With ``check_token_validity``, a valid access token returns False without a refresh.
+        Otherwise the refresh is tried up to the configured maximum, switching credential
+        sources when the retry policy allows it. True means the credentials were refreshed or a
+        valid environment access token was confirmed; False means no refresh was needed, or the
+        fallback credentials can be neither refreshed nor used.
         """
         if check_token_validity:
             if self._test_token_validity():
@@ -228,15 +218,7 @@ class TokenRefreshService:
 
     def _get_refresh_endpoint(self) -> str:
         """
-        Discover OAuth2 token endpoint from issuer well-known configuration.
-
-        Queries /.well-known/openid-configuration to extract token_endpoint for
-        creds refresh operations.
-
-        Returns
-        -------
-        str
-            Token endpoint URL for creds refresh.
+        Return the OAuth2 token endpoint read from the issuer's ``/.well-known/openid-configuration``.
         """
         endpoint_issuer = self._config_manager.configuration.get(ConfigurationVars.DHCORE_ISSUER.value)
 

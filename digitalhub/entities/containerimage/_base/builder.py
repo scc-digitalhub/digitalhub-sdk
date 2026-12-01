@@ -20,24 +20,6 @@ class ContainerimageBuilder(VersionedBuilder[Containerimage]):
     def build(self, kind: str, project: str, name: str, *, image: str | None = None, **kwargs) -> Containerimage:
         """
         Create a new container image.
-
-        Parameters
-        ----------
-        kind : str
-            Kind the object.
-        project : str
-            Project name.
-        name : str
-            Object name.
-        image : str
-            Image URI.
-        **kwargs : dict
-            Other parameters of ``VersionedBuilder.build()``, then spec keyword arguments.
-
-        Returns
-        -------
-        Containerimage
-            Object instance.
         """
         if image is None:
             raise EntityError("Missing required 'image' argument.")

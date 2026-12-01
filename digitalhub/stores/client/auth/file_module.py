@@ -49,13 +49,6 @@ def write_dotenv(variables: dict, dotenv_file: Path) -> None:
     """
     Write variables to the .env file for the current profile.
     Overwrites any existing values for that profile.
-
-    Parameters
-    ----------
-    variables : dict
-        Dictionary of variables to write.
-    dotenv_file : Path
-        The dotenv file to write.
     """
     try:
         current_values = {str(key).upper(): str(value) for key, value in variables.items() if value is not None}
@@ -76,11 +69,6 @@ def write_dotenv(variables: dict, dotenv_file: Path) -> None:
 def load_dotenv_file(dotenv_file: Path) -> None:
     """
     Load the .env file into the environment variables.
-
-    Parameters
-    ----------
-    dotenv_file : Path
-        The dotenv file to load.
     """
     try:
         load_dotenv(dotenv_file, verbose=True, override=True)
@@ -91,16 +79,6 @@ def load_dotenv_file(dotenv_file: Path) -> None:
 def load_file(ini_file: Path) -> ConfigParser:
     """
     Load the credentials configuration from the .dhcore.ini file.
-
-    Parameters
-    ----------
-    ini_file : Path
-        The credentials file.
-
-    Returns
-    -------
-    ConfigParser
-        Parsed configuration file object.
     """
     try:
         file = ConfigParser(interpolation=None)
@@ -115,16 +93,6 @@ def load_file(ini_file: Path) -> ConfigParser:
 def load_profile(file: ConfigParser) -> str:
     """
     Load the current credentials profile name from the .dhcore.ini file.
-
-    Parameters
-    ----------
-    file : ConfigParser
-        Parsed configuration file object.
-
-    Returns
-    -------
-    str
-        Name of the credentials profile, or default if not found.
     """
     try:
         return file["DEFAULT"]["current_environment"]
@@ -136,20 +104,6 @@ def load_key(file: ConfigParser, profile: str, key: str) -> str | None:
     """
     Load a specific key value from the credentials profile in the
     .dhcore.ini file.
-
-    Parameters
-    ----------
-    file : ConfigParser
-        Parsed configuration file object.
-    profile : str
-        Name of the credentials profile.
-    key : str
-        Name of the key to retrieve.
-
-    Returns
-    -------
-    str or None
-        Value of the key, or None if not found.
     """
     try:
         return file[profile][key]
@@ -161,15 +115,6 @@ def write_file(variables: dict, profile: str, ini_file: Path) -> None:
     """
     Write variables to the .dhcore.ini file for the specified profile.
     Overwrites any existing values for that profile.
-
-    Parameters
-    ----------
-    variables : dict
-        Dictionary of variables to write.
-    profile : str
-        Name of the credentials profile to write to.
-    ini_file : Path
-        The credentials file.
     """
     try:
         cfg = load_file(ini_file)
@@ -198,13 +143,6 @@ def write_file(variables: dict, profile: str, ini_file: Path) -> None:
 def set_current_profile(environment: str, ini_file: Path) -> None:
     """
     Set the current credentials profile in the .dhcore.ini file.
-
-    Parameters
-    ----------
-    environment : str
-        Name of the credentials profile to set as current.
-    ini_file : Path
-        The credentials file.
     """
     try:
         cfg = load_file(ini_file)

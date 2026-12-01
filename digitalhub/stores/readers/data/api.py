@@ -16,17 +16,7 @@ if typing.TYPE_CHECKING:
 
 def get_reader_by_engine(engine: str | None = None) -> DataframeReader:
     """
-    Get Dataframe reader.
-
-    Parameters
-    ----------
-    engine : str
-        Dataframe engine (pandas, polars, etc.).
-
-    Returns
-    -------
-    DataframeReader
-        Reader object.
+    Return the reader of an engine, or of the default engine when none is given.
     """
     if engine is None:
         engine = factory.get_default()
@@ -40,17 +30,7 @@ def get_reader_by_engine(engine: str | None = None) -> DataframeReader:
 
 def get_reader_by_object(obj: Dataframe) -> DataframeReader:
     """
-    Get Dataframe reader by object.
-
-    Parameters
-    ----------
-    obj : Dataframe
-        Dataframe object.
-
-    Returns
-    -------
-    DataframeReader
-        Reader object.
+    Return the reader that handles the type of a dataframe.
     """
     try:
         return factory.build(dataframe=obj)
@@ -63,10 +43,5 @@ def get_reader_by_object(obj: Dataframe) -> DataframeReader:
 def get_supported_dataframes() -> list[Dataframe]:
     """
     Get supported dataframes.
-
-    Returns
-    -------
-    list[Dataframe]
-        List of supported dataframes.
     """
     return factory.list_supported_dataframes()

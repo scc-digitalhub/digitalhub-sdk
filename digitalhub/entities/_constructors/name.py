@@ -32,16 +32,6 @@ def _random_enum_value(enum_cls: type[Enum]) -> str:
 def build_name(name: str) -> str:
     """
     Build name.
-
-    Parameters
-    ----------
-    name : str
-        The name.
-
-    Returns
-    -------
-    str
-        The name.
     """
     NameValidator(name=name)
     return name
@@ -50,11 +40,6 @@ def build_name(name: str) -> str:
 def random_name() -> str:
     """
     Generate a random name.
-
-    Returns
-    -------
-    str
-        The random name.
     """
     adjective = _random_enum_value(random.choice(ADJECTIVE_REGISTRY))
     noun = _random_enum_value(random.choice(NAME_REGISTRY))

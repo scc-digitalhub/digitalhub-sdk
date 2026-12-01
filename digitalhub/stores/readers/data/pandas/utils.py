@@ -22,16 +22,6 @@ class PandasJsonEncoder(CustomJsonEncoder):
     def default(self, obj: Any) -> Any:
         """
         Pandas datetime to ISO format serializer.
-
-        Parameters
-        ----------
-        obj : Any
-            The object to serialize.
-
-        Returns
-        -------
-        Any
-            The serialized object.
         """
         if isinstance(obj, pd.Timestamp):
             return obj.isoformat()
@@ -40,17 +30,7 @@ class PandasJsonEncoder(CustomJsonEncoder):
 
 def serialize_deserialize_preview(preview: dict) -> dict:
     """
-    Serialize and deserialize preview.
-
-    Parameters
-    ----------
-    preview : dict
-        The preview.
-
-    Returns
-    -------
-    dict
-        The serialized preview.
+    Round-trip the preview through JSON, so it holds only JSON types.
     """
     return json.loads(json.dumps(preview, cls=PandasJsonEncoder))
 
@@ -58,16 +38,6 @@ def serialize_deserialize_preview(preview: dict) -> dict:
 def map_read_function(extension: str) -> Callable:
     """
     Map file extension to Pandas read function.
-
-    Parameters
-    ----------
-    extension : str
-        The file extension.
-
-    Returns
-    -------
-    Callable
-        The Pandas read function.
     """
     match extension:
         case FileExtensions.CSV.value:
@@ -87,16 +57,6 @@ def map_read_function(extension: str) -> Callable:
 def map_write_function(extension: str) -> Callable:
     """
     Map file extension to Pandas write function.
-
-    Parameters
-    ----------
-    extension : str
-        The file extension.
-
-    Returns
-    -------
-    Callable
-        The Pandas write function.
     """
     match extension:
         case FileExtensions.CSV.value:
@@ -110,16 +70,6 @@ def map_write_function(extension: str) -> Callable:
 def map_type(dtype: Any) -> str:
     """
     Map Pandas data type to generic data type.
-
-    Parameters
-    ----------
-    dtype : Any
-        The Pandas data type.
-
-    Returns
-    -------
-    str
-        The mapped data type.
     """
     match True:
         case _ if pd.api.types.is_integer_dtype(dtype):

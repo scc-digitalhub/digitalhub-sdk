@@ -15,16 +15,6 @@ from digitalhub.factory.enums import FactoryEnum
 def import_module(package: str) -> ModuleType:
     """
     Import a module dynamically by package name.
-
-    Parameters
-    ----------
-    package : str
-        The fully qualified package name to import.
-
-    Returns
-    -------
-    ModuleType
-        The imported module object.
     """
     try:
         return importlib.import_module(package)
@@ -37,16 +27,6 @@ def import_module(package: str) -> ModuleType:
 def import_object(path: str) -> Any:
     """
     Import an object from a ``"package.module:attribute"`` path.
-
-    Parameters
-    ----------
-    path : str
-        Module path and attribute name separated by a colon.
-
-    Returns
-    -------
-    Any
-        The imported object.
     """
     module_name, _, attribute = path.partition(":")
     if not module_name or not attribute:
@@ -60,15 +40,10 @@ def import_object(path: str) -> Any:
 
 def list_runtime_entry_points() -> list[EntryPoint]:
     """
-    List the installed runtime plugins.
+    List the installed runtime plugins, sorted by name.
 
     Each runtime declares, in the ``digitalhub.runtimes`` entry point group,
     the tuple of ``EntityPlugin`` it registers.
-
-    Returns
-    -------
-    list[EntryPoint]
-        Runtime entry points, sorted by name.
     """
     group = entry_points(group=FactoryEnum.RUNTIMES_ENTRY_POINT_GROUP.value)
     return sorted(group, key=lambda entry_point: entry_point.name)

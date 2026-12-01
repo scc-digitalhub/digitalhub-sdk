@@ -69,16 +69,6 @@ class BuilderRegistry:
     ) -> EntityBuilder:
         """
         Retrieve the entity builder for the given kind, ensuring lazy registration.
-
-        Parameters
-        ----------
-        kind : str
-            The kind of entity builder to retrieve.
-
-        Returns
-        -------
-        EntityBuilder
-            The builder instance.
         """
         if not self._entities_registered:
             self._ensure_entities_registered()
@@ -93,16 +83,6 @@ class BuilderRegistry:
     def get_runtime_builder(self, kind: str) -> RuntimeBuilder:
         """
         Retrieve the runtime builder for the given kind, ensuring lazy registration.
-
-        Parameters
-        ----------
-        kind : str
-            The kind of runtime builder to retrieve.
-
-        Returns
-        -------
-        RuntimeBuilder
-            The builder instance.
         """
         if kind not in self._runtime_builders and not self._runtimes_registered:
             self._ensure_runtimes_registered()

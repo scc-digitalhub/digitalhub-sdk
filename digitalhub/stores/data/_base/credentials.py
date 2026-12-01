@@ -21,9 +21,4 @@ class StoreCredentials(Protocol):
     def refresh(self) -> bool:
         """
         Refresh credentials the storage rejected.
-
-        Returns
-        -------
-        bool
-            True if a retry with fresh credentials may succeed.
         """

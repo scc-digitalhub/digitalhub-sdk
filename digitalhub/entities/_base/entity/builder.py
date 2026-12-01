@@ -97,17 +97,6 @@ class EntityBuilder(ABC, Generic[EntityT_co]):
     def from_dict(self, obj: dict) -> EntityT_co:
         """
         Build whole entity from dictionary.
-
-        Parameters
-        ----------
-        obj : dict
-            Dictionary to create object from.
-
-        Returns
-        -------
-        BaseEntity
-            Object instance. Top-level fields the entity does not know are
-            kept and sent back by ``to_dict()``.
         """
         entity = self.build_entity(**self._parse_dict(obj))
         entity._extra = {key: value for key, value in obj.items() if key not in entity._obj_attr}
@@ -115,22 +104,12 @@ class EntityBuilder(ABC, Generic[EntityT_co]):
 
     def _parse_dict(self, obj: dict) -> dict:
         """
-        Parse the fields every entity has. Subclasses add their own
-        fields to the result of ``super()._parse_dict(obj)``.
+        Parse the fields every entity has into keyword arguments of the entity constructor.
 
-        The sections are read as they are: unlike ``build()``, reading adds
-        no default and checks no value, so data written by a newer Core
-        (a new state, for example) can still be read.
-
-        Parameters
-        ----------
-        obj : dict
-            Dictionary to parse.
-
-        Returns
-        -------
-        dict
-            Keyword arguments of the entity constructor.
+        Subclasses add their own fields to the result of ``super()._parse_dict(obj)``.
+        The sections are read as they are: unlike ``build()``, reading adds no default
+        and checks no value, so data written by a newer Core (a new state, for example)
+        can still be read.
         """
         return {
             "kind": obj.get("kind"),

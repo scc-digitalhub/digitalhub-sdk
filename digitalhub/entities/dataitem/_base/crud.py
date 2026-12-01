@@ -92,34 +92,6 @@ def log_base_dataitem(
 ) -> Dataitem:
     """
     Create a dataitem entity and upload a local source.
-
-    Parameters
-    ----------
-    project : str
-        Project name.
-    kind : str
-        Entity kind.
-    source : SourcesOrListOfSources
-        Local dataitem source path or paths.
-    name : str, optional
-        Entity name. If omitted, it is inferred from ``source``.
-    drop_existing : bool, default=False
-        Whether to remove an existing entity with the same name.
-    path : str, optional
-        Destination path. If omitted, it is generated.
-    version : str, optional
-        Entity version.
-    description : str, optional
-        Human-readable entity description.
-    labels : list[str], optional
-        Entity labels.
-    **kwargs : dict
-        Additional dataitem specification parameters.
-
-    Returns
-    -------
-    Dataitem
-        Created dataitem entity with uploaded files.
     """
     return _crud.log(
         project=project,
@@ -150,36 +122,6 @@ def register_base_dataitem(
 ) -> Dataitem:
     """
     Register a dataitem entity for an existing source.
-
-    Parameters
-    ----------
-    project : str
-        Project name.
-    source : SourcesOrListOfSources
-        Path or URI of the existing dataitem.
-    entity_kind : str
-        Entity kind.
-    name : str, optional
-        Entity name. If omitted, it is inferred from ``source``.
-    uuid : str, optional
-        Entity identifier.
-    version : str, optional
-        Entity version.
-    description : str, optional
-        Human-readable entity description.
-    labels : list[str], optional
-        Entity labels.
-    embedded : bool, default=False
-        Whether to embed the entity specification in the project specification.
-    extensions : list[dict], optional
-        Entity extensions.
-    **kwargs : dict
-        Additional dataitem specification parameters.
-
-    Returns
-    -------
-    Dataitem
-        Registered dataitem entity.
     """
     return _crud.register(
         new_dataitem,

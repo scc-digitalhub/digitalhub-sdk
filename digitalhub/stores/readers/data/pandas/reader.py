@@ -34,20 +34,6 @@ class DataframeReaderPandas(DataframeReader):
     def read_df(self, path_or_buffer: str | IO, extension: str, **kwargs) -> pd.DataFrame:
         """
         Read DataFrame from path or buffer.
-
-        Parameters
-        ----------
-        path_or_buffer : str | IO
-            Path or buffer to read DataFrame from.
-        extension : str
-            Extension of the file.
-        **kwargs : dict
-            Keyword arguments.
-
-        Returns
-        -------
-        pd.DataFrame
-            Pandas DataFrame.
         """
         limit = None
         if extension == FileExtensions.PARQUET.value:
@@ -70,20 +56,6 @@ class DataframeReaderPandas(DataframeReader):
     def read_table(self, sql: str, engine: Any, **kwargs) -> pd.DataFrame:
         """
         Read table from db.
-
-        Parameters
-        ----------
-        sql : str
-            SQL query.
-        engine : Any
-            SQL Engine.
-        **kwargs
-            Keyword arguments.
-
-        Returns
-        -------
-        pd.DataFrame
-            Pandas DataFrame.
         """
         return pd.read_sql(sql=sql, con=engine, **kwargs)
 
@@ -100,17 +72,6 @@ class DataframeReaderPandas(DataframeReader):
     ) -> None:
         """
         Write DataFrame, as parquet unless another extension is given.
-
-        Parameters
-        ----------
-        df : pd.DataFrame
-            The dataframe to write.
-        dst : str | BytesIO
-            The destination of the dataframe.
-        extension : str | None
-            The extension of the file. Defaults to parquet.
-        **kwargs : dict
-            Keyword arguments.
         """
         if extension is None:
             extension = FileExtensions.PARQUET.value
@@ -126,19 +87,6 @@ class DataframeReaderPandas(DataframeReader):
     def write_table(df: pd.DataFrame, table: str, engine: Any, schema: str | None = None, **kwargs) -> None:
         """
         Write DataFrame as table.
-
-        Parameters
-        ----------
-        df : pd.DataFrame
-            The dataframe to write.
-        table : str
-            The destination table.
-        engine : Any
-            SQL Engine.
-        schema : str
-            The destination schema.
-        **kwargs : dict
-            Keyword arguments.
         """
         if "index" not in kwargs:
             kwargs["index"] = False
@@ -152,33 +100,13 @@ class DataframeReaderPandas(DataframeReader):
     def concat_dfs(dfs: list[pd.DataFrame]) -> pd.DataFrame:
         """
         Concatenate a list of DataFrames.
-
-        Parameters
-        ----------
-        dfs : list[pd.DataFrame]
-            The DataFrames to concatenate.
-
-        Returns
-        -------
-        pd.DataFrame
-            The concatenated DataFrame.
         """
         return pd.concat(dfs, ignore_index=True)
 
     @staticmethod
     def get_schema(df: pd.DataFrame) -> dict:
         """
-        Get schema.
-
-        Parameters
-        ----------
-        df : pd.DataFrame
-            The dataframe.
-
-        Returns
-        -------
-        dict
-            The schema.
+        Return the table schema of a DataFrame, as {"fields": [{"name": ..., "type": ...}]}.
         """
         return {
             "fields": [{"name": str(column_name), "type": map_type(dtype)} for column_name, dtype in df.dtypes.items()]
@@ -187,17 +115,7 @@ class DataframeReaderPandas(DataframeReader):
     @staticmethod
     def get_preview(df: pd.DataFrame) -> dict:
         """
-        Get preview.
-
-        Parameters
-        ----------
-        df : pd.DataFrame
-            The dataframe.
-
-        Returns
-        -------
-        Any
-            The preview.
+        Return the preview of the first 10 rows of a DataFrame, or an empty dict if it is too large.
         """
         columns = [str(col) for col, _ in df.dtypes.items()]
         head = df.head(10).replace({np.nan: None})
@@ -208,10 +126,5 @@ class DataframeReaderPandas(DataframeReader):
     def get_limit_arg_name() -> str:
         """
         Get limit argument name for read methods.
-
-        Returns
-        -------
-        str
-            The limit argument name.
         """
         return "nrows"

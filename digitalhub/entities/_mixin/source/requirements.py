@@ -28,21 +28,11 @@ _FILE_OPTIONS = (("-r", "--requirement"), ("-c", "--constraint"), ("-e", "--edit
 
 def parse_requirements(requirements: list[str] | str | None) -> list[str] | None:
     """
-    Parse the requirements of an executable.
+    Parse the requirements of an executable, or return None if none are given.
 
-    A string is the path of a requirements file. A requirement without a
-    version takes the version installed in the local environment, if any.
-
-    Parameters
-    ----------
-    requirements : list[str] | str | None
-        Requirements, or the path of a requirements.txt, pyproject.toml,
-        conda.yaml or conda.yml file.
-
-    Returns
-    -------
-    list[str] | None
-        Requirements, or None if none are given.
+    A string is the path of a requirements.txt, pyproject.toml, conda.yaml or
+    conda.yml file. A requirement without a version takes the version installed
+    in the local environment, if any.
     """
     if requirements is None:
         return None

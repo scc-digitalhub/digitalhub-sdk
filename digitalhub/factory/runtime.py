@@ -20,18 +20,6 @@ class RuntimeFactory:
     def build_runtime(self, kind_to_build_from: str, project: str) -> Runtime:
         """
         Build a runtime.
-
-        Parameters
-        ----------
-        kind_to_build_from : str
-            Runtime type.
-        project : str
-            Project name.
-
-        Returns
-        -------
-        Runtime
-            Runtime object.
         """
         builder = registry.get_runtime_builder(kind_to_build_from)
         return builder.build(project=project)

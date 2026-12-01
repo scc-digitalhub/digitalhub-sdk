@@ -36,20 +36,6 @@ class DataframeReaderPolars(DataframeReader):
     def read_df(self, path_or_buffer: str | IO, extension: str, **kwargs) -> pl.DataFrame:
         """
         Read DataFrame from path or buffer.
-
-        Parameters
-        ----------
-        path_or_buffer : str | IO
-            Path or buffer to read DataFrame from.
-        extension : str
-            Extension of the file.
-        **kwargs : dict
-            Keyword arguments.
-
-        Returns
-        -------
-        pl.DataFrame
-            Polars DataFrame.
         """
         read_function = map_read_function(extension)
         try:
@@ -62,20 +48,6 @@ class DataframeReaderPolars(DataframeReader):
     def read_table(self, sql: str, engine: Any, **kwargs) -> pl.DataFrame:
         """
         Read table from db.
-
-        Parameters
-        ----------
-        sql : str
-            SQL query.
-        engine : Any
-            SQL Engine.
-        **kwargs
-            Keyword arguments.
-
-        Returns
-        -------
-        pl.DataFrame
-            Polars DataFrame.
         """
         return pl.read_database(query=sql, connection=engine, **kwargs)
 
@@ -92,17 +64,6 @@ class DataframeReaderPolars(DataframeReader):
     ) -> None:
         """
         Write DataFrame, as parquet unless another extension is given.
-
-        Parameters
-        ----------
-        df : pl.DataFrame
-            The dataframe to write.
-        dst : str | BytesIO
-            The destination of the dataframe.
-        extension : str | None
-            The extension of the file. Defaults to parquet.
-        **kwargs : dict
-            Keyword arguments.
         """
         if extension is None:
             extension = FileExtensions.PARQUET.value
@@ -118,19 +79,6 @@ class DataframeReaderPolars(DataframeReader):
     def write_table(df: pl.DataFrame, table: str, engine: Any, schema: str | None = None, **kwargs) -> None:
         """
         Write DataFrame as table.
-
-        Parameters
-        ----------
-        df : pl.DataFrame
-            The dataframe to write.
-        table : str
-            The destination table.
-        engine : Any
-            SQL Engine.
-        schema : str | None
-            The destination schema.
-        **kwargs : dict
-            Keyword arguments.
         """
         if "if_exists" in kwargs:
             kwargs["if_table_exists"] = kwargs.pop("if_exists")
@@ -148,33 +96,13 @@ class DataframeReaderPolars(DataframeReader):
     def concat_dfs(dfs: list[pl.DataFrame]) -> pl.DataFrame:
         """
         Concatenate a list of DataFrames.
-
-        Parameters
-        ----------
-        dfs : list[pl.DataFrame]
-            The DataFrames to concatenate.
-
-        Returns
-        -------
-        pl.DataFrame
-            The concatenated DataFrame.
         """
         return pl.concat(dfs)
 
     @staticmethod
     def get_schema(df: pl.DataFrame) -> dict:
         """
-        Get schema.
-
-        Parameters
-        ----------
-        df : pl.DataFrame
-            The dataframe.
-
-        Returns
-        -------
-        dict
-            The schema.
+        Return the table schema of a DataFrame, as {"fields": [{"name": ..., "type": ...}]}.
         """
         return {
             "fields": [{"name": str(column_name), "type": map_type(dtype)} for column_name, dtype in df.schema.items()]
@@ -183,17 +111,7 @@ class DataframeReaderPolars(DataframeReader):
     @staticmethod
     def get_preview(df: pl.DataFrame) -> dict:
         """
-        Get preview.
-
-        Parameters
-        ----------
-        df : pl.DataFrame
-            The dataframe.
-
-        Returns
-        -------
-        Any
-            The preview.
+        Return the preview of the first 10 rows of a DataFrame, or an empty dict if it is too large.
         """
         preview = build_preview(df.columns, df.head(10).rows(), df.height)
         return check_preview_size(serialize_deserialize_preview(preview))
@@ -202,10 +120,5 @@ class DataframeReaderPolars(DataframeReader):
     def get_limit_arg_name() -> str:
         """
         Get limit argument name for read methods.
-
-        Returns
-        -------
-        str
-            The limit argument name.
         """
         return "n_rows"

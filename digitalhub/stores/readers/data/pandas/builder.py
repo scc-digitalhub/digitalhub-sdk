@@ -21,15 +21,5 @@ class ReaderBuilderPandas(ReaderBuilder):
     def build(self, **kwargs) -> DataframeReaderPandas:
         """
         Build reader object.
-
-        Parameters
-        ----------
-        **kwargs : dict
-            Keyword arguments.
-
-        Returns
-        -------
-        DataframeReaderPandas
-            Pandas reader object.
         """
         return DataframeReaderPandas(**kwargs)

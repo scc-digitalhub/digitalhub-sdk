@@ -70,17 +70,7 @@ def _arrow_type_from_sqlalchemy(column_type: Any) -> pa.DataType | None:
 
 class SqlStore(Store):
     """
-    SQL-based data store implementation for database operations.
-
-    Provides functionality for reading, writing, and managing data in SQL
-    databases. Implements the Store interface and provides methods to fetch and persist
-    artifacts on SQL based storage.
-
-    Attributes
-    ----------
-    _configurator : SqlStoreConfigurator
-        The configurator instance for managing SQL database credentials
-        and connection parameters.
+    Store that reads and writes tables in a SQL database.
     """
 
     def __init__(self, credentials: StoreCredentials) -> None:

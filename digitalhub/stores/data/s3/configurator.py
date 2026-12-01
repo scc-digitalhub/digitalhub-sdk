@@ -38,16 +38,6 @@ class S3StoreConfigurator:
     def get_client_config(self) -> dict:
         """
         Gets S3 credentials (access key, secret key, session token, and other config).
-
-        Parameters
-        ----------
-        creds : dict
-            The credentials dictionary.
-
-        Returns
-        -------
-        dict
-            A dictionary containing the S3 credentials.
         """
         creds = self.get_credentials(lowercase_keys=False)
         return {
@@ -64,18 +54,6 @@ class S3StoreConfigurator:
     def get_credentials(self, lowercase_keys: bool = True) -> dict:
         """
         Get all configured S3 credentials as a dictionary.
-
-        Parameters
-        ----------
-        lowercase_keys : bool
-            Whether to return credential keys in lowercase format.
-
-        Returns
-        -------
-        dict
-            Dictionary containing all credential key-value pairs from self.keys.
-            Keys correspond to S3 connection parameters such as endpoint URL,
-            access key ID, secret access key, session token, region, and signature version.
         """
         keys = [
             ConfigurationVars.S3_ENDPOINT_URL.value,
@@ -192,6 +170,6 @@ class S3StoreConfigurator:
 
     def eval_retry(self) -> bool:
         """
-        Evaluate the status of retry lifecycle.
+        Refresh the rejected credentials and return whether the operation can be retried.
         """
         return self._credentials.refresh()

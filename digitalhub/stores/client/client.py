@@ -27,28 +27,12 @@ if typing.TYPE_CHECKING:
 
 class Client:
     """
-    DHCore client for remote DigitalHub Core backend communication.
+    Client of the DigitalHub Core API.
 
-    Provides REST API communication with DigitalHub Core backend supporting
-    multiple authentication methods: Basic (username/password), OAuth2 (token
-    with refresh), and Personal Access Token exchange. Automatically handles
-    API version compatibility, pagination, token refresh, error parsing, and
-    JSON serialization.
-
-    A client is cheap to build and holds no global state: the transport is
-    shared and owned by whoever builds the client, the auth provider decides
-    whose credentials the requests carry, and the configuration sets timeout
-    and pagination.
-
-    Parameters
-    ----------
-    transport : HttpTransport
-        Connection pool, shared between clients and not closed by them.
-    auth : AuthProvider
-        Authenticates requests and resolves the endpoint.
-    config : ClientConfig, optional
-        Tunable settings. Defaults to ``ClientConfig()``, not to the global
-        configuration.
+    It handles API versions, pagination, token refresh and error parsing. A client is cheap to
+    build and holds no global state: the transport is shared and owned by whoever builds the
+    client, and is not closed by it; the auth provider decides whose credentials the requests
+    carry; ``config`` defaults to ``ClientConfig()``, not to the global configuration.
     """
 
     def __init__(
@@ -88,31 +72,10 @@ class Client:
         """
         Send a request to a cluster service through the proxy in front of Core.
 
-        The request goes to ``path`` on the proxy configured with
-        ``DHCORE_PROXY``, with the client's credentials and the service in the
-        ``X-Proxy-Host`` header, and the response is returned without
-        processing.
-
-        Parameters
-        ----------
-        host : str
-            Service to reach, as ``host:port``.
-        method : str
-            HTTP method.
-        path : str
-            Path of the request on the service.
-        **kwargs : dict
-            Keyword arguments of ``requests.request()``.
-
-        Returns
-        -------
-        Response
-            Response of the service.
-
-        Raises
-        ------
-        ClientError
-            If no proxy is configured.
+        The request goes to ``path`` on the proxy configured with ``DHCORE_PROXY``, with the
+        client's credentials and the service (``host:port``) in the ``X-Proxy-Host`` header.
+        ``kwargs`` go to ``requests.request()``, and the response is returned without processing.
+        Raise ClientError if no proxy is configured.
         """
         proxy = self._auth.get_proxy()
         if proxy is None:

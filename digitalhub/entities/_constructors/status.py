@@ -19,18 +19,6 @@ def build_status(status_cls: type[StatusT], **kwargs) -> StatusT:
     """
     Build entity status object. This method is used to build entity
     status.
-
-    Parameters
-    ----------
-    status_cls : type[Status]
-        Entity status class.
-    **kwargs : dict
-        Keyword arguments.
-
-    Returns
-    -------
-    StatusT
-        Entity status object.
     """
     kwargs = parse_arguments(**kwargs)
     return status_cls(**kwargs)
@@ -39,16 +27,6 @@ def build_status(status_cls: type[StatusT], **kwargs) -> StatusT:
 def parse_arguments(**kwargs) -> dict:
     """
     Parse keyword arguments and add default values if necessary.
-
-    Parameters
-    ----------
-    **kwargs : dict
-        Keyword arguments.
-
-    Returns
-    -------
-    dict
-        Keyword arguments with default values.
     """
     state = kwargs.get("state")
     if state is None:

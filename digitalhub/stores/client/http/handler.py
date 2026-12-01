@@ -24,12 +24,9 @@ if typing.TYPE_CHECKING:
 
 class HttpRequestHandler:
     """
-    Handles HTTP request execution for DHCore client.
+    Send requests to DHCore through the transport, with authentication and response processing.
 
-    Encapsulates all HTTP communication logic including request execution,
-    automatic token refresh on authentication failures, and response processing.
-    Works in coordination with an auth provider for authentication and response
-    processor for parsing.
+    On a 401 it refreshes the credentials and retries the request once.
     """
 
     def __init__(

@@ -35,35 +35,12 @@ def wait_until(
     poll_interval: float = 5.0,
 ) -> Run:
     """
-    Refresh a run until ``outcome`` tells what happened to it.
+    Refresh a run until ``outcome`` tells what happened to it, and return the refreshed run.
 
-    Parameters
-    ----------
-    crud_processor : ContextEntityCRUDProcessor
-        Processor that refreshes the run.
-    run : Run
-        Run to wait for.
-    outcome : Callable[[Run], str | None]
-        Returns what happened to the refreshed run, for the log, or None to
-        keep waiting.
-    goal : str
-        What the run is waited for, for the log and the timeout error.
-    log_info : bool
-        If True, log information.
-    timeout : float | None
-        Maximum time to wait in seconds. If None, wait indefinitely.
-    poll_interval : float
-        Time to wait between status checks in seconds.
-
-    Returns
-    -------
-    Run
-        The refreshed run.
-
-    Raises
-    ------
-    TimeoutError
-        If ``outcome`` returns None until the timeout.
+    ``outcome`` returns what happened, for the log, or None to keep waiting. ``goal`` names
+    what the run is waited for, in the log and in the TimeoutError raised when ``timeout``
+    expires; a ``timeout`` of None waits forever. The run is checked every ``poll_interval``
+    seconds.
     """
     if timeout is not None and timeout < 0:
         raise ValueError("timeout must be non-negative.")

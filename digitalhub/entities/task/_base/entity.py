@@ -66,10 +66,5 @@ class Task(ContextEntity, UnversionedMixin):
     def _get_task_string(self) -> str:
         """
         Get task string.
-
-        Returns
-        -------
-        str
-            Task string.
         """
         return str(EntityRef(self.kind, self.project, id=self.id))

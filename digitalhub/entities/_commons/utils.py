@@ -161,27 +161,10 @@ def refresh_decorator(
 
 def ensure_instance(entity: object, cls: type[_T]) -> _T:
     """
-    Check that an entity built from backend data is of the expected class.
+    Return an entity built from backend data, checking that it is of the expected class.
 
-    The factory chooses the class from the kind, so only the caller knows
-    which class it asked for.
-
-    Parameters
-    ----------
-    entity : object
-        The entity to check.
-    cls : type
-        The expected class.
-
-    Returns
-    -------
-    object
-        The entity, typed as ``cls``.
-
-    Raises
-    ------
-    EntityError
-        If the entity is not an instance of ``cls``.
+    The factory chooses the class from the kind, so only the caller knows which
+    class it asked for. Raise EntityError if the entity is not an instance of ``cls``.
     """
     if not isinstance(entity, cls):
         raise EntityError(f"Expected {cls.__name__}, got {type(entity).__name__}.")

@@ -15,16 +15,6 @@ if typing.TYPE_CHECKING:
 def _map_sql_type(col_type: str) -> str:
     """
     Map SQL column types to generic types.
-
-    Parameters
-    ----------
-    col_type : str
-        The SQL column type as a string.
-
-    Returns
-    -------
-    str
-        Type mapped.
     """
     col_type = col_type.lower()
     match True:
@@ -45,15 +35,5 @@ def _map_sql_type(col_type: str) -> str:
 def get_schema_from_columns(columns: list[ReflectedColumn]) -> dict:
     """
     Get schema from SQL table columns.
-
-    Parameters
-    ----------
-    columns : list
-        The list of columns as returned by SQLAlchemy inspector.
-
-    Returns
-    -------
-    dict
-        The schema as a dictionary with column names as keys and mapped types as values.
     """
     return {"fields": [{"name": str(col.get("name")), "type": _map_sql_type(str(col.get("type")))} for col in columns]}

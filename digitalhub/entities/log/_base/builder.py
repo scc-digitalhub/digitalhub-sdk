@@ -35,30 +35,6 @@ class LogLogBuilder(EntityBuilder[Log]):
     ) -> Log:
         """
         Create a new object.
-
-        Parameters
-        ----------
-        project : str
-            Project name.
-        kind : str
-            Kind of the log entity.
-        uuid : str
-            ID of the object.
-        run : str
-            Run ID associated with the log.
-        description : str | None
-            Description of the object (human readable).
-        labels : list[str] | None
-            List of labels.
-        extensions : list | None
-            List of extensions.
-        **kwargs : dict
-            Spec keyword arguments.
-
-        Returns
-        -------
-        Log
-            Object instance.
         """
         uuid = self.build_uuid(uuid)
         metadata = self.build_metadata(
@@ -83,16 +59,6 @@ class LogLogBuilder(EntityBuilder[Log]):
         """
         Add the project, the identifier, the run and the extensions to
         the common fields.
-
-        Parameters
-        ----------
-        obj : dict
-            Dictionary to parse.
-
-        Returns
-        -------
-        dict
-            Keyword arguments of the entity constructor.
         """
         return {
             **super()._parse_dict(obj),

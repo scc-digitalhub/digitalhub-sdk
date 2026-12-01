@@ -17,22 +17,12 @@ from digitalhub.stores.client.http.transport import HttpTransport
 
 class ClientConfigurator:
     """
-    DHCore client configurator for credential management and authentication.
+    DHCore client configurator: it coordinates credentials, authentication and token refresh.
 
-    Facade class that coordinates credential management, authentication handling,
-    and token refresh operations. Delegates responsibilities to specialized
-    components.
-
-    Supports multiple authentication methods: EXCHANGE (personal access token),
-    OAUTH2 (access + refresh tokens), ACCESS_TOKEN (access token only), and
-    BASIC (username + password).
-
-    The configurator automatically determines the best authentication method and
-    handles token exchange for personal access tokens by switching to file-based
-    credential storage.
-
-    It is the user's identity and implements ``AuthProvider``. It uses the
-    transport only for auth requests and does not own it.
+    It picks the authentication method (personal access token exchange, OAuth2, access token or
+    basic); after exchanging a personal access token it switches to the credentials file.
+    It is the user's identity, implements ``AuthProvider``, and uses the transport only for
+    auth requests, without owning it.
     """
 
     def __init__(self, transport: HttpTransport, config: ClientConfig | None = None) -> None:
@@ -59,25 +49,13 @@ class ClientConfigurator:
 
     def get_endpoint(self) -> str:
         """
-        Get the configured DHCore backend endpoint.
-
-        Returns the sanitized and validated endpoint URL from current credential source.
-
-        Returns
-        -------
-        str
-            DHCore backend endpoint URL.
+        Return the sanitized DHCore endpoint of the current credential source.
         """
         return self._config_manager.get_endpoint()
 
     def get_proxy(self) -> str | None:
         """
         Get the proxy in front of the cluster, from ``DHCORE_PROXY``.
-
-        Returns
-        -------
-        str | None
-            Proxy URL, or None if not configured.
         """
         return self._config_manager.get_proxy()
 
@@ -96,17 +74,6 @@ class ClientConfigurator:
     def invalidate(self, rejected: BackendReq) -> bool:
         """
         Refresh the credentials after the backend rejected them.
-
-        Parameters
-        ----------
-        rejected : BackendReq
-            The request the backend rejected, as it was sent.
-
-        Returns
-        -------
-        bool
-            True if credentials were refreshed, by this call or by another
-            thread after ``rejected`` was sent, and a retry may succeed.
         """
         with self._refresh_lock:
             if self._auth_session.authenticate(rejected).headers != rejected.headers:

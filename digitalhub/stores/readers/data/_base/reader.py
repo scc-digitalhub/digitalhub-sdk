@@ -54,14 +54,14 @@ class DataframeReader(ABC):
     @abstractmethod
     def get_schema(df: Any) -> Any:
         """
-        Get schema.
+        Return the table schema of a DataFrame, as {"fields": [{"name": ..., "type": ...}]}.
         """
 
     @staticmethod
     @abstractmethod
     def get_preview(df: Any) -> Any:
         """
-        Get preview.
+        Return the preview of the first 10 rows of a DataFrame, or an empty dict if it is too large.
         """
 
     @staticmethod

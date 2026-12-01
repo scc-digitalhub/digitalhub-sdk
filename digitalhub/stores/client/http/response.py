@@ -29,10 +29,7 @@ def parse_response_json(response: Response) -> Any:
 
 class ResponseProcessor:
     """
-    Processes and validates HTTP responses from DHCore backend.
-
-    Handles API version validation, error parsing, and response body parsing.
-    Supports API versions {MIN_API_LEVEL} to {MAX_API_LEVEL}.
+    Check the API version of DHCore responses, parse their errors and their body.
     """
 
     def process(self, response: Response) -> Any:

@@ -33,18 +33,10 @@ class Session:
     """
     Owner of the connection pool, user identity, contexts and stores.
 
-    The SDK uses one per process, returned by ``get_session()``. ``transport``
-    and ``identity`` can be given to build one for tests.
-
-    Parameters
-    ----------
-    config : ClientConfig, optional
-        Client configuration. Defaults to ``ClientConfig()``.
-    transport : HttpTransport, optional
-        Connection pool to use. Defaults to a new one owned by the session.
-    identity : AuthProvider, optional
-        User identity. Defaults to the profile and environment credentials,
-        loaded on first use and reloaded after ``configure()``.
+    The SDK uses one per process, returned by ``get_session()``. ``config`` defaults
+    to ``ClientConfig()``; ``transport`` defaults to a new pool owned by the session;
+    ``identity`` defaults to the profile and environment credentials, loaded on first
+    use and reloaded after ``configure()``. Tests pass ``transport`` and ``identity``.
     """
 
     def __init__(
@@ -84,17 +76,6 @@ class Session:
     def client(self, project: str | None = None) -> Client:
         """
         Return the client for an operation.
-
-        Parameters
-        ----------
-        project : str, optional
-            Project the operation targets. Every project currently uses the
-            user identity; this is the hook for per-project credentials.
-
-        Returns
-        -------
-        Client
-            A client on the session's connection pool.
         """
         with self._lock:
             if self._user_client is None:
@@ -118,18 +99,6 @@ class Session:
     def store(self, uri: str, project: str | None = None) -> Store:
         """
         Return the store for a URI.
-
-        Parameters
-        ----------
-        uri : str
-            URI whose scheme selects the store.
-        project : str, optional
-            Project the data belongs to; see ``store_credentials()``.
-
-        Returns
-        -------
-        Store
-            The session's store for the URI scheme.
         """
         with self._lock:
             if self._stores is None:
@@ -140,13 +109,6 @@ class Session:
     def store_credentials(self, project: str | None = None) -> StoreCredentials:
         """
         Return the credentials stores connect with.
-
-        Parameters
-        ----------
-        project : str, optional
-            Project the data belongs to. Every project currently uses the
-            user identity's credentials; this is the hook for per-project
-            credentials.
         """
         return _UserStoreCredentials(self)
 

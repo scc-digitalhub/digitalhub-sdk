@@ -16,42 +16,19 @@ if typing.TYPE_CHECKING:
 
 def get_client() -> Client:
     """
-    Get the user client of the session.
-
-    Returns
-    -------
-    Client
-        The client instance.
-
-    Examples
-    --------
-    Get the client of the session:
-    >>> client = get_client()
-
+    Return the user client of the session.
     """
     return _session.get_session().client()
 
 
 def resolve_client(project: str | None = None) -> Client:
     """
-    Resolve the client for a backend operation at the time of the operation.
+    Return the client for a backend operation, resolved at the time of the operation.
 
-    This is the single resolution point used by entities, contexts and
-    processors. Callers must not keep the result: resolving on every use is
-    what lets ``set_client_config()`` and future per-project credentials take
-    effect everywhere.
-
-    Parameters
-    ----------
-    project : str, optional
-        Name of the project the operation targets. ``None`` for operations
-        that are not scoped to a project's resources, such as listing or
-        creating projects. Every project currently shares the default client;
-        the parameter is the hook for per-project credentials.
-
-    Returns
-    -------
-    Client
-        The client to use for the operation.
+    This is the single resolution point used by entities, contexts and processors. Callers
+    must not keep the result: resolving on every use is what lets ``set_client_config()`` and
+    future per-project credentials take effect everywhere. ``project`` is None for operations
+    not scoped to a project, such as listing projects; today every project shares the default
+    client, and the parameter is the hook for per-project credentials.
     """
     return _session.get_session().client(project)

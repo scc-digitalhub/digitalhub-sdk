@@ -16,15 +16,6 @@ def kind_warning(
 ) -> None:
     """
     Log a warning if the requested kind is different from the set kind.
-
-    Parameters
-    ----------
-    requested_kind : str | None
-        The kind requested by the user.
-    set_kind : str
-        The kind that is set for the entity.
-    entity_type : str
-        The type of the entity being logged.
     """
     if requested_kind is not None:
         if requested_kind != set_kind:
@@ -37,13 +28,6 @@ def kind_warning(
 def name_warning(inferred_name: str, entity_kind: str) -> None:
     """
     Log a warning when an entity name is inferred from its source.
-
-    Parameters
-    ----------
-    inferred_name : str
-        The name inferred from the source path.
-    entity_kind : str
-        The kind of entity for which the name was inferred.
     """
     logger.warning(f"Name not provided for '{entity_kind}'. Inferred name: '{inferred_name}'.")
 
@@ -56,20 +40,6 @@ def build_register_name(
 ) -> str:
     """
     Build an entity name from a source and warn about the inferred name.
-
-    Parameters
-    ----------
-    source : SourcesOrListOfSources
-        Source path or paths used to infer the name.
-    entity_type : str
-        Entity type used to build the validation error.
-    entity_kind : str
-        Entity kind used to identify the inferred name in the warning.
-
-    Returns
-    -------
-    str
-        The inferred entity name.
     """
     if isinstance(source, list) and len(source) != 1:
         raise ValueError(f"register_{entity_type} requires a single source path.")

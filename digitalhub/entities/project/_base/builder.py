@@ -35,30 +35,6 @@ class ProjectProjectBuilder(EntityBuilder[Project]):
     ) -> Project:
         """
         Create a new object.
-
-        Parameters
-        ----------
-        name : str
-            Object name.
-        kind : str
-            Kind the object.
-        description : str
-            Description of the object (human readable).
-        labels : list[str]
-            List of labels.
-        config : dict
-            DHCore environment configuration.
-        context : str
-            The context local folder of the project.
-        extensions : list[dict]
-            List of extensions to apply.
-        **kwargs : dict
-            Spec keyword arguments.
-
-        Returns
-        -------
-        Project
-            Object instance.
         """
         name = self.build_name(name)
         metadata = self.build_metadata(
@@ -84,16 +60,6 @@ class ProjectProjectBuilder(EntityBuilder[Project]):
     def _parse_dict(self, obj: dict) -> dict:
         """
         Add the name and the extensions to the common fields.
-
-        Parameters
-        ----------
-        obj : dict
-            Dictionary to parse.
-
-        Returns
-        -------
-        dict
-            Keyword arguments of the entity constructor.
         """
         return {
             **super()._parse_dict(obj),

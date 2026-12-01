@@ -26,20 +26,6 @@ class ClientApiBuilder:
     def build_api(self, category: ApiType, operation: BackendOp, target: RouteTarget) -> str:
         """
         Build the API for the client.
-
-        Parameters
-        ----------
-        category : ApiType
-            API category.
-        operation : BackendOperations
-            API operation.
-        **kwargs : dict
-            Additional parameters.
-
-        Returns
-        -------
-        str
-            API formatted.
         """
         match category:
             case ApiType.BASE:
@@ -50,18 +36,6 @@ class ClientApiBuilder:
     def build_api_base(self, operation: BackendOp, target: RouteTarget) -> str:
         """
         Build the base API for the client.
-
-        Parameters
-        ----------
-        operation : BackendOperations
-            API operation.
-        **kwargs : dict
-            Additional parameters.
-
-        Returns
-        -------
-        str
-            API formatted.
         """
         api_base = API_BASE
         match operation, target:
@@ -78,18 +52,6 @@ class ClientApiBuilder:
     def build_api_context(self, operation: BackendOp, target: RouteTarget) -> str:
         """
         Build the context API for the client.
-
-        Parameters
-        ----------
-        operation : BackendOperations
-            The API operation.
-        **kwargs : dict
-            Additional parameters including project, entity_type, entity_id, etc.
-
-        Returns
-        -------
-        str
-            The formatted context API endpoint.
         """
         api_context = API_CONTEXT
         match operation, target:

@@ -15,10 +15,7 @@ from digitalhub.utils.uri_utils import has_hf_scheme
 
 class HFStore(Store):
     """
-    Hugging Face store class.
-
-    This store only supports downloading model repositories from the
-    Hugging Face Hub to a local directory.
+    Hugging Face store: it only downloads model repositories from the Hub to a local directory.
     """
 
     def download(

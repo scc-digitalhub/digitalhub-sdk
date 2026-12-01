@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from typing import Any
 
 import polars as pl
 
@@ -14,58 +13,16 @@ from digitalhub.utils.enums import DataTypes, FileExtensions
 from digitalhub.utils.generic_utils import CustomJsonEncoder
 
 
-class PolarsJsonEncoder(CustomJsonEncoder):
-    """
-    JSON serializer.
-    """
-
-    def default(self, obj: Any) -> Any:
-        """
-        Serializer.
-
-        Parameters
-        ----------
-        obj : Any
-            The object to serialize.
-
-        Returns
-        -------
-        Any
-            The serialized object.
-        """
-        return super().default(obj)
-
-
 def serialize_deserialize_preview(preview: dict) -> dict:
     """
-    Serialize and deserialize preview.
-
-    Parameters
-    ----------
-    preview : dict
-        The preview.
-
-    Returns
-    -------
-    dict
-        The serialized preview.
+    Round-trip the preview through JSON, so it holds only JSON types.
     """
-    return json.loads(json.dumps(preview, cls=PolarsJsonEncoder))
+    return json.loads(json.dumps(preview, cls=CustomJsonEncoder))
 
 
 def map_read_function(extension: str) -> Callable:
     """
     Map file extension to Polars read function.
-
-    Parameters
-    ----------
-    extension : str
-        The file extension.
-
-    Returns
-    -------
-    Callable
-        The Polars read function.
     """
     match extension:
         case FileExtensions.CSV.value:
@@ -85,16 +42,6 @@ def map_read_function(extension: str) -> Callable:
 def map_write_function(extension: str) -> Callable:
     """
     Map file extension to Polars write function.
-
-    Parameters
-    ----------
-    extension : str
-        The file extension.
-
-    Returns
-    -------
-    Callable
-        The Polars write function.
     """
     match extension:
         case FileExtensions.CSV.value:
@@ -108,16 +55,6 @@ def map_write_function(extension: str) -> Callable:
 def map_type(dtype: pl.DataType) -> str:
     """
     Map Polars data type to generic data type.
-
-    Parameters
-    ----------
-    dtype : pl.DataType
-        The Polars data type.
-
-    Returns
-    -------
-    str
-        The mapped data type.
     """
     match dtype:
         case pl.Int8 | pl.Int16 | pl.Int32 | pl.Int64 | pl.UInt8 | pl.UInt16 | pl.UInt32 | pl.UInt64:

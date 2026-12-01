@@ -15,11 +15,7 @@ if typing.TYPE_CHECKING:
 
 class RuntimeBuilder:
     """
-    Builder class for instantiating runtime objects.
-
-    This class implements the Builder pattern to create Runtime instances.
-    Subclasses must set the RUNTIME_CLASS class variable to specify which
-    Runtime implementation to build.
+    Builds the runtime of a kind; subclasses set ``RUNTIME_CLASS`` to the class to build.
     """
 
     # Any: each runtime declares the spec of its runs.
@@ -35,19 +31,5 @@ class RuntimeBuilder:
     def build(self, project: str, *args, **kwargs) -> Runtime:
         """
         Build a runtime object.
-
-        Parameters
-        ----------
-        project : str
-            The project identifier for the runtime instance.
-        *args
-            Additional positional arguments to pass to the Runtime constructor.
-        **kwargs
-            Additional keyword arguments to pass to the Runtime constructor.
-
-        Returns
-        -------
-        Runtime
-            A new instance of the configured Runtime class.
         """
         return self.RUNTIME_CLASS(project, *args, **kwargs)

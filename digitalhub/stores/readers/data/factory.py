@@ -30,13 +30,6 @@ class ReaderFactory:
     ) -> None:
         """
         Add a builder to the factory.
-
-        Parameters
-        ----------
-        engine : str
-            Engine name.
-        builder : ReaderBuilder
-            Builder instance.
         """
         if engine in self._builders:
             raise BuilderError(f"Builder for engine '{engine}' already exists.")
@@ -52,20 +45,6 @@ class ReaderFactory:
     ) -> DataframeReader:
         """
         Build reader object.
-
-        Parameters
-        ----------
-        engine : str
-            Engine name.
-        dataframe : Dataframe
-            Dataframe type.
-        **kwargs : dict
-            Keyword arguments.
-
-        Returns
-        -------
-        DataframeReader
-            Reader object.
         """
         if (engine is None) == (dataframe is None):
             raise BuilderError("Either engine or dataframe must be provided.")
@@ -80,33 +59,18 @@ class ReaderFactory:
     def list_supported_engines(self) -> list[str]:
         """
         List supported engines.
-
-        Returns
-        -------
-        list[str]
-            List of supported engines.
         """
         return list(self._builders.keys())
 
     def list_supported_dataframes(self) -> list[Dataframe]:
         """
         List supported dataframes.
-
-        Returns
-        -------
-        list[Dataframe]
-            List of supported dataframes.
         """
         return [i.DATAFRAME_CLASS for i in self._builders.values()]
 
     def set_default(self, engine: str) -> None:
         """
         Set default engine.
-
-        Parameters
-        ----------
-        engine : str
-            Engine name.
         """
         if engine not in self._builders:
             raise BuilderError(f"Engine {engine} not found.")
@@ -115,11 +79,6 @@ class ReaderFactory:
     def get_default(self) -> str:
         """
         Get default engine.
-
-        Returns
-        -------
-        str
-            Default engine.
         """
         self._check_builders()
         if self._default is None:

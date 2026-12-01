@@ -48,10 +48,5 @@ class Base:
     def __repr__(self) -> str:
         """
         Return string representation of the entity object.
-
-        Returns
-        -------
-        str
-            A string representing the entity instance.
         """
         return str(self.to_dict())

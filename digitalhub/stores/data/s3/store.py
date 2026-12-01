@@ -301,7 +301,7 @@ class S3Store(Store):
         bucket: str,
     ) -> None:
         """
-        Download files from S3 partition.
+        Download one object to a local path.
         """
         with _handle_boto_errors("download file"):
             client.download_file(bucket, key, dst_pth)
@@ -489,7 +489,7 @@ class S3Store(Store):
     @staticmethod
     def _get_key(path: str) -> str:
         """
-        Build key.
+        Return the object key of an S3 path, without the leading slash.
         """
         key = urlparse(path).path.replace("\\", "/")
         key = key.removeprefix("/")

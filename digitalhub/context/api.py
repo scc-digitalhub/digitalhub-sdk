@@ -23,20 +23,7 @@ if typing.TYPE_CHECKING:
 
 def build_context(project: Project) -> Context:
     """
-    Build a new context for a project.
-
-    Creates or updates a context instance for the given project
-    in the session.
-
-    Parameters
-    ----------
-    project : Project
-        The project object used to build the context.
-
-    Returns
-    -------
-    Context
-        The newly created or existing context instance.
+    Build the context of a project in the session, or update the existing one, and return it.
     """
     return get_session().contexts.build(project)
 
@@ -44,16 +31,6 @@ def build_context(project: Project) -> Context:
 def get_context(project: str) -> Context:
     """
     Get the context for a given project name.
-
-    Parameters
-    ----------
-    project : str
-        Project name.
-
-    Returns
-    -------
-    Context
-        The context for the given project name.
     """
     try:
         return get_session().contexts.get(project)
@@ -72,16 +49,6 @@ def get_default_store(project: str) -> str:
 def get_context_from_remote(project: str) -> Context:
     """
     Fetch project context from remote backend and create local context.
-
-    Parameters
-    ----------
-    project : str
-        The name of the project to fetch from remote.
-
-    Returns
-    -------
-    Context
-        The context instance created from the remote project data.
     """
     try:
         obj = resolve_client().execute(
@@ -100,10 +67,5 @@ def get_context_from_remote(project: str) -> Context:
 def delete_context(project: str) -> None:
     """
     Delete the context for a given project name.
-
-    Parameters
-    ----------
-    project : str
-        Project name.
     """
     get_session().contexts.remove(project)

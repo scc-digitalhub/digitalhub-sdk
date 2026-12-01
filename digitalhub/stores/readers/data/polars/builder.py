@@ -21,15 +21,5 @@ class ReaderBuilderPolars(ReaderBuilder):
     def build(self, **kwargs) -> DataframeReaderPolars:
         """
         Build reader object.
-
-        Parameters
-        ----------
-        **kwargs : dict
-            Keyword arguments.
-
-        Returns
-        -------
-        DataframeReaderPolars
-            Polars reader object.
         """
         return DataframeReaderPolars(**kwargs)

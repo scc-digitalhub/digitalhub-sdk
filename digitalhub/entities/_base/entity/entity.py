@@ -65,11 +65,6 @@ class BaseEntity(Base, Generic[SpecT_co, StatusT_co]):
     def _update_attributes(self, obj: BaseEntity) -> None:
         """
         Take every serialized field of ``obj``, the unknown ones included.
-
-        Parameters
-        ----------
-        obj : BaseEntity
-            The entity object to update attributes from.
         """
         for name in self._obj_attr:
             setattr(self, name, getattr(obj, name))
@@ -185,11 +180,6 @@ class BaseEntity(Base, Generic[SpecT_co, StatusT_co]):
     def __repr__(self) -> str:
         """
         Return string representation of the entity object.
-
-        Returns
-        -------
-        str
-            A string representing the entity instance.
         """
         return str(self.to_dict())
 

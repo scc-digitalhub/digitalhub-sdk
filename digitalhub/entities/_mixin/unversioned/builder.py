@@ -16,16 +16,6 @@ class UnversionedBuilder(EntityBuilder[ContextEntityT_co]):
     def _parse_dict(self, obj: dict) -> dict:
         """
         Add the project and the identifier to the common fields.
-
-        Parameters
-        ----------
-        obj : dict
-            Dictionary to parse.
-
-        Returns
-        -------
-        dict
-            Keyword arguments of the entity constructor.
         """
         return {
             **super()._parse_dict(obj),

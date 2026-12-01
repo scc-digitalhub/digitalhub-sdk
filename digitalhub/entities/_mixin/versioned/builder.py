@@ -28,32 +28,6 @@ class VersionedBuilder(EntityBuilder[ContextEntityT_co]):
     ) -> ContextEntityT_co:
         """
         Create a new object.
-
-        Parameters
-        ----------
-        kind : str
-            Kind the object.
-        project : str
-            Project name.
-        name : str
-            Object name.
-        uuid : str
-            ID of the object.
-        version : str
-            Version stored in entity metadata.
-        description : str
-            Description of the object (human readable).
-        labels : list[str]
-            List of labels.
-        embedded : bool
-            Flag to determine if object spec must be embedded in project spec.
-        **kwargs : dict
-            Spec keyword arguments.
-
-        Returns
-        -------
-        ContextEntity
-            Object instance.
         """
         name = self.build_name(name)
         metadata = self.build_metadata(
@@ -77,16 +51,6 @@ class VersionedBuilder(EntityBuilder[ContextEntityT_co]):
     def _parse_dict(self, obj: dict) -> dict:
         """
         Add the project, the name and the identifier to the common fields.
-
-        Parameters
-        ----------
-        obj : dict
-            Dictionary to parse.
-
-        Returns
-        -------
-        dict
-            Keyword arguments of the entity constructor.
         """
         return {
             **super()._parse_dict(obj),
