@@ -7,6 +7,8 @@ from __future__ import annotations
 from digitalhub.entities._base.entity.builder import EntityBuilder
 from digitalhub.entities._base.entity.status import Status
 from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
+from digitalhub.entities._constructors.metadata import build_metadata
+from digitalhub.entities._constructors.name import build_name
 from digitalhub.entities.project._base.entity import Project
 from digitalhub.entities.project._base.spec import ProjectSpec
 
@@ -36,8 +38,8 @@ class ProjectProjectBuilder(EntityBuilder[Project]):
         """
         Create a new object.
         """
-        name = self.build_name(name)
-        metadata = self.build_metadata(
+        name = build_name(name)
+        metadata = build_metadata(
             project=name,
             name=name,
             description=description,
@@ -63,6 +65,6 @@ class ProjectProjectBuilder(EntityBuilder[Project]):
         """
         return {
             **super()._parse_dict(obj),
-            "name": self.build_name(obj["name"]),
+            "name": build_name(obj["name"]),
             "extensions": obj.get("extensions", []),
         }

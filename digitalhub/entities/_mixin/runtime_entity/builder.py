@@ -25,33 +25,8 @@ class RuntimeEntityBuilder:
     EXECUTABLE_KIND: str
     TASKS_KINDS: list[KindAction]
     RUN_KINDS: list[KindAction]
+    # False for the generic builders: task and run builds then skip the kind checks.
     VALIDATE_RUNTIME_ATTRIBUTES = True
-
-    def _validate_runtime_attributes(self) -> None:
-        """
-        Validate runtime entity attributes.
-        """
-        if not self.VALIDATE_RUNTIME_ATTRIBUTES:
-            return
-
-        for attr_name in ["EXECUTABLE_KIND", "TASKS_KINDS", "RUN_KINDS"]:
-            if getattr(self, attr_name, None) is None:
-                raise EntityError(f"{attr_name} must be set")
-
-        for attr_name in ["TASKS_KINDS", "RUN_KINDS"]:
-            self._instance_validation(getattr(self, attr_name))
-
-    def _instance_validation(self, attribute: list[KindAction]) -> None:
-        """
-        Validate if the attribute is a list of KindAction.
-        """
-        if not isinstance(attribute, list):
-            raise EntityError(f"{attribute} must be a list")
-        for i in attribute:
-            if not isinstance(i, KindAction):
-                raise EntityError(f"{attribute} must be a list of KindAction")
-            if i.kind is None:
-                raise EntityError(f"{attribute} must be a list of KindAction with kind set")
 
     def get_action_from_task_kind(self, kind: str) -> str:
         """

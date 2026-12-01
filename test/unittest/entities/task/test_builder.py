@@ -4,13 +4,10 @@
 
 from typing import ClassVar
 
-import pytest
-
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._mixin.runtime_entity.builder import KindAction
 from digitalhub.entities.builders import generic_entity_builders
 from digitalhub.entities.task._base.builder import TaskBuilder
-from digitalhub.utils.exceptions import EntityError
 
 TaskGenericBuilder = dict(generic_entity_builders)[EntityTypes.TASK.value]
 
@@ -26,11 +23,6 @@ class ValidRuntimeBuilder(InvalidRuntimeBuilder):
     EXECUTABLE_KIND = "function-valid"
     TASKS_KINDS: ClassVar[list[KindAction]] = [KindAction("task-valid", "valid")]
     RUN_KINDS: ClassVar[list[KindAction]] = [KindAction("run-valid", "valid")]
-
-
-def test_task_builder_rejects_incomplete_runtime_configuration() -> None:
-    with pytest.raises(EntityError, match="EXECUTABLE_KIND must be set"):
-        InvalidRuntimeBuilder()
 
 
 def test_task_builder_accepts_complete_runtime_configuration() -> None:

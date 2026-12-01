@@ -6,6 +6,9 @@ from __future__ import annotations
 
 from digitalhub.entities._base.context.builder import ContextEntityT_co
 from digitalhub.entities._base.entity.builder import EntityBuilder
+from digitalhub.entities._constructors.metadata import build_metadata
+from digitalhub.entities._constructors.name import build_name
+from digitalhub.entities._constructors.uuid import build_uuid
 
 
 class VersionedBuilder(EntityBuilder[ContextEntityT_co]):
@@ -29,8 +32,8 @@ class VersionedBuilder(EntityBuilder[ContextEntityT_co]):
         """
         Create a new object.
         """
-        name = self.build_name(name)
-        metadata = self.build_metadata(
+        name = build_name(name)
+        metadata = build_metadata(
             project=project,
             name=name,
             version=version,
@@ -41,7 +44,7 @@ class VersionedBuilder(EntityBuilder[ContextEntityT_co]):
         return self.build_entity(
             project=project,
             name=name,
-            uuid=self.build_uuid(uuid),
+            uuid=build_uuid(uuid),
             kind=kind,
             metadata=metadata,
             spec=self.build_spec(**kwargs),
@@ -55,6 +58,6 @@ class VersionedBuilder(EntityBuilder[ContextEntityT_co]):
         return {
             **super()._parse_dict(obj),
             "project": obj.get("project"),
-            "name": self.build_name(obj["name"]),
-            "uuid": self.build_uuid(obj.get("id")),
+            "name": build_name(obj["name"]),
+            "uuid": build_uuid(obj.get("id")),
         }

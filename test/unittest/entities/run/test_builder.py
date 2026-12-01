@@ -17,7 +17,6 @@ from digitalhub.entities.run._base.spec import (
     RunSpecFunction,
     RunSpecWorkflow,
 )
-from digitalhub.utils.exceptions import EntityError
 
 RunGenericBuilder = dict(generic_entity_builders)[EntityTypes.RUN.value]
 
@@ -46,11 +45,6 @@ class LocalExecutionRuntimeBuilder(ValidRuntimeBuilder):
 class LocalExecutionRunStub(LocalExecutionRunMixin):
     def __init__(self, spec: LocalExecutionSpecMixin) -> None:
         self.spec = spec
-
-
-def test_run_builder_rejects_incomplete_runtime_configuration() -> None:
-    with pytest.raises(EntityError, match="EXECUTABLE_KIND must be set"):
-        InvalidRuntimeBuilder()
 
 
 def test_run_builder_accepts_complete_runtime_configuration() -> None:

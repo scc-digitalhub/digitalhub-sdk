@@ -11,6 +11,5 @@ from typing_extensions import TypeVar
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.context.entity import ContextEntity
 
-# Context entity a builder builds, for the builders of the versioned and
-# unversioned entities. Covariant, like ``EntityT_co`` of ``EntityBuilder``.
+# Context entity a builder builds, for the builders of the versioned and unversioned entities.
 ContextEntityT_co = TypeVar("ContextEntityT_co", bound="ContextEntity", default="ContextEntity", covariant=True)

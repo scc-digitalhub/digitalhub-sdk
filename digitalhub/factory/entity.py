@@ -50,7 +50,7 @@ class EntityFactory:
         """
         Return the entity type of a kind.
         """
-        return registry.get_entity_builder(kind).get_entity_type()
+        return registry.get_entity_builder(kind).ENTITY_TYPE
 
     def get_executable_kind(self, kind: str) -> str:
         """

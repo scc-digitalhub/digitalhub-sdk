@@ -142,15 +142,19 @@ _READERS = {
 }
 
 
-def _installed_packages() -> list[str]:
+def _normalize(name: str) -> str:
+    return name.lower().replace("_", "-")
+
+
+def _installed_packages() -> dict[str, str]:
     """
-    Packages installed in the local environment, as ``name==version``.
+    Packages installed in the local environment, as ``name==version`` by normalized name.
 
     As pip freeze: the first installation of a package along ``sys.path``,
     and none of those installed from a URL or editable.
     """
     seen = set()
-    packages = []
+    packages = {}
     for entry in sys.path:
         for dist in importlib.metadata.distributions(path=[entry]):
             name = dist.metadata["Name"]
@@ -158,25 +162,18 @@ def _installed_packages() -> list[str]:
                 continue
             seen.add(name.lower())
             if dist.read_text("direct_url.json") is None:
-                packages.append(f"{name}=={dist.version}")
+                packages[_normalize(name)] = f"{name}=={dist.version}"
     return packages
 
 
 def _pin_to_installed(requirements: list[str]) -> list[str]:
     """Give the requirements without a version the version installed locally."""
-    installed: dict[str, str] = {}
-    for package in _installed_packages():
-        for separator in SEPARATORS:
-            if separator in package:
-                name, version = package.split(separator, 1)
-                installed[name.lower().replace("_", "-")] = f"{name}{separator}{version}"
-                break
-
+    installed = _installed_packages()
     pinned = []
     for requirement in requirements:
         installed_requirement = None
         if not any(separator in requirement for separator in SEPARATORS):
-            installed_requirement = installed.get(requirement.lower().replace("_", "-"))
+            installed_requirement = installed.get(_normalize(requirement))
         if installed_requirement is None:
             pinned.append(requirement)
             continue

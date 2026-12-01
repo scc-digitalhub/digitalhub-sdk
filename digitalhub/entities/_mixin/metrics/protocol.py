@@ -7,14 +7,14 @@ from __future__ import annotations
 import typing
 from typing import Protocol
 
-from digitalhub.entities._mixin.unversioned.protocol import UnversionedEntityProtocol
+from digitalhub.entities._base.context.protocol import ContextEntityProtocol
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._mixin.metrics.metrics import MetricType
     from digitalhub.entities._mixin.metrics.status import MetricsStatus
 
 
-class MetricsEntityProtocol(UnversionedEntityProtocol, Protocol):
+class MetricsEntityProtocol(ContextEntityProtocol, Protocol):
     _entity_has_metrics: bool | None
 
     @property

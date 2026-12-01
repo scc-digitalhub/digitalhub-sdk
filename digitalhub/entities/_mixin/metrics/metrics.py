@@ -41,63 +41,20 @@ def update_metrics(
 ) -> dict[str, MetricType]:
     """
     Set or update a metric value in the metrics dictionary.
-    """
-    if isinstance(value, list):
-        return handle_metric_list(metrics, key, value, overwrite)
-    elif single_value:
-        return handle_metric_single(metrics, key, value, overwrite)
-    return handle_metric_list_append(metrics, key, value, overwrite)
 
-
-def handle_metric_single(
-    metrics: dict[str, MetricType],
-    key: str,
-    value: float,
-    overwrite: bool,
-) -> dict:
-    """
-    Handle setting a single metric value.
+    A new or overwritten metric takes the value, wrapped in a list unless it is a list or
+    ``single_value``. Otherwise a list extends the stored one, a number is appended to it,
+    and a ``single_value`` number leaves it as it is.
     """
     if key not in metrics or overwrite:
-        metrics[key] = value
-    return metrics
-
-
-def handle_metric_list_append(
-    metrics: dict[str, MetricType],
-    key: str,
-    value: float,
-    overwrite: bool,
-) -> dict:
-    """
-    Handle appending a single value to a metric list.
-    """
-    if key not in metrics or overwrite:
-        metrics[key] = [value]
+        metrics[key] = value if isinstance(value, list) or single_value else [value]
         return metrics
+    if single_value and not isinstance(value, list):
+        return metrics
+    values = value if isinstance(value, list) else [value]
     current = metrics[key]
     if isinstance(current, list):
-        current.append(value)
+        current.extend(values)
     else:
-        metrics[key] = [current, value]
-    return metrics
-
-
-def handle_metric_list(
-    metrics: dict[str, MetricType],
-    key: str,
-    value: list[int | float],
-    overwrite: bool,
-) -> dict:
-    """
-    Handle setting or extending a metric with a list of values.
-    """
-    if key not in metrics or overwrite:
-        metrics[key] = value
-        return metrics
-    current = metrics[key]
-    if isinstance(current, list):
-        current.extend(value)
-    else:
-        metrics[key] = [current, *value]
+        metrics[key] = [current, *values]
     return metrics

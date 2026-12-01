@@ -32,7 +32,7 @@ from digitalhub.utils.io_utils import read_yaml, write_yaml
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.context.entity import ContextEntity
-    from digitalhub.entities._mixin.unversioned.protocol import UnversionedEntityProtocol
+    from digitalhub.entities._base.context.protocol import ContextEntityProtocol
 
 
 class _StoredEntity(Protocol):
@@ -134,7 +134,7 @@ class ContextEntityCRUDProcessor:
         project: str | None = None,
         entity_id: str | None = None,
         **kwargs,
-    ) -> UnversionedEntityProtocol:
+    ) -> ContextEntityProtocol:
         if not is_valid_key(identifier):
             entity_id = identifier
         return self.read_context_entity(

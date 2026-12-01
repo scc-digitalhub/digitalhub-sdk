@@ -7,6 +7,8 @@ from __future__ import annotations
 from digitalhub.entities._base.entity.builder import EntityBuilder
 from digitalhub.entities._base.entity.status import Status
 from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
+from digitalhub.entities._constructors.metadata import build_metadata
+from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities.log._base.entity import Log
 from digitalhub.entities.log._base.spec import LogSpec
 
@@ -36,8 +38,8 @@ class LogLogBuilder(EntityBuilder[Log]):
         """
         Create a new object.
         """
-        uuid = self.build_uuid(uuid)
-        metadata = self.build_metadata(
+        uuid = build_uuid(uuid)
+        metadata = build_metadata(
             project=project,
             description=description,
             labels=labels,
@@ -63,7 +65,7 @@ class LogLogBuilder(EntityBuilder[Log]):
         return {
             **super()._parse_dict(obj),
             "project": obj.get("project"),
-            "uuid": self.build_uuid(obj.get("id")),
+            "uuid": build_uuid(obj.get("id")),
             "run": obj.get("run"),
             "extensions": obj.get("extensions"),
         }

@@ -39,7 +39,9 @@ def build_log_path_from_source(
     default_store: str,
 ) -> str:
     """
-    Build log path.
+    Return the storage path of an entity logged from a source, with ``zip+`` for archives.
+
+    The path is a folder for several sources or a directory, and the file for a single file.
     """
     path = _get_base_path(default_store, project, entity_type, name, uuid)
 
@@ -90,7 +92,7 @@ def build_log_path_as_partition(
     default_store: str,
 ) -> str:
     """
-    Build log path as partition.
+    Return the storage folder of a logged entity, ending with '/'.
     """
     return _get_base_path(default_store, project, entity_type, name, uuid) + "/"
 
@@ -105,7 +107,7 @@ def build_log_path_from_filename(
     default_store: str,
 ) -> str:
     """
-    Build log path.
+    Return the storage path of a file of a logged entity.
     """
     return _get_base_path(default_store, project, entity_type, name, uuid) + f"/{filename}"
 
@@ -118,7 +120,7 @@ def _get_base_path(
     uuid: str,
 ) -> str:
     """
-    Utils to get base path.
+    Return the storage folder of a logged entity, without the final '/'.
     """
     return f"{default_store}/{project}/{entity_type}/{name}/{uuid}"
 
@@ -132,16 +134,17 @@ class _ZipTarget(Protocol):
 
 def build_zip_path(entity: _ZipTarget, filename: str, *, default_store: str) -> str:
     """
-    Get destination path.
+    Return the ``zip+`` path of an archive uploaded as the source of an executable.
     """
-    return f"zip+{default_store}/{entity.project}/{entity.ENTITY_TYPE}/{entity.name}/{entity.id}/{filename}"
+    base_path = _get_base_path(default_store, entity.project, entity.ENTITY_TYPE, entity.name, entity.id)
+    return f"zip+{base_path}/{filename}"
 
 
 def refresh_decorator(
     fn: Callable[Concatenate[_RefreshableT, _P], _R],
 ) -> Callable[Concatenate[_RefreshableT, _P], _R]:
     """
-    Refresh decorator.
+    Refresh the entity from the backend before the method; an entity not saved yet is left as it is.
     """
 
     @wraps(fn)

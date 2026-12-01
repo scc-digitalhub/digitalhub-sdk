@@ -19,7 +19,7 @@ def installed(monkeypatch) -> Mock:
     monkeypatch.setattr(
         requirements_module,
         "_installed_packages",
-        lambda: ["pandas==2.0.0", "scikit_learn==1.5.0", "editable @ file:///src"],
+        lambda: {"pandas": "pandas==2.0.0", "scikit-learn": "scikit_learn==1.5.0"},
     )
     warning = Mock()
     monkeypatch.setattr(requirements_module.logger, "warning", warning)
@@ -72,7 +72,7 @@ def test_other_paths_are_refused(tmp_path, name, error, message) -> None:
 
 
 def test_a_requirements_txt_is_read_as_pip_does(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(requirements_module, "_installed_packages", list)
+    monkeypatch.setattr(requirements_module, "_installed_packages", dict)
     monkeypatch.setenv("TORCH_VERSION", "2.5")
     (tmp_path / "sub").mkdir()
     (tmp_path / "sub" / "base.txt").write_text("base-pkg\n-r nested.txt\n")

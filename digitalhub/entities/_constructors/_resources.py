@@ -205,34 +205,6 @@ class HerbName(str, Enum):
     VINCETOXICUM = "vincetoxicum"
 
 
-class GemAdjective(str, Enum):
-    """Gem-inspired adjectives used to build random names."""
-
-    AGATE = "agate"
-    ALEXANDRITE = "alexandrite"
-    AMBER = "amber"
-    AMETHYST = "amethyst"
-    AQUAMARINE = "aquamarine"
-    BERYL = "beryl"
-    CARNELIAN = "carnelian"
-    CITRINE = "citrine"
-    CORAL = "coral"
-    CRYSTAL = "crystal"
-    DIAMOND = "diamond"
-    EMERALD = "emerald"
-    GARNET = "garnet"
-    IVORY = "ivory"
-    JADE = "jade"
-    OPAL = "opal"
-    PEARL = "pearl"
-    RUBY = "ruby"
-    SAPPHIRE = "sapphire"
-    TANZANITE = "tanzanite"
-    TOPAZ = "topaz"
-    TOURMALINE = "tourmaline"
-    TURQUOISE = "turquoise"
-
-
 class AstronomicalAdjective(str, Enum):
     """Astronomical adjectives used to build random names."""
 
@@ -328,4 +300,4 @@ NAME_REGISTRY = (
     ShrubName,
     HerbName,
 )
-ADJECTIVE_REGISTRY = (GemAdjective, AstronomicalAdjective, ElegantAdjective, ColorAdjective)
+ADJECTIVE_REGISTRY = (AstronomicalAdjective, ElegantAdjective, ColorAdjective)

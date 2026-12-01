@@ -10,7 +10,7 @@ from typing import ClassVar, Generic
 
 from typing_extensions import TypeVar
 
-from digitalhub.entities._base._base.entity import Base
+from digitalhub.utils.generic_utils import dump_json
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.entity.spec import Spec
@@ -25,7 +25,7 @@ SpecT_co = TypeVar("SpecT_co", bound="Spec", default="Spec", covariant=True)
 StatusT_co = TypeVar("StatusT_co", bound="Status", default="Status", covariant=True)
 
 
-class BaseEntity(Base, Generic[SpecT_co, StatusT_co]):
+class BaseEntity(Generic[SpecT_co, StatusT_co]):
     """
     Base class for entity identity, metadata, spec, status, and serialization.
 
@@ -167,8 +167,27 @@ class BaseEntity(Base, Generic[SpecT_co, StatusT_co]):
         dict
             A dictionary containing the attributes of the entity instance.
         """
-        known = {k: v for k, v in super().to_dict().items() if k in self._obj_attr}
-        return {**known, **self._extra}
+        obj = {}
+        for name, value in self.__dict__.items():
+            if name not in self._obj_attr or value is None:
+                continue
+            if hasattr(value, "to_dict"):
+                value = value.to_dict()
+                if not value:
+                    continue
+            obj[name] = value
+        return {**obj, **self._extra}
+
+    def to_json(self) -> str:
+        """
+        Return the entity as JSON, as ``to_dict()`` builds it.
+
+        Returns
+        -------
+        str
+            A JSON string containing the attributes of the entity instance.
+        """
+        return dump_json(self.to_dict())
 
     def _post_create_hook_before_save(self) -> None:
         """

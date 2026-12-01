@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._commons.keys import EntityRef
+from digitalhub.entities._constructors.metadata import build_metadata
+from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._mixin.runtime_entity.builder import EntityError, RuntimeEntityBuilder
 from digitalhub.entities._mixin.unversioned.builder import UnversionedBuilder
 from digitalhub.entities.run._base.entity import Run
@@ -37,8 +39,8 @@ class RunBuilder(UnversionedBuilder[Run], RuntimeEntityBuilder):
                 raise EntityError("Missing task in run spec")
             self._check_kind_validity(task)
 
-        uuid = self.build_uuid(uuid)
-        metadata = self.build_metadata(
+        uuid = build_uuid(uuid)
+        metadata = build_metadata(
             project=project,
             name=name,
             labels=labels,

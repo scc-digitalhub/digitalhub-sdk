@@ -15,9 +15,6 @@ if typing.TYPE_CHECKING:
 
 
 class ExecutableTaskMixin(ExecutableBaseMixin):
-    def _get_or_create_task(self: ExecutableProtocol, action: str) -> Task:
-        return ContextEntityExecutableProcessor().get_or_create_task(self, action)
-
     def import_tasks(self: ExecutableProtocol, tasks: list[dict]) -> None:
         """Create serialized tasks for the executable, in its project and pointing to it.
 

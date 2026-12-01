@@ -41,23 +41,3 @@ def test_runtime_builder_rejects_unknown_mappings(
 ) -> None:
     with pytest.raises(EntityError, match=message):
         getattr(runtime_builder, method_name)(value)
-
-
-@pytest.mark.parametrize(
-    ("attribute", "value", "message"),
-    [
-        ("TASKS_KINDS", "invalid", "must be a list"),
-        ("TASKS_KINDS", ["invalid"], "must be a list of KindAction"),
-        ("RUN_KINDS", [KindAction(None, "execute")], "with kind set"),
-    ],
-)
-def test_runtime_builder_validates_mapping_configuration(
-    runtime_builder: RuntimeEntityBuilder,
-    attribute: str,
-    value,
-    message: str,
-) -> None:
-    setattr(runtime_builder, attribute, value)
-
-    with pytest.raises(EntityError, match=message):
-        runtime_builder._validate_runtime_attributes()

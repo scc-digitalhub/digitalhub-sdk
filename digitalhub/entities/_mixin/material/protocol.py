@@ -8,7 +8,7 @@ import typing
 from contextlib import AbstractContextManager
 from typing import Protocol
 
-from digitalhub.entities._mixin.versioned.protocol import VersionedEntityProtocol
+from digitalhub.entities._base.context.protocol import ContextEntityProtocol
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._mixin.material.files import MaterialFile
@@ -17,7 +17,7 @@ if typing.TYPE_CHECKING:
     from digitalhub.utils.types import SourcesOrListOfSources
 
 
-class MaterialProtocol(VersionedEntityProtocol, Protocol):
+class MaterialProtocol(ContextEntityProtocol, Protocol):
     extensions: list[dict]
 
     @property

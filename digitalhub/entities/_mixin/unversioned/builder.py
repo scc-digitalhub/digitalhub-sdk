@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from digitalhub.entities._base.context.builder import ContextEntityT_co
 from digitalhub.entities._base.entity.builder import EntityBuilder
+from digitalhub.entities._constructors.uuid import build_uuid
 
 
 class UnversionedBuilder(EntityBuilder[ContextEntityT_co]):
@@ -20,5 +21,5 @@ class UnversionedBuilder(EntityBuilder[ContextEntityT_co]):
         return {
             **super()._parse_dict(obj),
             "project": obj.get("project"),
-            "uuid": self.build_uuid(obj.get("id")),
+            "uuid": build_uuid(obj.get("id")),
         }

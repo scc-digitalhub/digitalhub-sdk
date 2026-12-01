@@ -15,7 +15,7 @@ def kind_warning(
     entity_type: str,
 ) -> None:
     """
-    Log a warning if the requested kind is different from the set kind.
+    Raise ValueError if a kind is requested and differs from the set one; warn that a matching one is ignored.
     """
     if requested_kind is not None:
         if requested_kind != set_kind:

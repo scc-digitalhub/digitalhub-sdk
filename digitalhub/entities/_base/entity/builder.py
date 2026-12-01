@@ -6,17 +6,13 @@ from __future__ import annotations
 
 import typing
 from abc import ABC, abstractmethod
-from collections.abc import Callable
 from typing import Generic
 
 from typing_extensions import TypeVar
 
 from digitalhub.entities._base.metadata.entity import Metadata
-from digitalhub.entities._constructors.metadata import build_metadata
-from digitalhub.entities._constructors.name import build_name
 from digitalhub.entities._constructors.spec import build_spec
 from digitalhub.entities._constructors.status import build_status
-from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.utils.exceptions import BuilderError
 
 if typing.TYPE_CHECKING:
@@ -36,7 +32,6 @@ class EntityBuilder(ABC, Generic[EntityT_co]):
     Builder class for building entities.
     """
 
-    # Class variables
     ENTITY_TYPE: str
     ENTITY_CLASS: type[EntityT_co]
     ENTITY_SPEC_CLASS: type[Spec]
@@ -47,28 +42,6 @@ class EntityBuilder(ABC, Generic[EntityT_co]):
         for name in ("ENTITY_TYPE", "ENTITY_CLASS", "ENTITY_SPEC_CLASS", "ENTITY_STATUS_CLASS", "ENTITY_KIND"):
             if getattr(self, name, None) is None:
                 raise BuilderError(f"{name} must be set")
-
-        validate_runtime_attributes: Callable[[], None] | None = getattr(self, "_validate_runtime_attributes", None)
-        if validate_runtime_attributes is not None:
-            validate_runtime_attributes()
-
-    def build_name(self, name: str) -> str:
-        """
-        Build entity name.
-        """
-        return build_name(name)
-
-    def build_uuid(self, uuid: str | None = None) -> str:
-        """
-        Build entity uuid.
-        """
-        return build_uuid(uuid)
-
-    def build_metadata(self, **kwargs) -> Metadata:
-        """
-        Build entity metadata object.
-        """
-        return build_metadata(**kwargs)
 
     def build_spec(self, **kwargs) -> Spec:
         """
@@ -118,9 +91,3 @@ class EntityBuilder(ABC, Generic[EntityT_co]):
             "status": self.ENTITY_STATUS_CLASS.from_dict(obj.get("status", {})),
             "user": obj.get("user"),
         }
-
-    def get_entity_type(self) -> str:
-        """
-        Get entity type.
-        """
-        return self.ENTITY_TYPE
