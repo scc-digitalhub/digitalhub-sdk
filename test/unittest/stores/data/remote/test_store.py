@@ -34,7 +34,6 @@ def test_download_file_skips_head_and_streams_response(monkeypatch, tmp_path) ->
         "https://example.com/download.bin",
         stream=True,
         timeout=35,
-        allow_redirects=True,
     )
     head.assert_not_called()
 

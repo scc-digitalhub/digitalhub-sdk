@@ -7,9 +7,9 @@ from __future__ import annotations
 import logging
 import os
 
-from digitalhub.utils.logger.enum import LoggerVars
-
-_ROOT_LOGGER_NAME = LoggerVars.LOG_NAME.value
+_ROOT_LOGGER_NAME = "dhcore"
+_ENV_LOG_LEVEL = "DHCORE_LOG_LEVEL"
+_ENV_LOG_FORMAT = "DHCORE_LOG_FORMAT"
 _DEFAULT_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 _root_logger = logging.getLogger(_ROOT_LOGGER_NAME)
 if not any(isinstance(handler, logging.NullHandler) for handler in _root_logger.handlers):
@@ -42,7 +42,7 @@ def configure_logging(level: int | str = logging.INFO) -> None:
         handler = _ConfiguredStreamHandler()
         _root_logger.addHandler(handler)
 
-    log_format = os.environ.get(LoggerVars.ENV_LOG_FORMAT.value, _DEFAULT_FORMAT)
+    log_format = os.environ.get(_ENV_LOG_FORMAT, _DEFAULT_FORMAT)
     handler.setFormatter(logging.Formatter(log_format))
     handler.setLevel(resolved_level)
     _root_logger.setLevel(resolved_level)
@@ -51,19 +51,7 @@ def configure_logging(level: int | str = logging.INFO) -> None:
 
 def get_logger(name: str | None = None) -> logging.Logger:
     """
-    Return a child logger under the digitalhub hierarchy.
-
-    Parameters
-    ----------
-    name : str
-        Typically __name__ of the calling module.  If *name* already
-        starts with "digitalhub" it is used as-is; otherwise it is
-        appended (digitalhub.<name>).  When *None*, the root
-        "digitalhub" logger is returned.
-
-    Returns
-    -------
-    logging.Logger
+    Return the dhcore logger, or its child called name; a name already under dhcore is used as is.
     """
     if name is None:
         return _root_logger
@@ -72,6 +60,6 @@ def get_logger(name: str | None = None) -> logging.Logger:
     return _root_logger.getChild(name)
 
 
-_environment_level = os.environ.get(LoggerVars.ENV_LOG_LEVEL.value)
+_environment_level = os.environ.get(_ENV_LOG_LEVEL)
 if _environment_level is not None:
     configure_logging(_environment_level)

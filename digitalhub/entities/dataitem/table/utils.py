@@ -12,7 +12,7 @@ from digitalhub.entities._commons.utils import build_log_path_from_filename, bui
 from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.stores.data.api import get_store
 from digitalhub.utils.file_utils import eval_local_source
-from digitalhub.utils.uri_utils import SqlSchemes, has_sql_scheme
+from digitalhub.utils.uri_utils import has_sql_scheme
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities.dataitem.table.entity import DataitemTable
@@ -95,14 +95,14 @@ def process_sql_kwargs(
     """
     Process and enhance specification parameters for SQL-based dataitem creation.
     """
-    store: SqlStore = get_store(SqlSchemes.SQL.value + "://", project)
+    store: SqlStore = get_store("sql://", project)
     engine = store.get_engine()
 
     if path is None:
-        kwargs["path"] = f"{SqlSchemes.SQL.value}://{engine.url.database}/{name}"
+        kwargs["path"] = f"sql://{engine.url.database}/{name}"
     else:
         if not has_sql_scheme(path):
-            raise ValueError(f"Path must start with '{SqlSchemes.SQL.value}://'.")
+            raise ValueError("Path must start with 'sql://'.")
         kwargs["path"] = path
 
     engine.dispose()

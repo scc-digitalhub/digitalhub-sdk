@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.utils.data_utils import TableSchema
 from digitalhub.utils.enums import DataTypes
 
 if typing.TYPE_CHECKING:
@@ -57,7 +56,4 @@ def get_schema_from_columns(columns: list[ReflectedColumn]) -> dict:
     dict
         The schema as a dictionary with column names as keys and mapped types as values.
     """
-    schema = TableSchema()
-    for col in columns:
-        schema.add_field(str(col.get("name")), _map_sql_type(str(col.get("type"))))
-    return schema.to_dict()
+    return {"fields": [{"name": str(col.get("name")), "type": _map_sql_type(str(col.get("type")))} for col in columns]}

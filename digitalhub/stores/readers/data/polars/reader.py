@@ -17,7 +17,7 @@ from digitalhub.stores.readers.data.polars.utils import (
     map_write_function,
     serialize_deserialize_preview,
 )
-from digitalhub.utils.data_utils import TableSchema, check_preview_size, finalize_preview, prepare_data, prepare_preview
+from digitalhub.utils.data_utils import check_preview_size, finalize_preview, prepare_data, prepare_preview
 from digitalhub.utils.enums import FileExtensions
 from digitalhub.utils.exceptions import ReaderError
 
@@ -176,10 +176,9 @@ class DataframeReaderPolars(DataframeReader):
         dict
             The schema.
         """
-        schema = TableSchema()
-        for column_name, dtype in df.schema.items():
-            schema.add_field(str(column_name), map_type(dtype))
-        return schema.to_dict()
+        return {
+            "fields": [{"name": str(column_name), "type": map_type(dtype)} for column_name, dtype in df.schema.items()]
+        }
 
     @staticmethod
     def get_preview(df: pl.DataFrame) -> dict:

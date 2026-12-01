@@ -15,13 +15,12 @@ import yaml
 
 def write_yaml(filepath: str | Path, obj: dict | list[dict]) -> None:
     """
-    Write a dict or a list of dicts to a YAML file.
+    Write a dict, or a list of dicts as separate documents, to a YAML file.
     """
-    if isinstance(obj, list):
-        with open(filepath, "w", encoding="utf-8") as out_file:
+    with open(filepath, "w", encoding="utf-8") as out_file:
+        if isinstance(obj, list):
             yaml.dump_all(obj, out_file, sort_keys=False, default_flow_style=False)
-    else:
-        with open(filepath, "w", encoding="utf-8") as out_file:
+        else:
             yaml.dump(obj, out_file, sort_keys=False)
 
 
@@ -39,36 +38,15 @@ def write_text(filepath: Path, text: str) -> None:
 
 class NoDatesSafeLoader(yaml.SafeLoader):
     """
-    Loader implementation to exclude implicit resolvers for YAML timestamps.
-
-    Taken from https://stackoverflow.com/a/37958106
+    Safe loader that reads timestamps as strings, because entities are later serialized as JSON.
     """
 
-    @classmethod
-    def remove_implicit_resolver(cls, tag_to_remove: str) -> None:
-        """
-        Remove implicit resolvers for a particular tag.
 
-        Takes care not to modify resolvers in super classes.
-        We want to load datetimes as strings, not dates, because we
-        go on to serialize as JSON which doesn't have the advanced types
-        of YAML, and leads to incompatibilities down the track.
-
-        Parameters
-        ----------
-        tag_to_remove : str
-            The tag to remove.
-        """
-        if "yaml_implicit_resolvers" not in cls.__dict__:
-            cls.yaml_implicit_resolvers = cls.yaml_implicit_resolvers.copy()
-
-        for first_letter, mappings in cls.yaml_implicit_resolvers.items():
-            cls.yaml_implicit_resolvers[first_letter] = [
-                (tag, regexp) for tag, regexp in mappings if tag != tag_to_remove
-            ]
-
-
-NoDatesSafeLoader.remove_implicit_resolver("tag:yaml.org,2002:timestamp")
+# A filtered copy, so SafeLoader keeps its own resolvers.
+NoDatesSafeLoader.yaml_implicit_resolvers = {
+    first_letter: [(tag, regexp) for tag, regexp in mappings if tag != "tag:yaml.org,2002:timestamp"]
+    for first_letter, mappings in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
 
 
 def read_yaml(filepath: str | Path) -> dict:

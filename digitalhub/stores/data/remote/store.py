@@ -11,6 +11,7 @@ import requests
 from digitalhub.stores.client.common.config import get_client_config
 from digitalhub.stores.data._base.store import Store
 from digitalhub.utils.exceptions import StoreError
+from digitalhub.utils.generic_utils import requests_chunk_download
 from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
 
 
@@ -85,15 +86,7 @@ class RemoteStore(Store):
         """
         Method to download a file from a given url.
         """
-        with requests.get(
-            url,
-            stream=True,
-            timeout=get_client_config().http_timeout,
-            allow_redirects=True,
-        ) as r:
-            r.raise_for_status()
-            with open(dst, "wb") as f:
-                f.writelines(r.iter_content(chunk_size=8192))
+        requests_chunk_download(url, dst, timeout=get_client_config().http_timeout)
         return str(dst)
 
     def _head_extension(self, url: str, file_format: str | None = None) -> str:

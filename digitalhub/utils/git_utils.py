@@ -19,16 +19,7 @@ if TYPE_CHECKING:
 
 class GitCredentialsType(Enum):
     """
-    Supported git credentials types.
-
-    Attributes
-    ----------
-    USERNAME : str
-        Environment variable name for git username.
-    PASSWORD : str
-        Environment variable name for git password.
-    TOKEN : str
-        Environment variable name for git token.
+    Environment variables that hold the git credentials.
     """
 
     USERNAME = "GIT_USERNAME"
@@ -38,70 +29,21 @@ class GitCredentialsType(Enum):
 
 def clone_repository(path: Path, url: str) -> None:
     """
-    Clone a git repository to a local path.
-
-    Parameters
-    ----------
-    path : Path
-        Path where to save the repository.
-    url : str
-        URL of the repository.
+    Clone a repository into path, replacing its content, and check out the ref in the URL fragment.
     """
-    clean_path(path)
-    checkout_object = get_checkout_object(url)
-    repo = clone_from_url(url, path)
-    if checkout_object != "":
-        repo.git.checkout(checkout_object)
-
-
-def get_checkout_object(url: str) -> str:
-    """
-    Get checkout object (branch, tag, commit) from URL fragment.
-
-    Parameters
-    ----------
-    url : str
-        URL of the repository.
-
-    Returns
-    -------
-    str
-        Checkout object (branch, tag, commit) or empty string if not present.
-    """
-    return urlparse(url).fragment
-
-
-def clean_path(path: Path) -> None:
-    """
-    Remove all files and directories at the given path.
-
-    Parameters
-    ----------
-    path : Path
-        Path to clean.
-    """
-
     shutil.rmtree(path, ignore_errors=True)
+    repo = clone_from_url(url, path)
+    checkout_object = urlparse(url).fragment
+    if checkout_object:
+        repo.git.checkout(checkout_object)
 
 
 def get_git_username_password_from_token(token: str) -> tuple[str, str]:
     """
-    Parse a token to get username and password for git authentication.
+    Return the username and password that authenticate with a token.
 
-    The token can be one of the following:
-        - GitHub/GitLab personal access token (github_pat_.../glpat...)
-        - GitHub/GitLab access token
-        - Other generic token
-
-    Parameters
-    ----------
-    token : str
-        Token to parse.
-
-    Returns
-    -------
-    tuple[str, str]
-        Username and password for git authentication.
+    GitHub and GitLab personal access tokens use "oauth2" as the username;
+    any other token is the username, with "x-oauth-basic" as the password.
     """
     if token.startswith(("github_pat_", "glpat_", "glpat-", "ghp_", "gloas-")):
         return "oauth2", token
@@ -142,19 +84,7 @@ def _git_auth_environment() -> dict[str, str] | None:
 
 def clone_from_url(url: str, path: Path) -> Repo:
     """
-    Clone a git repository from a URL to a local path.
-
-    Parameters
-    ----------
-    url : str
-        HTTP(S) URL of the repository.
-    path : Path
-        Path where to save the repository.
-
-    Returns
-    -------
-    Repo
-        The cloned git repository object.
+    Clone a repository over HTTP(S), passing the credentials as a header instead of in the URL.
     """
     try:
         from git import Repo

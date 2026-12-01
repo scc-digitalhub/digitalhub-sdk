@@ -8,75 +8,6 @@ import re
 from enum import Enum
 from urllib.parse import unquote, urlparse
 
-from digitalhub.utils.generic_utils import list_enum
-
-
-class S3Schemes(Enum):
-    """
-    S3 URI schemes.
-    """
-
-    S3 = "s3"
-    S3A = "s3a"
-    S3N = "s3n"
-    ZIP_S3 = "zip+s3"
-
-
-class LocalSchemes(Enum):
-    """
-    Local URI schemes.
-    """
-
-    LOCAL = ""
-
-
-class InvalidLocalSchemes(Enum):
-    """
-    Invalid local URI schemes.
-    """
-
-    FILE = "file"
-    LOCAL = "local"
-
-
-class RemoteSchemes(Enum):
-    """
-    Remote URI schemes.
-    """
-
-    HTTP = "http"
-    HTTPS = "https"
-    ZIP_HTTP = "zip+http"
-    ZIP_HTTPS = "zip+https"
-
-
-class HfSchemes(Enum):
-    """
-    Hugging Face URI schemes.
-    """
-
-    HF = "hf"
-    HUGGINGFACE = "huggingface"
-
-
-class SqlSchemes(Enum):
-    """
-    SQL URI schemes.
-    """
-
-    SQL = "sql"
-    POSTGRESQL = "postgresql"
-
-
-class GitSchemes(Enum):
-    """
-    Git URI schemes.
-    """
-
-    GIT = "git"
-    GIT_HTTP = "git+http"
-    GIT_HTTPS = "git+https"
-
 
 class SchemeCategory(Enum):
     """
@@ -91,63 +22,54 @@ class SchemeCategory(Enum):
     GIT = "git"
 
 
+_SCHEME_CATEGORIES = {
+    "": SchemeCategory.LOCAL,
+    "http": SchemeCategory.REMOTE,
+    "https": SchemeCategory.REMOTE,
+    "zip+http": SchemeCategory.REMOTE,
+    "zip+https": SchemeCategory.REMOTE,
+    "hf": SchemeCategory.HF,
+    "huggingface": SchemeCategory.HF,
+    "s3": SchemeCategory.S3,
+    "s3a": SchemeCategory.S3,
+    "s3n": SchemeCategory.S3,
+    "zip+s3": SchemeCategory.S3,
+    "sql": SchemeCategory.SQL,
+    "postgresql": SchemeCategory.SQL,
+    "git": SchemeCategory.GIT,
+    "git+http": SchemeCategory.GIT,
+    "git+https": SchemeCategory.GIT,
+}
+
+
 def map_uri_scheme(uri: str) -> str:
     """
-    Map a URI scheme to a common scheme category.
-
-    Parameters
-    ----------
-    uri : str
-        URI string.
-
-    Returns
-    -------
-    str
-        Mapped scheme category (e.g., 'local', 'remote', 's3', 'sql', 'git').
+    Map a URI to its scheme category, e.g. 'local', 'remote', 's3', 'sql' or 'git'.
     """
-    # Check for Windows paths (e.g. C:\path\to\file, C:/path/to/file, or \\network\share)
+    # Windows paths (C:\path, C:/path or \\network\share) are local.
     if re.match(r"^[a-zA-Z]:[\\/]", uri) or uri.startswith(r"\\"):
         return SchemeCategory.LOCAL.value
 
     scheme = urlparse(uri).scheme
-    if scheme in list_enum(LocalSchemes):
-        return SchemeCategory.LOCAL.value
-    if scheme in list_enum(InvalidLocalSchemes):
+    if scheme in ("file", "local"):
         raise ValueError("For local URI, do not use any scheme.")
-    if scheme in list_enum(RemoteSchemes):
-        return SchemeCategory.REMOTE.value
-    if scheme in list_enum(HfSchemes):
-        return SchemeCategory.HF.value
-    if scheme in list_enum(S3Schemes):
-        return SchemeCategory.S3.value
-    if scheme in list_enum(SqlSchemes):
-        return SchemeCategory.SQL.value
-    if scheme in list_enum(GitSchemes):
-        return SchemeCategory.GIT.value
-    raise ValueError(f"Unknown scheme '{scheme}'!")
+    category = _SCHEME_CATEGORIES.get(scheme)
+    if category is None:
+        raise ValueError(f"Unknown scheme '{scheme}'!")
+    return category.value
 
 
 def parse_sql_path(path: str) -> dict:
     """
-    Parse a SQL URI into database, schema and table.
-
-    Parameters
-    ----------
-    path : str
-        SQL URI, ``sql://<database>/<schema>/<table>`` or
-        ``sql://<database>/<table>`` (schema ``public``).
-
-    Returns
-    -------
-    dict
-        The ``database``, ``schema`` and ``table`` names.
+    Parse ``sql://<database>/<schema>/<table>``, or ``sql://<database>/<table>`` with schema ``public``,
+    into its ``database``, ``schema`` and ``table``.
     """
     err_msg = (
         "Invalid SQL path. Must use sql:// or postgresql:// with <database>/<schema>/<table> or <database>/<table>"
     )
     protocol, pth = path.split("://")
     components = pth.split("/")
-    if protocol not in list_enum(SqlSchemes) or not (2 <= len(components) <= 3):
+    if protocol not in ("sql", "postgresql") or not (2 <= len(components) <= 3):
         raise ValueError(err_msg)
     database = components[0]
     table = components[-1]
@@ -157,136 +79,56 @@ def parse_sql_path(path: str) -> dict:
 
 def has_local_scheme(uri: str) -> bool:
     """
-    Check if a URI has a local scheme.
-
-    Parameters
-    ----------
-    uri : str
-        URI string.
-
-    Returns
-    -------
-    bool
-        True if the URI is local, False otherwise.
+    Return True if the URI is a local path.
     """
     return map_uri_scheme(uri) == SchemeCategory.LOCAL.value
 
 
 def has_remote_scheme(uri: str) -> bool:
     """
-    Check if a URI has a remote scheme.
-
-    Parameters
-    ----------
-    uri : str
-        URI string.
-
-    Returns
-    -------
-    bool
-        True if the URI is remote, False otherwise.
+    Return True if the URI has an HTTP(S) scheme.
     """
     return map_uri_scheme(uri) == SchemeCategory.REMOTE.value
 
 
 def has_hf_scheme(uri: str) -> bool:
     """
-    Check if a URI has a Hugging Face scheme.
-
-    Parameters
-    ----------
-    uri : str
-        URI string.
-
-    Returns
-    -------
-    bool
-        True if the URI is Hugging Face, False otherwise.
+    Return True if the URI has a Hugging Face scheme.
     """
     return map_uri_scheme(uri) == SchemeCategory.HF.value
 
 
 def has_s3_scheme(uri: str) -> bool:
     """
-    Check if a URI has an S3 scheme.
-
-    Parameters
-    ----------
-    uri : str
-        URI string.
-
-    Returns
-    -------
-    bool
-        True if the URI is S3, False otherwise.
+    Return True if the URI has an S3 scheme.
     """
     return map_uri_scheme(uri) == SchemeCategory.S3.value
 
 
 def has_sql_scheme(uri: str) -> bool:
     """
-    Check if a URI has an SQL scheme.
-
-    Parameters
-    ----------
-    uri : str
-        URI string.
-
-    Returns
-    -------
-    bool
-        True if the URI is SQL, False otherwise.
+    Return True if the URI has an SQL scheme.
     """
     return map_uri_scheme(uri) == SchemeCategory.SQL.value
 
 
 def has_git_scheme(uri: str) -> bool:
     """
-    Check if a URI has a git scheme.
-
-    Parameters
-    ----------
-    uri : str
-        URI string.
-
-    Returns
-    -------
-    bool
-        True if the URI is git, False otherwise.
+    Return True if the URI has a git scheme.
     """
     return map_uri_scheme(uri) == SchemeCategory.GIT.value
 
 
 def has_zip_scheme(uri: str) -> bool:
     """
-    Check if a URI has a zip scheme.
-
-    Parameters
-    ----------
-    uri : str
-        URI string.
-
-    Returns
-    -------
-    bool
-        True if the URI is zip, False otherwise.
+    Return True if the URI has a zip scheme.
     """
     return uri.startswith("zip+")
 
 
 def get_filename_from_uri(uri: str) -> str:
     """
-    Get the filename from a URI.
-
-    Parameters
-    ----------
-    uri : str
-        URI string.
-
-    Returns
-    -------
-    str
-        Filename extracted from the URI.
+    Return the last part of the URI path.
     """
     path = unquote(urlparse(uri).path).replace("\\", "/").rstrip("/")
     return path.split("/")[-1]

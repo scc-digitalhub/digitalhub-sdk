@@ -7,7 +7,6 @@ from __future__ import annotations
 import typing
 
 from digitalhub.stores.data.api import get_store
-from digitalhub.utils.uri_utils import S3Schemes, SqlSchemes
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._mixin.material.protocol import MaterialProtocol
@@ -43,7 +42,7 @@ def get_s3_client() -> S3Client:
     S3Client
         A boto3 S3 client instance.
     """
-    store: S3Store = get_store(S3Schemes.S3.value + "://")
+    store: S3Store = get_store("s3://")
     return store.get_s3_client()
 
 
@@ -61,5 +60,5 @@ def get_sql_engine(schema: str | None = None) -> Engine:
     Engine
         A SQLAlchemy engine instance connected to the database.
     """
-    store: SqlStore = get_store(SqlSchemes.SQL.value + "://")
+    store: SqlStore = get_store("sql://")
     return store.get_engine(schema=schema)
