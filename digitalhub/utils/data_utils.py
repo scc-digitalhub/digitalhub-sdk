@@ -14,7 +14,9 @@ def build_preview(columns: list[str], rows: Sequence[Sequence[Any]], rows_count:
     """
     Build a table preview from the column names and the first 10 rows, leaving out columns with memoryview values.
     """
-    values = [list(column) for column in zip(*rows[:10])]
+    head = rows[:10]
+    # Without rows, zip gives no columns, so each column gets an empty list.
+    values = [list(column) for column in zip(*head)] if head else [[] for _ in columns]
     if len(columns) != len(values):
         raise ValueError("Column names and data must have the same length")
     cols = [{"name": column, "value": column_values} for column, column_values in zip(columns, values)]

@@ -38,3 +38,12 @@ def test_write_df_writes_parquet_without_extension() -> None:
 
     dst.seek(0)
     assert pd.read_parquet(dst)["a"].tolist() == [1, 2]
+
+
+def test_get_preview_of_an_empty_dataframe_has_empty_columns() -> None:
+    pd = pytest.importorskip("pandas")
+    from digitalhub.stores.readers.data.pandas.reader import DataframeReaderPandas
+
+    preview = DataframeReaderPandas.get_preview(pd.DataFrame({"a": [], "b": []}))
+
+    assert preview == {"cols": [{"name": "a", "value": []}, {"name": "b", "value": []}], "rows": 0}
