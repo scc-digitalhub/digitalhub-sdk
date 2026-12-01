@@ -4,8 +4,8 @@
 
 from __future__ import annotations
 
-import logging
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -14,18 +14,19 @@ from digitalhub.stores.client.common.enums import ConfigurationVars
 
 def _get_config_file_path() -> Path:
     """
-    Get the path to the configuration file.
+    Return the credentials file: ``DH_CONFIG``, else the first existing ``.dhcore.ini``
+    in the working directory or above the active virtual environment, else ``~/.dhcore.ini``.
     """
-    dh_config_env = os.getenv(ConfigurationVars.DH_CONFIG.value)
-    if dh_config_env is not None:
-        try:
-            return Path(dh_config_env)
-        except (TypeError, ValueError):
-            logging.getLogger(__name__).warning(
-                "Invalid DH_CONFIG value %r; falling back to default config path",
-                dh_config_env,
-            )
-            return Path.home() / ".dhcore.ini"
+    if dh_config := os.getenv(ConfigurationVars.DH_CONFIG.value):
+        return Path(dh_config).expanduser().resolve()
+
+    candidates = [Path.cwd() / ".dhcore.ini"]
+    if sys.prefix != sys.base_prefix:
+        candidates.append(Path(sys.prefix).parent / ".dhcore.ini")
+    for path in candidates:
+        if path.is_file():
+            return path
+
     return Path.home() / ".dhcore.ini"
 
 
@@ -50,7 +51,10 @@ class ClientConfig:
     default_sort : str
         Default sorting for list operations. Default: "created,DESC"
     config_ini_path : Path
-        Credentials file. Default: ``DH_CONFIG`` or ``~/.dhcore.ini``
+        Credentials file. Default: the path in ``DH_CONFIG``; otherwise
+        ``.dhcore.ini`` in the working directory, then in the folder that
+        holds the active virtual environment, if the file exists there;
+        otherwise ``~/.dhcore.ini``.
     config_env_path : str
         Dotenv file next to the credentials file. Derived, not settable.
     max_refresh_attempts : int
