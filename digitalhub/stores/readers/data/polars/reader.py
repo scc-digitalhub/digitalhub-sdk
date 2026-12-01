@@ -17,7 +17,7 @@ from digitalhub.stores.readers.data.polars.utils import (
     map_write_function,
     serialize_deserialize_preview,
 )
-from digitalhub.utils.data_utils import check_preview_size, finalize_preview, prepare_data, prepare_preview
+from digitalhub.utils.data_utils import build_preview, check_preview_size
 from digitalhub.utils.enums import FileExtensions
 from digitalhub.utils.exceptions import ReaderError
 
@@ -195,14 +195,8 @@ class DataframeReaderPolars(DataframeReader):
         Any
             The preview.
         """
-        columns = df.columns
-        head = df.head(10)
-        data = head.rows()
-        prepared_data = prepare_data(data)
-        preview = prepare_preview(columns, prepared_data)
-        finalizes = finalize_preview(preview, df.height)
-        serialized = serialize_deserialize_preview(finalizes)
-        return check_preview_size(serialized)
+        preview = build_preview(df.columns, df.head(10).rows(), df.height)
+        return check_preview_size(serialize_deserialize_preview(preview))
 
     @staticmethod
     def get_limit_arg_name() -> str:

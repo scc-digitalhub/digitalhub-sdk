@@ -129,12 +129,6 @@
         "startColumn": 8,
         "endColumn": 107,
         "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 37,
-        "endColumn": 41,
-        "lineCount": 1
       }
     ],
     "digitalhub/utils/generic_utils.py": [

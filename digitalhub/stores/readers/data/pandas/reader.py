@@ -17,7 +17,7 @@ from digitalhub.stores.readers.data.pandas.utils import (
     map_write_function,
     serialize_deserialize_preview,
 )
-from digitalhub.utils.data_utils import check_preview_size, finalize_preview, prepare_data, prepare_preview
+from digitalhub.utils.data_utils import build_preview, check_preview_size
 from digitalhub.utils.enums import FileExtensions
 from digitalhub.utils.exceptions import ReaderError
 
@@ -201,12 +201,8 @@ class DataframeReaderPandas(DataframeReader):
         """
         columns = [str(col) for col, _ in df.dtypes.items()]
         head = df.head(10).replace({np.nan: None})
-        data = head.values.tolist()
-        prepared_data = prepare_data(data)
-        preview = prepare_preview(columns, prepared_data)
-        finalizes = finalize_preview(preview, df.shape[0])
-        serialized = serialize_deserialize_preview(finalizes)
-        return check_preview_size(serialized)
+        preview = build_preview(columns, head.values.tolist(), df.shape[0])
+        return check_preview_size(serialize_deserialize_preview(preview))
 
     @staticmethod
     def get_limit_arg_name() -> str:
