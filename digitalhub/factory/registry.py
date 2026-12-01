@@ -6,19 +6,18 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Iterable
-from typing import TYPE_CHECKING, Any, TypeVar
+from importlib import import_module
+from typing import TYPE_CHECKING, Any
 
 from digitalhub.factory.enums import FactoryEnum
 from digitalhub.factory.plugins import CrudPlugin, EntityPlugin
-from digitalhub.factory.utils import import_module, import_object, list_runtime_entry_points
+from digitalhub.factory.utils import import_object, list_runtime_entry_points
 from digitalhub.utils.exceptions import BuilderError
 from digitalhub.utils.logger.logger import get_logger
 
 if TYPE_CHECKING:
     from digitalhub.entities._base.entity.builder import EntityBuilder
     from digitalhub.runtimes.builder import RuntimeBuilder
-
-BuilderT = TypeVar("BuilderT")
 
 logger = get_logger(__name__)
 
@@ -51,17 +50,6 @@ class BuilderRegistry:
         # Reentrant: a plugin imported during registration may query the registry.
         self._lock = threading.RLock()
 
-    @staticmethod
-    def _add_builder(
-        registry: dict[str, BuilderT],
-        name: str,
-        builder: type[BuilderT],
-        duplicate_error: str,
-    ) -> None:
-        if name in registry:
-            raise BuilderError(duplicate_error)
-        registry[name] = builder()
-
     def get_entity_builder(
         self,
         kind: str,
@@ -70,9 +58,8 @@ class BuilderRegistry:
         """
         Retrieve the entity builder for the given kind, ensuring lazy registration.
         """
-        if not self._entities_registered:
-            self._ensure_entities_registered()
-        if kind not in self._entity_builders and not self._runtimes_registered:
+        self._ensure_entities_registered()
+        if kind not in self._entity_builders:
             self._ensure_runtimes_registered()
         if kind in self._entity_builders:
             return self._entity_builders[kind]
@@ -84,7 +71,7 @@ class BuilderRegistry:
         """
         Retrieve the runtime builder for the given kind, ensuring lazy registration.
         """
-        if kind not in self._runtime_builders and not self._runtimes_registered:
+        if kind not in self._runtime_builders:
             self._ensure_runtimes_registered()
         try:
             builder = self._runtime_builders[kind]
@@ -95,7 +82,9 @@ class BuilderRegistry:
         return builder
 
     def _load_runtime_builder(self, kind: str) -> RuntimeBuilder:
-        """Import a runtime builder declared by path and cache its instance."""
+        """
+        Import a runtime builder declared by path and cache its instance.
+        """
         with self._lock:
             builder = self._runtime_builders[kind]
             if not isinstance(builder, str):
@@ -110,7 +99,9 @@ class BuilderRegistry:
             return instance
 
     def get_shortcut(self, name: str) -> Callable[..., Any]:
-        """Retrieve a registered shortcut."""
+        """
+        Retrieve a registered shortcut.
+        """
         return self.get_shortcut_spec(name).function
 
     def get_shortcut_spec(self, name: str) -> CrudPlugin:
@@ -124,7 +115,9 @@ class BuilderRegistry:
         if name.startswith("__"):
             raise AttributeError(f"Shortcut '{name}' not found.")
         try:
-            self._ensure_shortcut_registered(name)
+            self._ensure_entities_registered()
+            if name not in self._crud_plugins:
+                self._ensure_runtimes_registered()
         except BuilderError as e:
             raise AttributeError(f"Shortcut '{name}' not available, plugin discovery failed: {e}") from e
         try:
@@ -132,18 +125,12 @@ class BuilderRegistry:
         except KeyError as e:
             raise AttributeError(f"Shortcut '{name}' not found.") from e
 
-    def _ensure_shortcut_registered(self, name: str) -> None:
-        if not self._entities_registered:
-            self._ensure_entities_registered()
-        if name not in self._crud_plugins and not self._runtimes_registered:
-            self._ensure_runtimes_registered()
-
     def get_shortcut_names(self) -> tuple[str, ...]:
-        """Return registered shortcut names in deterministic order."""
-        if not self._entities_registered:
-            self._ensure_entities_registered()
-        if not self._runtimes_registered:
-            self._ensure_runtimes_registered()
+        """
+        Return registered shortcut names in deterministic order.
+        """
+        self._ensure_entities_registered()
+        self._ensure_runtimes_registered()
         return tuple(sorted(self._crud_plugins))
 
     def _ensure_entities_registered(self) -> None:
@@ -177,18 +164,13 @@ class BuilderRegistry:
             crud_plugins,
             runtime_builders,
         )
-        self._register_crud_plugins(
-            getattr(module, FactoryEnum.REG_CRUD_PLUGINS_VAR.value, ()),
-            crud_plugins,
-        )
+        for crud_plugin in getattr(module, FactoryEnum.REG_CRUD_PLUGINS_VAR.value, ()):
+            self._add_crud_plugin(crud_plugins, crud_plugin)
 
         for entity_type, builder in getattr(module, FactoryEnum.REG_GENERIC_ENTITIES_VAR.value, []):
-            self._add_builder(
-                generic_entity_builders,
-                entity_type,
-                builder,
-                f"Generic builder for {entity_type} already exists.",
-            )
+            if entity_type in generic_entity_builders:
+                raise BuilderError(f"Generic builder for {entity_type} already exists.")
+            generic_entity_builders[entity_type] = builder()
 
         self._entity_builders = entity_builders
         self._generic_entity_builders = generic_entity_builders
@@ -251,13 +233,13 @@ class BuilderRegistry:
         crud_plugins: dict[str, CrudPlugin],
         runtime_builders: dict[str, RuntimeBuilder | str],
     ) -> None:
+        """
+        Add the builders, runtime builders and shortcuts of the plugins to the given dictionaries.
+        """
         for plugin in entity_plugins:
-            self._add_builder(
-                entity_builders,
-                plugin.kind,
-                plugin.builder,
-                f"Builder {plugin.kind} already exists.",
-            )
+            if plugin.kind in entity_builders:
+                raise BuilderError(f"Builder {plugin.kind} already exists.")
+            entity_builders[plugin.kind] = plugin.builder()
             runtime_builder = plugin.runtime_builder
             if runtime_builder is not None:
                 if plugin.kind in runtime_builders:
@@ -267,21 +249,16 @@ class BuilderRegistry:
                     runtime_builder if isinstance(runtime_builder, str) else runtime_builder()
                 )
             for crud_plugin in plugin.shortcuts:
-                self._add_crud_plugins(crud_plugins, crud_plugin)
-
-    def _register_crud_plugins(
-        self,
-        crud_plugins: Iterable[CrudPlugin],
-        crud_plugins_dict: dict[str, CrudPlugin],
-    ) -> None:
-        for crud_plugin in crud_plugins:
-            self._add_crud_plugins(crud_plugins_dict, crud_plugin)
+                self._add_crud_plugin(crud_plugins, crud_plugin)
 
     @staticmethod
-    def _add_crud_plugins(crud_plugins_dict: dict[str, CrudPlugin], crud_plugin: CrudPlugin) -> None:
-        if crud_plugin.name in crud_plugins_dict:
+    def _add_crud_plugin(crud_plugins: dict[str, CrudPlugin], crud_plugin: CrudPlugin) -> None:
+        """
+        Add a shortcut, or raise BuilderError if its name is taken.
+        """
+        if crud_plugin.name in crud_plugins:
             raise BuilderError(f"Shortcut {crud_plugin.name} already exists.")
-        crud_plugins_dict[crud_plugin.name] = crud_plugin
+        crud_plugins[crud_plugin.name] = crud_plugin
 
 
 # Global singleton instance

@@ -16,7 +16,9 @@ if typing.TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class CrudPlugin:
-    """Declaration for a public shortcut."""
+    """
+    Declaration for a public shortcut.
+    """
 
     function: Callable[..., Any]
     refresh_project: bool = True
@@ -25,7 +27,9 @@ class CrudPlugin:
 
     @property
     def name(self) -> str:
-        """Return the public name of the shortcut function."""
+        """
+        Return the public name of the shortcut function.
+        """
         return self.function.__name__
 
 
@@ -46,5 +50,7 @@ class EntityPlugin:
 
     @property
     def kind(self) -> str:
-        """Return the entity kind declared by the builder."""
+        """
+        Return the entity kind declared by the builder.
+        """
         return self.builder.ENTITY_KIND

@@ -116,10 +116,8 @@ def _active_record_calls(source: str) -> list[tuple[int, str]]:
                 continue
             method, receiver = node.func.attr, node.func.value
             # Calls on the processor itself, on its attributes, or on a processor
-            # or runtime built on the spot are not entity calls.
-            built_on_the_spot = isinstance(receiver, ast.Call) and ast.unparse(receiver.func).endswith(
-                ("Processor", "build_runtime")
-            )
+            # built on the spot are not entity calls.
+            built_on_the_spot = isinstance(receiver, ast.Call) and ast.unparse(receiver.func).endswith("Processor")
             if built_on_the_spot or ast.unparse(receiver).split(".")[0] == "self":
                 continue
             # dict.update(other) takes an argument; the entity methods take none.

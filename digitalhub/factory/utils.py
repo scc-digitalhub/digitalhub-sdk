@@ -6,22 +6,9 @@ from __future__ import annotations
 
 import importlib
 from importlib.metadata import EntryPoint, entry_points
-from types import ModuleType
 from typing import Any
 
 from digitalhub.factory.enums import FactoryEnum
-
-
-def import_module(package: str) -> ModuleType:
-    """
-    Import a module dynamically by package name.
-    """
-    try:
-        return importlib.import_module(package)
-    except ModuleNotFoundError as e:
-        raise ModuleNotFoundError(f"Package {package} not found.") from e
-    except Exception as e:
-        raise RuntimeError(f"An error occurred while importing {package}.") from e
 
 
 def import_object(path: str) -> Any:

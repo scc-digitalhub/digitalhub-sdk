@@ -15,7 +15,7 @@ from digitalhub.entities.log._base.entity import Log
 from digitalhub.entities.run._base.polling import finished, wait_until
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
 from digitalhub.factory.entity import entity_factory
-from digitalhub.factory.runtime import runtime_factory
+from digitalhub.factory.registry import registry
 from digitalhub.stores.client.common.enums import ApiType, BackendOp
 from digitalhub.stores.client.compiler.operation import ClientOp
 from digitalhub.stores.client.compiler.options import LogsOptions
@@ -24,6 +24,7 @@ from digitalhub.utils.exceptions import EntityError
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities.run._base.entity import Run
+    from digitalhub.runtimes._base import Runtime
 
 # States a local run goes through. Core keeps the state machine of the runs it
 # executes, and takes the status of local runs as the SDK sends it: only the
@@ -54,7 +55,7 @@ class RunProcessor:
         """Build a run specification with its executable, task, and runtime."""
         if run.local_execution():
             self._check_transition(run, State.BUILT.value)
-        runtime = runtime_factory.build_runtime(run.kind, run.project)
+        runtime = self._build_runtime(run)
         spec = runtime.build(
             self.get_executable(run),
             self.get_task(run),
@@ -70,7 +71,7 @@ class RunProcessor:
         try:
             try:
                 run._setup_execution()
-                status = runtime_factory.build_runtime(run.kind, run.project).run(run)
+                status = self._build_runtime(run).run(run)
             except Exception as error:
                 self.crud_processor.refresh_context_entity(run)
                 run.status.message = str(error)
@@ -164,6 +165,13 @@ class RunProcessor:
         if as_entity:
             return logs
         return [log.text for log in logs]
+
+    @staticmethod
+    def _build_runtime(run: Run) -> Runtime:
+        """
+        Build the runtime of the run's kind.
+        """
+        return registry.get_runtime_builder(run.kind).build(project=run.project)
 
     def _transition(self, run: Run, state: State) -> None:
         """Move ``run`` to ``state`` and save it; a local run must allow the transition."""

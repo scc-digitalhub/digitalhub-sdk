@@ -51,6 +51,12 @@ def _waiting_run(monkeypatch, action: str = "job", **status) -> SimpleNamespace:
     )
 
 
+def _use_runtime(monkeypatch, runtime) -> None:
+    builder = Mock()
+    builder.build.return_value = runtime
+    monkeypatch.setattr(run_processor_module.registry, "get_runtime_builder", Mock(return_value=builder))
+
+
 def test_execute_builds_and_runs_local_run_in_caller_thread() -> None:
     processor = RunProcessor(Mock())
     run = Mock()
@@ -161,11 +167,7 @@ def test_build_preserves_fields_from_runtime_merge(monkeypatch) -> None:
         "function": "function-ref",
         "future_backend_field": "preserved",
     }
-    monkeypatch.setattr(
-        run_processor_module.runtime_factory,
-        "build_runtime",
-        Mock(return_value=runtime),
-    )
+    _use_runtime(monkeypatch, runtime)
 
     processor.build(run)
 
@@ -260,8 +262,8 @@ def test_wait_hands_a_serve_run_to_the_serve_processor(monkeypatch) -> None:
 def test_build_of_a_local_run_starts_only_from_created(monkeypatch) -> None:
     processor = RunProcessor(Mock())
     processor.crud_processor.update_context_entity = Mock()
-    build_runtime = Mock()
-    monkeypatch.setattr(run_processor_module.runtime_factory, "build_runtime", build_runtime)
+    get_runtime_builder = Mock()
+    monkeypatch.setattr(run_processor_module.registry, "get_runtime_builder", get_runtime_builder)
     run = SimpleNamespace(
         id="run-id",
         status=SimpleNamespace(state=State.COMPLETED.value),
@@ -271,7 +273,7 @@ def test_build_of_a_local_run_starts_only_from_created(monkeypatch) -> None:
     with pytest.raises(EntityError, match="cannot go from COMPLETED to BUILT"):
         processor.build(run)
 
-    build_runtime.assert_not_called()
+    get_runtime_builder.assert_not_called()
     processor.crud_processor.update_context_entity.assert_not_called()
 
 
@@ -314,11 +316,7 @@ def test_run_ends_execution_when_runtime_fails(monkeypatch) -> None:
     )
     runtime = Mock()
     runtime.run.side_effect = RuntimeError("runtime failed")
-    monkeypatch.setattr(
-        run_processor_module.runtime_factory,
-        "build_runtime",
-        Mock(return_value=runtime),
-    )
+    _use_runtime(monkeypatch, runtime)
 
     with pytest.raises(RuntimeError, match="runtime failed"):
         processor.run(run)
@@ -393,11 +391,7 @@ def test_run_state_precedence(monkeypatch, local_execution: bool, expected_state
     runtime = Mock()
     runtime.run.return_value = {"state": State.COMPLETED.value}
     run.set_status = Mock(side_effect=lambda status: setattr(run, "status", SimpleNamespace(state=status["state"])))
-    monkeypatch.setattr(
-        run_processor_module.runtime_factory,
-        "build_runtime",
-        Mock(return_value=runtime),
-    )
+    _use_runtime(monkeypatch, runtime)
 
     result = processor.run(run)
 

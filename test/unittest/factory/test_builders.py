@@ -7,10 +7,6 @@ from typing import ClassVar
 
 from digitalhub.entities._commons.enums import EntityKinds
 from digitalhub.entities._mixin.runtime_entity.builder import KindAction, RuntimeEntityBuilder
-from digitalhub.entities.containerimage._base.builder import ContainerimageBuilder
-from digitalhub.entities.containerimage._base.entity import Containerimage
-from digitalhub.entities.containerimage._base.spec import ContainerimageSpec
-from digitalhub.entities.containerimage._base.status import ContainerimageStatus
 from digitalhub.entities.dataitem._base.builder import DataitemBuilder
 from digitalhub.entities.dataitem._base.status import DataitemStatus
 from digitalhub.entities.dataitem.table.entity import DataitemTable
@@ -88,7 +84,6 @@ def _fake_family() -> ExecFamily:
 def test_builder_def_generates_a_builder_with_its_classes() -> None:
     builder = _table().plugin().builder
 
-    assert builder.__name__ == "DataitemTableBuilder"
     assert builder.__module__ == "digitalhub.factory.builders"
     assert builder.__bases__ == (DataitemBuilder,)
     assert builder.ENTITY_TYPE == "dataitem"
@@ -96,19 +91,6 @@ def test_builder_def_generates_a_builder_with_its_classes() -> None:
     assert builder.ENTITY_CLASS is DataitemTable
     assert builder.ENTITY_SPEC_CLASS is DataitemSpecTable
     assert builder.ENTITY_STATUS_CLASS is DataitemStatus
-
-
-def test_builder_name_comes_from_entity_type_and_kind() -> None:
-    definition = BuilderDef(
-        EntityKinds.CONTAINERIMAGE_CONTAINERIMAGE,
-        Containerimage,
-        ContainerimageSpec,
-        ContainerimageStatus,
-        base=ContainerimageBuilder,
-    )
-
-    # The entity name alone would clash with the type builder, ContainerimageBuilder.
-    assert definition.plugin().builder.__name__ == "ContainerimageContainerImageBuilder"
 
 
 def test_generated_builder_builds_entities() -> None:
@@ -141,11 +123,10 @@ def test_exec_family_builders_share_one_topology() -> None:
     executable, task, run, *_ = (plugin.builder for plugin in _fake_family().plugins())
     topology = executable.__bases__[-1]
 
-    assert topology.__name__ == "RuntimeEntityBuilderFake"
+    assert topology.__bases__ == (RuntimeEntityBuilder,)
     assert topology.__module__ == executable.__module__ == "digitalhub.factory.builders"
     assert executable.__bases__ == (SourceBuilderMixin, FunctionBuilder, topology)
     assert task.__bases__ == (TaskBuilder, topology)
-    assert run.__name__ == "RunFakeJobRunBuilder"
     assert run.__bases__ == (RunBuilder, topology)
 
 

@@ -2,20 +2,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""
-Declarative entity builders.
-
-Most builders only say which classes an entity kind is made of. ``BuilderDef``
-declares them, on top of the builder of the entity type, and generates the
-builder class. ``ExecFamily`` groups an executable with the task and the run of
-each of its actions, and also generates the topology that maps actions to
-kinds. The generated classes have no import path: they are reached through the
-registry, like every other builder.
-"""
-
 from __future__ import annotations
 
-import re
 import typing
 from dataclasses import dataclass
 
@@ -23,7 +11,6 @@ from digitalhub.entities._mixin.runtime_entity.builder import KindAction, Runtim
 from digitalhub.factory.plugins import CrudPlugin, EntityPlugin
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Mapping
     from enum import Enum
 
     from digitalhub.entities._base.entity.builder import EntityBuilder
@@ -36,7 +23,7 @@ if typing.TYPE_CHECKING:
 @dataclass(frozen=True)
 class BuilderDef:
     """
-    The classes an entity kind is made of.
+    The classes an entity kind is made of, from which its builder is generated.
     """
 
     kind: Enum
@@ -47,9 +34,22 @@ class BuilderDef:
     mixins: tuple[type, ...] = ()
     shortcuts: tuple[CrudPlugin, ...] = ()
 
-    def plugin(self) -> EntityPlugin:
-        """Generate the builder class and return the plugin that registers it."""
-        return _plugin(self)
+    def plugin(
+        self,
+        topology: tuple[type, ...] = (),
+        runtime_builder: type[RuntimeBuilder] | str | None = None,
+    ) -> EntityPlugin:
+        """
+        Generate the builder class and return the plugin that registers it.
+        """
+
+        class Builder(*self.mixins, self.base, *topology):  # ty: ignore[unsupported-base]
+            ENTITY_KIND = self.kind.value
+            ENTITY_CLASS = self.entity
+            ENTITY_SPEC_CLASS = self.spec
+            ENTITY_STATUS_CLASS = self.status
+
+        return EntityPlugin(builder=Builder, shortcuts=self.shortcuts, runtime_builder=runtime_builder)
 
 
 @dataclass(frozen=True)
@@ -70,64 +70,26 @@ class ExecFamily:
     """
 
     executable: BuilderDef
-    actions: Mapping[Enum, Action]
+    actions: dict[Enum, Action]
     runtime_builder: type[RuntimeBuilder] | str
 
     def plugins(self) -> tuple[EntityPlugin, ...]:
         """
-        Generate the topology and the builders of the family.
+        Generate the builders of the executable, then of the task and the run of each action.
 
-        Every builder inherits the same topology. The plugins are the
-        executable first, then the task and the run of each action.
+        They all inherit the same topology, which maps each action to its task and run kinds.
         """
-        topology = type(
-            f"RuntimeEntityBuilder{_class_name(self.executable.kind.value)}",
-            (RuntimeEntityBuilder,),
-            {
-                "__module__": __name__,
-                "EXECUTABLE_KIND": self.executable.kind.value,
-                "TASKS_KINDS": [
-                    KindAction(action.task.kind.value, name.value) for name, action in self.actions.items()
-                ],
-                "RUN_KINDS": [KindAction(action.run.kind.value, name.value) for name, action in self.actions.items()],
-            },
-        )
-        plugins = [_plugin(self.executable, (topology,), self.runtime_builder)]
+        tasks = [KindAction(action.task.kind.value, name.value) for name, action in self.actions.items()]
+        runs = [KindAction(action.run.kind.value, name.value) for name, action in self.actions.items()]
+
+        class Topology(RuntimeEntityBuilder):
+            EXECUTABLE_KIND = self.executable.kind.value
+            TASKS_KINDS = tasks
+            RUN_KINDS = runs
+
+        plugins = [self.executable.plugin((Topology,), self.runtime_builder)]
         for action in self.actions.values():
             runtime_builder = action.runtime_builder or self.runtime_builder
-            plugins += [
-                _plugin(action.task, (topology,), runtime_builder),
-                _plugin(action.run, (topology,), runtime_builder),
-            ]
+            plugins.append(action.task.plugin((Topology,), runtime_builder))
+            plugins.append(action.run.plugin((Topology,), runtime_builder))
         return tuple(plugins)
-
-
-def _plugin(
-    definition: BuilderDef,
-    topology: tuple[type, ...] = (),
-    runtime_builder: type[RuntimeBuilder] | str | None = None,
-) -> EntityPlugin:
-    """Generate the builder class of a definition and return the plugin that registers it."""
-    name = f"{_class_name(definition.base.ENTITY_TYPE)}{_class_name(definition.kind.value)}Builder"
-    builder = type(
-        name,
-        (*definition.mixins, definition.base, *topology),
-        {
-            # Without it, ABCMeta takes the module from its own frame: 'abc'.
-            "__module__": __name__,
-            "ENTITY_KIND": definition.kind.value,
-            "ENTITY_CLASS": definition.entity,
-            "ENTITY_SPEC_CLASS": definition.spec,
-            "ENTITY_STATUS_CLASS": definition.status,
-        },
-    )
-    return EntityPlugin(
-        builder=typing.cast("type[EntityBuilder]", builder),
-        shortcuts=definition.shortcuts,
-        runtime_builder=runtime_builder,
-    )
-
-
-def _class_name(text: str) -> str:
-    """Turn an entity type or a kind into a class name: 'dbt+transform:run' becomes 'DbtTransformRun'."""
-    return "".join(part[:1].upper() + part[1:] for part in re.split(r"[^0-9A-Za-z]+", text) if part)
