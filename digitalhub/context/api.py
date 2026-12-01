@@ -30,26 +30,12 @@ def build_context(project: Project) -> Context:
 
 def get_context(project: str) -> Context:
     """
-    Get the context for a given project name.
+    Return the context of a project, reading the project from the backend if the session has none.
     """
     try:
         return get_session().contexts.get(project)
     except ContextError:
-        try:
-            return get_context_from_remote(project)
-        except EntityNotExistsError as e:
-            raise ContextError(f"Context '{project}' not found remotely nor locally.") from e
-
-
-def get_default_store(project: str) -> str:
-    """Resolve the project's default file store, falling back to client settings."""
-    return get_default_store_uri(get_context(project).config)
-
-
-def get_context_from_remote(project: str) -> Context:
-    """
-    Fetch project context from remote backend and create local context.
-    """
+        pass
     try:
         obj = resolve_client().execute(
             ClientOp(
@@ -58,10 +44,15 @@ def get_context_from_remote(project: str) -> Context:
                 target=BaseEntityTarget(EntityTypes.PROJECT.value, project),
             )
         )
-        # The project entity imports this module through its processor: the class is only promised.
-        return build_context(typing.cast("Project", entity_factory.build_entity_from_dict(obj)))
     except EntityNotExistsError:
         raise ContextError(f"Project '{project}' not found.")
+    # The project entity imports this module through its processor: the class is only promised.
+    return build_context(entity_factory.build_entity_from_dict(obj))  # ty: ignore[invalid-argument-type]
+
+
+def get_default_store(project: str) -> str:
+    """Resolve the project's default file store, falling back to client settings."""
+    return get_default_store_uri(get_context(project).config)
 
 
 def delete_context(project: str) -> None:

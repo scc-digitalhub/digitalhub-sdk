@@ -14,7 +14,7 @@ from digitalhub.context.context import Context
 from digitalhub.utils.exceptions import ContextError
 
 
-def test_build_rolls_back_failed_context_and_can_retry(monkeypatch) -> None:
+def test_failed_build_leaves_no_context_and_can_retry(monkeypatch) -> None:
     builder = ContextBuilder()
     project = SimpleNamespace(name="project")
     initialization_count = 0
@@ -22,7 +22,6 @@ def test_build_rolls_back_failed_context_and_can_retry(monkeypatch) -> None:
     def initialize(context, current_project) -> None:
         nonlocal initialization_count
         initialization_count += 1
-        assert builder.get(current_project.name) is context
         if initialization_count == 1:
             raise RuntimeError("init failed")
         context.name = current_project.name

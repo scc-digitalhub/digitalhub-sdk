@@ -36,7 +36,6 @@ logger = get_logger(__name__)
 
 class _RunContextState(NamedTuple):
     run: Run | None
-    is_running: bool
     logged: dict[str, str]
 
 
@@ -61,14 +60,13 @@ class Context:
     """
 
     def __init__(self, project: Project) -> None:
-        # Initialize context from project
         self.name: str = project.name
         self.config: dict = project.spec.config
-        self._root: Path = Path(project.spec.source)
+        self.root: Path = Path(project.spec.source)
 
         self._run_ctx_searched = False
         self._run_ctx_lock = Lock()
-        self._fallback_state = _RunContextState(None, False, {})
+        self._fallback_state = _RunContextState(None, {})
         # Per instance, not per project: a rebuilt context starts without local
         # state, and contexts with the same project name stay independent.
         self._state_key = next(_STATE_KEYS)
@@ -78,47 +76,23 @@ class Context:
         """Resolve the project's client now."""
         return resolve_client(self.name)
 
-    @property
-    def root(self) -> Path:
-        """Return the local context root without creating it."""
-        return self._root
-
-    @root.setter
-    def root(self, path: str | Path) -> None:
-        self._root = Path(path)
-
     def ensure_root(self) -> Path:
         """Create and return the local context root."""
-        self._root.mkdir(parents=True, exist_ok=True)
-        return self._root
+        self.root.mkdir(parents=True, exist_ok=True)
+        return self.root
 
     @property
     def is_running(self) -> bool:
-        self._resolve_run_ctx()
-        return self._get_run_context_state().is_running
-
-    @is_running.setter
-    def is_running(self, value: bool) -> None:
-        self._mark_run_ctx_searched()
-        self._set_run_context_state(self._get_run_context_state()._replace(is_running=value))
+        return self.run is not None
 
     @property
     def run(self) -> Run | None:
-        self._resolve_run_ctx()
+        self._search_run_ctx()
         return self._get_run_context_state().run
-
-    @run.setter
-    def run(self, value: Run | None) -> None:
-        self._mark_run_ctx_searched()
-        self._set_run_context_state(self._get_run_context_state()._replace(run=value))
 
     @property
     def logged(self) -> dict[str, str]:
         return self._get_run_context_state().logged
-
-    @logged.setter
-    def logged(self, value: dict[str, str]) -> None:
-        self._set_run_context_state(self._get_run_context_state()._replace(logged=value))
 
     def _get_local_state(self) -> _RunContextState | None:
         return _LOCAL_RUN_STATE.get().get(self._state_key)
@@ -135,29 +109,17 @@ class Context:
         state = self._get_local_state()
         return state if state is not None else self._fallback_state
 
-    def _set_run_context_state(self, state: _RunContextState) -> None:
-        if self._get_local_state() is None:
-            self._fallback_state = state
-        else:
-            self._set_local_state(state)
-
-    def _resolve_run_ctx(self) -> None:
-        if self._get_local_state() is None and not self._run_ctx_searched:
-            self._search_run_ctx()
-
-    def _mark_run_ctx_searched(self) -> None:
-        with self._run_ctx_lock:
-            self._run_ctx_searched = True
-
     def _search_run_ctx(self) -> None:
         """
-        Search for the run whose id is in the environment.
+        Search for the run whose id is in the environment, unless a run was set here or the search ended.
 
         The search ends when the run is found or does not exist. After any
         other error it is repeated at the next access, so a transient backend
         error does not lose the run, and the produced_by relationships, for
         the whole process.
         """
+        if self._get_local_state() is not None or self._run_ctx_searched:
+            return
         with self._run_ctx_lock:
             if self._run_ctx_searched:
                 return
@@ -172,21 +134,21 @@ class Context:
                     logger.debug(f"Run '{run_id}' set in environment could not be read; retrying later.", exc_info=True)
                     return
                 else:
-                    self._fallback_state = self._fallback_state._replace(run=run, is_running=True)
+                    self._fallback_state = self._fallback_state._replace(run=run)
             self._run_ctx_searched = True
 
     def set_run(self, run: Run) -> None:
         """
         Set the current run.
         """
-        self._mark_run_ctx_searched()
-        self._set_local_state(_RunContextState(run, True, {}))
+        self._run_ctx_searched = True
+        self._set_local_state(_RunContextState(run, {}))
 
     def unset_run(self) -> None:
         """
-        Clear the current run and reset running state and logged items.
+        Clear the current run and its logged items.
         """
-        self._mark_run_ctx_searched()
+        self._run_ctx_searched = True
         state = self._get_local_state()
         if state is not None:
             state.logged.clear()
@@ -197,17 +159,17 @@ class Context:
         Add a logged item to the context. Sets the PRODUCEDBY
         relationship from the current run.
         """
-        if self.run is None:
+        run = self.run
+        if run is None:
             raise ContextError("Cannot register entity without an active run.")
 
-        id_ = self.run.key + ":" + self.run.id
-        obj.add_relationship(Relationship.PRODUCEDBY.value, id_)
+        obj.add_relationship(Relationship.PRODUCEDBY.value, f"{run.key}:{run.id}")
         self.logged[obj.name] = obj.key
         return obj
 
     def _get_run(self, run_id: str) -> Run:
         """
-        Get the current Run instance.
+        Read a run of the project from the backend.
         """
         run_dict = self.client.execute(
             ClientOp(

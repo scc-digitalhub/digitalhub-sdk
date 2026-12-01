@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import threading
 import typing
+from pathlib import Path
 
 from digitalhub.context.context import Context
 from digitalhub.utils.exceptions import ContextError
@@ -16,39 +17,28 @@ if typing.TYPE_CHECKING:
 
 class ContextBuilder:
     """
-    A builder class for managing project contexts.
+    The project contexts of a session, by project name.
 
-    The session owns one; see ``digitalhub.stores.session``.
-
-    Thread-safe: ``build``, ``get`` and ``remove`` run under one lock, so
-    concurrent builds of the same project return one fully initialized context.
+    The session owns one; see ``digitalhub.stores.session``. Concurrent builds
+    of the same project return the same context.
     """
 
     def __init__(self) -> None:
         self._instances: dict[str, Context] = {}
-        # Reentrant, in case context initialization ever goes back to the builder.
-        self._lock = threading.RLock()
+        self._lock = threading.Lock()
 
     def build(self, project: Project) -> Context:
         """
-        Add a project as context and return the created Context instance.
+        Create the context of a project, or update the existing one, and return it.
         """
         with self._lock:
             context = self._instances.get(project.name)
-            if context is not None:
+            if context is None:
+                context = Context(project)
+                self._instances[project.name] = context
+            else:
                 context.config = project.spec.config
-                context.root = project.spec.source
-                return context
-
-            # Register before initialization so a failed init can be rolled back.
-            context = Context.__new__(Context)
-            self._instances[project.name] = context
-            try:
-                context.__init__(project)
-            except BaseException:
-                if self._instances.get(project.name) is context:
-                    self._instances.pop(project.name)
-                raise
+                context.root = Path(project.spec.source)
             return context
 
     def get(self, project: str) -> Context:

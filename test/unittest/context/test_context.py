@@ -76,8 +76,7 @@ def test_project_context_io_is_lazy(monkeypatch, tmp_path) -> None:
 
 def test_register_entity_requires_an_active_run() -> None:
     context = _context()
-    context.run = None
-    context.logged = {}
+    context.unset_run()
     entity = Mock()
 
     with pytest.raises(ContextError, match="active run"):
@@ -89,8 +88,7 @@ def test_register_entity_requires_an_active_run() -> None:
 
 def test_register_entity_records_producer_relationship() -> None:
     context = _context()
-    context.run = SimpleNamespace(key="run-key", id="run-id")
-    context.logged = {}
+    context.set_run(SimpleNamespace(key="run-key", id="run-id"))
     entity = Mock(name="artifact")
     entity.name = "artifact"
     entity.key = "artifact-key"
