@@ -12,9 +12,7 @@ from digitalhub.entities._commons.utils import ensure_instance
 from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._mixin.source.entity import SourceEntityMixin
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
-from digitalhub.entities._processors.utils import (
-    update_entity_identity,
-)
+from digitalhub.entities._processors.utils import update_entity_identity
 from digitalhub.entities.run._base.processor import RunProcessor
 from digitalhub.entities.task._base.entity import Task
 from digitalhub.entities.task._base.processor import TaskProcessor
@@ -36,12 +34,7 @@ class ContextEntityExecutableProcessor:
 
     def list_tasks(self, executable: ExecutableProtocol, **kwargs) -> list:
         """List tasks related to an executable."""
-        kwargs[executable.ENTITY_TYPE] = executable._get_executable_string()
-        return self.crud_processor.list_context_entities(
-            project=executable.project,
-            entity_type=EntityTypes.TASK.value,
-            **kwargs,
-        )
+        return self._list_related(executable, EntityTypes.TASK.value, **kwargs)
 
     def get_task(self, executable: ExecutableProtocol, action: str):
         """Return the task for an executable action."""
@@ -139,18 +132,9 @@ class ContextEntityExecutableProcessor:
             attached.append(task_obj)
         return attached
 
-    def list_executable_runs(
-        self,
-        executable: ExecutableProtocol,
-        **kwargs,
-    ) -> list:
+    def list_executable_runs(self, executable: ExecutableProtocol, **kwargs) -> list:
         """List runs related to an executable."""
-        kwargs[executable.ENTITY_TYPE] = executable._get_executable_string()
-        return self.crud_processor.list_context_entities(
-            project=executable.project,
-            entity_type=EntityTypes.RUN.value,
-            **kwargs,
-        )
+        return self._list_related(executable, EntityTypes.RUN.value, **kwargs)
 
     def get_executable_run(
         self,
@@ -211,18 +195,14 @@ class ContextEntityExecutableProcessor:
             unversioned=True,
         )
 
-    def list_executable_triggers(
-        self,
-        executable: ExecutableProtocol,
-        **kwargs,
-    ) -> list:
+    def list_executable_triggers(self, executable: ExecutableProtocol, **kwargs) -> list:
         """List triggers related to an executable."""
+        return self._list_related(executable, EntityTypes.TRIGGER.value, **kwargs)
+
+    def _list_related(self, executable: ExecutableProtocol, entity_type: str, **kwargs) -> list:
+        """List the entities of a type that point to the executable."""
         kwargs[executable.ENTITY_TYPE] = executable._get_executable_string()
-        return self.crud_processor.list_context_entities(
-            project=executable.project,
-            entity_type=EntityTypes.TRIGGER.value,
-            **kwargs,
-        )
+        return self.crud_processor.list_context_entities(project=executable.project, entity_type=entity_type, **kwargs)
 
     def get_executable_trigger(
         self,

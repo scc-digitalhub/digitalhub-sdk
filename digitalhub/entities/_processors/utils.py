@@ -8,7 +8,10 @@ import typing
 
 from digitalhub.context.api import get_context
 from digitalhub.entities._commons.keys import EntityKey, is_valid_key
-from digitalhub.utils.exceptions import EntityError
+from digitalhub.entities._mixin.unversioned.mixin import UnversionedMixin
+from digitalhub.entities._mixin.versioned.mixin import VersionedMixin
+from digitalhub.factory.entity import entity_factory
+from digitalhub.utils.exceptions import BuilderError, EntityError
 
 if typing.TYPE_CHECKING:
     from digitalhub.context.context import Context
@@ -72,14 +75,21 @@ def update_entity_identity(
         entity.id = new_id
         entity.metadata.version = new_id
 
-    versioned_initializer = getattr(entity, "_init_versioned_identity", None)
-    if callable(versioned_initializer):
-        versioned_initializer(project, entity.name, entity.id, entity.kind)
-        return
+    if isinstance(entity, VersionedMixin):
+        entity._init_versioned_identity(project, entity.name, entity.id, entity.kind)
+    elif isinstance(entity, UnversionedMixin):
+        entity._init_unversioned_identity(project, entity.id, entity.kind)
+    else:
+        raise EntityError(f"Entity '{type(entity).__name__}' has no supported identity initializer.")
 
-    unversioned_initializer = getattr(entity, "_init_unversioned_identity", None)
-    if callable(unversioned_initializer):
-        unversioned_initializer(project, entity.id, entity.kind)
-        return
 
-    raise EntityError(f"Entity '{type(entity).__name__}' has no supported identity initializer.")
+def check_kind_type(kind: str, entity_type: str) -> None:
+    """
+    Raise ValueError if the kind belongs to another entity type; a kind not installed passes.
+    """
+    try:
+        expected_type = entity_factory.get_entity_type_from_kind(kind)
+    except BuilderError:
+        return
+    if entity_type != expected_type:
+        raise ValueError(f"Entity kind '{kind}' does not match expected type '{expected_type}'.")

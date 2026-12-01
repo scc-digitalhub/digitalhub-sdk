@@ -17,13 +17,13 @@ from digitalhub.entities._commons.utils import build_log_path_from_source
 from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._mixin.material.files import MaterialFile
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
-from digitalhub.entities._processors.utils import get_context
+from digitalhub.entities._processors.utils import check_kind_type, get_context
 from digitalhub.factory.entity import entity_factory
 from digitalhub.stores.client.common.enums import ApiType, BackendOp
 from digitalhub.stores.client.compiler.operation import ClientOp
 from digitalhub.stores.client.compiler.targets import ContextEntityTarget
 from digitalhub.stores.data.api import get_store
-from digitalhub.utils.exceptions import BackendError, BuilderError, EntityError, EntityErrorFileNotFound
+from digitalhub.utils.exceptions import BackendError, EntityError, EntityErrorFileNotFound
 from digitalhub.utils.logger.logger import get_logger
 
 if typing.TYPE_CHECKING:
@@ -220,16 +220,7 @@ class ContextEntityMaterialProcessor:
     ) -> MaterialProtocol:
         """Create a material entity in the backend, without uploading anything."""
         drop_existing = kwargs.pop("drop_existing", False)
-        entity_kind = kwargs["kind"]
-        entity_type = kwargs.pop("entity_type")
-        try:
-            expected_type = entity_factory.get_entity_type_from_kind(entity_kind)
-        except BuilderError:
-            expected_type = entity_type
-        if entity_type != expected_type:
-            raise ValueError(
-                f"Entity kind '{entity_kind}' does not match expected type '{expected_type}'.",
-            )
+        check_kind_type(kwargs["kind"], kwargs.pop("entity_type"))
         obj: MaterialProtocol = entity_factory.build_entity_from_params(**kwargs)
         context = get_context(obj.project)
         if context.is_running:

@@ -10,6 +10,7 @@ from typing import Any, Protocol, TypeVar
 from digitalhub.entities._commons.keys import EntityKey, is_valid_key
 from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._processors.utils import (
+    check_kind_type,
     get_context,
     get_context_from_identifier,
     parse_identifier,
@@ -78,23 +79,14 @@ class ContextEntityCRUDProcessor:
         entity_kind = kwargs.get("kind")
         if entity_kind is None:
             raise BuilderError("Missing 'kind' parameter.")
-        try:
-            expected_type = entity_factory.get_entity_type_from_kind(entity_kind)
-        except BuilderError:
-            expected_type = entity_type
-        if entity_type != expected_type:
-            raise ValueError(
-                f"Entity kind '{entity_kind}' does not match expected type '{expected_type}'.",
-            )
+        check_kind_type(entity_kind, entity_type)
         obj: ContextEntity = entity_factory.build_entity_from_params(entity_type=entity_type, **kwargs)
         obj._post_create_hook_before_save()
         return self.create_context_entity(obj)
 
-    def export_context_entity(self, _entity: ContextEntity) -> str:
-        obj = _entity.to_dict()
-        context = _entity._context()
-        pth = context.ensure_root() / f"{_entity.ENTITY_TYPE}s-{_entity.id}.yaml"
-        write_yaml(pth, obj)
+    def export_context_entity(self, obj: ContextEntity) -> str:
+        pth = obj._context().ensure_root() / f"{obj.ENTITY_TYPE}s-{obj.id}.yaml"
+        write_yaml(pth, obj.to_dict())
         return str(pth)
 
     def read_context_entity(
@@ -176,12 +168,9 @@ class ContextEntityCRUDProcessor:
                 options=ReadAllVersionsOptions(name=entity_name),
             )
         )
-        objects = []
-        for o in objs:
-            entity_type = EntityKey.parse(o["key"]).entity_type
-            entity: ContextEntity = entity_factory.build_entity_from_dict(o, entity_type=entity_type)
-            objects.append(entity)
-        return objects
+        return [
+            entity_factory.build_entity_from_dict(o, entity_type=EntityKey.parse(o["key"]).entity_type) for o in objs
+        ]
 
     def import_context_entity(
         self,
@@ -238,11 +227,7 @@ class ContextEntityCRUDProcessor:
                 options=ListOptions(**kwargs),
             )
         )
-        objects = []
-        for o in objs:
-            entity: ContextEntity = entity_factory.build_entity_from_dict(o, entity_type=entity_type)
-            objects.append(entity)
-        return objects
+        return [entity_factory.build_entity_from_dict(o, entity_type=entity_type) for o in objs]
 
     def update_context_entity(self, obj: StoredEntityT) -> StoredEntityT:
         """Update ``obj`` in the backend and update it with the stored state."""

@@ -28,8 +28,6 @@ def test_read_metrics_uses_backend_operation_request(monkeypatch) -> None:
         "project",
         "run",
         "run-id",
-        metric_name="accuracy",
-        user="user",
     )
 
     assert result == {"accuracy": 0.9}
@@ -37,8 +35,8 @@ def test_read_metrics_uses_backend_operation_request(monkeypatch) -> None:
         ClientOp(
             category=ApiType.CONTEXT,
             operation=BackendOp.METRICS_READ,
-            target=ContextMetricTarget("project", "run", "run-id", "accuracy"),
-            options=MetricsOptions(user="user"),
+            target=ContextMetricTarget("project", "run", "run-id", None),
+            options=MetricsOptions(),
         )
     )
 
@@ -53,7 +51,6 @@ def test_update_metric_uses_backend_operation_request(monkeypatch) -> None:
         "run-id",
         "accuracy",
         [0.8, 0.9],
-        user="user",
     )
 
     assert result is None
@@ -63,7 +60,7 @@ def test_update_metric_uses_backend_operation_request(monkeypatch) -> None:
             operation=BackendOp.METRICS_UPDATE,
             target=ContextMetricTarget("project", "run", "run-id", "accuracy"),
             payload=[0.8, 0.9],
-            options=MetricsOptions(user="user"),
+            options=MetricsOptions(),
         )
     )
 

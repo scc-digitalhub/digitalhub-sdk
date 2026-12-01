@@ -28,13 +28,8 @@ class ContextEntityMetricsProcessor:
         if obj._entity_has_metrics is True and obj.status.metrics:
             return obj.status.metrics
         backend_metrics = self.read_metrics_for_entity(obj)
-        has_metrics = bool(backend_metrics) or bool(obj.status.metrics)
-        obj._entity_has_metrics = has_metrics
-        if not has_metrics:
-            return {}
-        if obj.status.metrics:
-            return obj.status.metrics
-        return backend_metrics
+        obj._entity_has_metrics = bool(backend_metrics) or bool(obj.status.metrics)
+        return obj.status.metrics or backend_metrics or {}
 
     def read_metrics_for_entity(self, obj: MetricsEntityProtocol) -> dict[str, MetricType]:
         return self.read_metrics(
@@ -84,29 +79,16 @@ class ContextEntityMetricsProcessor:
             obj.status.metrics = {}
             self.crud_processor.update_context_entity(obj)
         metrics = update_metrics(metrics, key, value, overwrite, single_value)
-        self.update_metric(
-            obj.project,
-            obj.ENTITY_TYPE,
-            obj.id,
-            key,
-            metrics[key],
-        )
+        self.update_metric(obj.project, obj.ENTITY_TYPE, obj.id, key, metrics[key])
         obj._entity_has_metrics = True
 
-    def read_metrics(
-        self,
-        project: str,
-        entity_type: str,
-        entity_id: str,
-        metric_name: str | None = None,
-        user: str | None = None,
-    ) -> dict:
+    def read_metrics(self, project: str, entity_type: str, entity_id: str) -> dict:
         return get_context(project).client.execute(
             ClientOp(
                 category=ApiType.CONTEXT,
                 operation=BackendOp.METRICS_READ,
-                target=ContextMetricTarget(project, entity_type, entity_id, metric_name),
-                options=MetricsOptions(user=user),
+                target=ContextMetricTarget(project, entity_type, entity_id, None),
+                options=MetricsOptions(),
             )
         )
 
@@ -117,7 +99,6 @@ class ContextEntityMetricsProcessor:
         entity_id: str,
         metric_name: str,
         metric_value: Any,
-        user: str | None = None,
     ) -> None:
         get_context(project).client.execute(
             ClientOp(
@@ -125,6 +106,6 @@ class ContextEntityMetricsProcessor:
                 operation=BackendOp.METRICS_UPDATE,
                 target=ContextMetricTarget(project, entity_type, entity_id, metric_name),
                 payload=metric_value,
-                options=MetricsOptions(user=user),
+                options=MetricsOptions(),
             )
         )

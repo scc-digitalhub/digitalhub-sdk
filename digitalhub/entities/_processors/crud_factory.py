@@ -144,7 +144,8 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
         eval_local_source(source)
         if name is None:
             name = build_log_name_from_source(source)
-        kwargs = ContextEntityMaterialProcessor().build_log_kwargs(
+        processor = ContextEntityMaterialProcessor()
+        kwargs = processor.build_log_kwargs(
             project,
             name,
             entity_type=self.entity_type,
@@ -153,7 +154,7 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
             **kwargs,
         )
         return ensure_instance(
-            ContextEntityMaterialProcessor().log_material_entity(
+            processor.log_material_entity(
                 source=source,
                 project=project,
                 name=name,

@@ -387,7 +387,7 @@ def test_import_executable_rejects_missing_or_ambiguous_source() -> None:
 def test_import_executable_reads_file_resets_id_and_imports_tasks(monkeypatch) -> None:
     crud_processor = Mock()
     processor = ContextEntityExecutableProcessor(crud_processor)
-    executable = _executable()
+    executable = VersionedExecutable()
     processor.import_tasks = Mock()
     monkeypatch.setattr(
         executable_module,
@@ -444,7 +444,7 @@ def test_import_executable_updates_project_and_identity(monkeypatch) -> None:
 def test_import_executable_converts_duplicate_error(monkeypatch) -> None:
     crud_processor = Mock()
     processor = ContextEntityExecutableProcessor(crud_processor)
-    executable = _executable()
+    executable = VersionedExecutable()
     monkeypatch.setattr(
         executable_module,
         "read_yaml_documents",
