@@ -7,10 +7,10 @@ from unittest.mock import Mock
 import pytest
 
 import digitalhub.stores.client.executor.executor as executor_module
-from digitalhub.stores.client.common.constants import K8S_RESOURCE_PROFILES_KEY, WELL_KNOWN_CONFIGURATION
-from digitalhub.stores.client.common.enums import ApiType, BackendOp, OpsType
+from digitalhub.stores.client.common.config import ClientConfig
+from digitalhub.stores.client.common.enums import ApiType, BackendOp
 from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.targets import ContextCollectionTarget
+from digitalhub.stores.client.compiler.targets import ContextCollectionTarget, ContextProjectTarget
 from digitalhub.stores.client.executor.executor import ClientOpExecutor
 from digitalhub.stores.client.http.request import BackendReq
 from digitalhub.utils.exceptions import BackendError
@@ -94,19 +94,29 @@ def test_execute_list_collects_all_pages(executor) -> None:
     assert http_handler.execute_request.call_count == 2
 
 
-def test_get_k8s_resource_profiles_uses_http_handler(executor) -> None:
+def test_search_pages_with_the_configured_size_and_sort(executor) -> None:
+    # Since the client refactor of September, default_page_size and default_sort were not sent.
     client_executor, _, http_handler = executor
-    http_handler.execute_request.return_value = {
-        K8S_RESOURCE_PROFILES_KEY: ["gpu", "cpu"],
+    http_handler.execute_request.return_value = {"content": [], "totalPages": 1}
+    config = ClientConfig()
+
+    client_executor.execute_list(
+        ClientOp(category=ApiType.CONTEXT, operation=BackendOp.SEARCH, target=ContextProjectTarget("demo"))
+    )
+
+    assert http_handler.execute_request.call_args.args[0].params == {
+        "page": config.default_page_start,
+        "size": config.default_page_size,
+        "sort": config.default_sort,
     }
 
-    result = client_executor.get_k8s_resource_profiles()
 
-    assert result == ["gpu", "cpu"]
-    http_handler.execute_request.assert_called_once_with(
-        BackendReq(
-            method="GET",
-            api=WELL_KNOWN_CONFIGURATION,
-            operation=OpsType.CONFIG_K8S_RESOURCE_PROFILES,
-        )
+def test_list_pages_with_the_backend_size_and_sort(executor) -> None:
+    client_executor, _, http_handler = executor
+    http_handler.execute_request.return_value = {"content": [], "totalPages": 1}
+
+    client_executor.execute_list(
+        ClientOp(category=ApiType.CONTEXT, operation=BackendOp.LIST, target=ContextCollectionTarget("demo", "artifact"))
     )
+
+    assert http_handler.execute_request.call_args.args[0].params == {"page": ClientConfig().default_page_start}

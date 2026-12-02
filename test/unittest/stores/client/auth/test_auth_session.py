@@ -24,13 +24,11 @@ def test_auth_session_derives_auth_type_from_its_credential_session() -> None:
     auth_session = AuthSession(credential_session)
 
     assert auth_session.credentials is credential_session.credentials
-    assert auth_session.source is credential_session.source
     assert auth_session.auth_type == AuthType.OAUTH2.value
 
     credential_session.use_environment(_credentials(DHCORE_ACCESS_TOKEN="env-access"))
 
     assert auth_session.credentials is credential_session.credentials
-    assert auth_session.source is credential_session.source
     assert auth_session.auth_type == AuthType.ACCESS_TOKEN.value
     assert auth_session.is_refreshable() is False
 

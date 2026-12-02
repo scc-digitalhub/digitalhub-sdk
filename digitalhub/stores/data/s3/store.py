@@ -22,8 +22,8 @@ from botocore.exceptions import BotoCoreError, ClientError
 from digitalhub.stores.data._base.credentials import StoreCredentials
 from digitalhub.stores.data._base.store import Store
 from digitalhub.stores.data.s3.configurator import S3StoreConfigurator
-from digitalhub.stores.readers.data.api import get_reader_by_object
-from digitalhub.utils.exceptions import ConfigError, StoreError
+from digitalhub.stores.readers.data.api import get_reader_by_engine, get_reader_by_object
+from digitalhub.utils.exceptions import StoreError
 from digitalhub.utils.file_utils import get_file_info_from_s3, get_file_mime_type
 from digitalhub.utils.logger.logger import get_logger
 from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
@@ -34,6 +34,7 @@ logger = get_logger(__name__)
 S3Client = type["botocore.client.S3"]
 
 MULTIPART_THRESHOLD = 100 * 1024 * 1024
+MAX_S3_ACCESS_RETRIES = 3
 
 
 @contextmanager
@@ -51,7 +52,6 @@ class S3Store(Store):
     """
 
     def __init__(self, credentials: StoreCredentials) -> None:
-        super().__init__()
         self._configurator: S3StoreConfigurator = S3StoreConfigurator(credentials)
 
     ##############################
@@ -61,51 +61,32 @@ class S3Store(Store):
     def download(
         self,
         src: str,
-        dst: Path | None,
+        dst: Path,
         overwrite: bool = False,
     ) -> str:
         """
         Download artifacts from storage.
         """
-        if dst is None:
-            dst = self._build_temp()
-
         client, bucket = self._check_factory(src)
 
-        # Build destination directory
         if dst.suffix == "":
             dst.mkdir(parents=True, exist_ok=True)
         else:
             dst.parent.mkdir(parents=True, exist_ok=True)
 
-        # Handle src and tree destination
+        root_key = self._get_key(src)
         if self.is_partition(src):
-            keys = self._list_objects(client, bucket, src)
-            strip_root = self._get_key(src)
-            trees = [k.removeprefix(strip_root) for k in keys]
+            # Keys ending with "/" are folder markers, not objects to download.
+            keys = [key for key in self._list_objects(client, bucket, src) if not key.endswith("/")]
+            trees = [key.removeprefix(root_key) for key in keys]
         else:
-            keys = [self._get_key(src)]
-            trees = [Path(self._get_key(src)).name]
+            keys = [root_key]
+            trees = [Path(root_key).name]
 
-        if len(keys) != len(trees):
-            raise StoreError("Keys and trees must have the same length.")
-
-        # Download files
-        for elements in zip(keys, trees):
-            key = elements[0]
-            tree = elements[1]
-
-            # Build destination path
-            if dst.suffix == "":
-                dst_pth = Path(dst, tree)
-            else:
-                dst_pth = dst
-
-            # Check if destination path already exists
+        for key, tree in zip(keys, trees):
+            dst_pth = Path(dst, tree) if dst.suffix == "" else dst
             self._check_overwrite(dst_pth, overwrite)
-
-            self._build_path(dst_pth.parent)
-
+            dst_pth.parent.mkdir(parents=True, exist_ok=True)
             self._download_file(key, dst_pth, client, bucket)
 
         if len(trees) == 1 and dst.suffix == "":
@@ -121,7 +102,6 @@ class S3Store(Store):
         """
         Upload an artifact to storage.
         """
-        # Destination handling
         key = self._get_key(dst)
 
         # A list with one file is a single file, as for the log path built
@@ -129,7 +109,6 @@ class S3Store(Store):
         if isinstance(src, list) and len(src) == 1:
             src = src[0]
 
-        # Source handling (files list, dir or single file)
         if isinstance(src, list):
             for s in src:
                 self._check_local_src(s)
@@ -138,25 +117,17 @@ class S3Store(Store):
             self._check_local_src(src)
             src_is_dir = Path(src).is_dir()
 
-        # If source is a list of files or a directory, destination must be a partition
         if (src_is_dir or isinstance(src, list)) and not dst.endswith("/"):
             raise StoreError(
                 "If source is a list of files or a directory, "
                 "destination must be a partition, e.g. 's3://bucket/partition/'"
             )
 
-        # S3 client
         client, bucket = self._check_factory(dst)
-
-        # List of files
         if isinstance(src, list):
             return self._upload_file_list(src, key, client, bucket, keep_dir_structure=keep_dir_structure)
-
-        # Directory
         if src_is_dir:
             return self._upload_dir(src, key, client, bucket)
-
-        # Single file
         return self._upload_single_file(src, key, client, bucket)
 
     def upload_fileobject(
@@ -165,11 +136,17 @@ class S3Store(Store):
         dst: str,
     ) -> str:
         """
-        Upload an BytesIO to S3 based storage.
+        Upload a file object to S3 and return its S3 path.
         """
         client, bucket = self._check_factory(dst)
         key = self._get_key(dst)
-        self._upload_fileobject(src, key, client, bucket)
+        with _handle_boto_errors("upload file object"):
+            client.upload_fileobj(
+                Fileobj=src,
+                Bucket=bucket,
+                Key=key,
+                Config=TransferConfig(multipart_threshold=MULTIPART_THRESHOLD),
+            )
         return f"s3://{bucket}/{key}"
 
     def get_file_info(
@@ -183,17 +160,10 @@ class S3Store(Store):
         client, bucket = self._check_factory(root)
 
         infos = []
-        for i in paths:
-            key, src_path = i
-
-            # Rebuild key in case here arrive an s3://bucket prefix
-            key = self._get_key(key)
-
-            # Get metadata
+        for key, src_path in paths:
+            # The key may arrive as a full s3://bucket/key path.
             with _handle_boto_errors("get file metadata"):
-                metadata = client.head_object(Bucket=bucket, Key=key)
-
-            # Get file info
+                metadata = client.head_object(Bucket=bucket, Key=self._get_key(key))
             info = get_file_info_from_s3(src_path, metadata)
             if info is not None:
                 infos.append(info)
@@ -214,28 +184,22 @@ class S3Store(Store):
         """
         Read DataFrame from path.
         """
-        reader = self._get_reader(engine)
-
-        # Verify if partition or single file
+        reader = get_reader_by_engine(engine)
         if isinstance(path, str) and self.is_partition(path):
             client, bucket = self._check_factory(path)
-            objects = self._list_objects(client, bucket, path)
-            keys = []
-            for obj in objects:
-                key = self._get_key(obj)
-                if key.endswith("/") or Path(key).name.startswith("."):
-                    continue
-                keys.append(key)
-
+            keys = [
+                key
+                for key in self._list_objects(client, bucket, path)
+                if not key.endswith("/") and not Path(key).name.startswith(".")
+            ]
+        elif isinstance(path, list):
+            if not path:
+                raise StoreError(f"No readable data files found in '{path}'.")
+            client, bucket = self._check_factory(path[0])
+            keys = [self._get_key(p) for p in path]
         else:
-            if isinstance(path, list):
-                if not path:
-                    raise StoreError(f"No readable data files found in '{path}'.")
-                client, bucket = self._check_factory(path[0])
-                keys = [self._get_key(p) for p in path]
-            else:
-                client, bucket = self._check_factory(path)
-                keys = [self._get_key(path)]
+            client, bucket = self._check_factory(path)
+            keys = [self._get_key(path)]
 
         dfs = []
         for key in keys:
@@ -257,7 +221,7 @@ class S3Store(Store):
         **kwargs,
     ) -> str:
         """
-        Write a dataframe to S3 based storage. Kwargs are passed to df.to_parquet().
+        Write a dataframe to S3, as parquet unless another extension is given.
         """
         reader = get_reader_by_object(df)
         with BytesIO() as fileobj:
@@ -281,7 +245,7 @@ class S3Store(Store):
         """
         Get an S3 client object.
         """
-        return self._get_client(self._configurator.get_client_config())
+        return boto3.client("s3", **self._configurator.get_client_config())
 
     def get_credentials(self, lowercase_keys: bool = True) -> dict:
         """
@@ -314,7 +278,7 @@ class S3Store(Store):
         bucket: str,
     ) -> Generator[IO[bytes], None, None]:
         """
-        Download fileobject from S3 partition.
+        Download an object into a spooled temporary file.
         """
         with SpooledTemporaryFile(max_size=1024 * 1024, mode="w+b") as fileobj:
             with _handle_boto_errors("download file object"):
@@ -338,14 +302,12 @@ class S3Store(Store):
         """
         Upload directory to storage.
         """
-        # Get list of files
         src_pth = Path(src)
         files = [str(i) for i in src_pth.rglob("*") if i.is_file()]
 
         relative_paths = [Path(file).relative_to(src_pth).as_posix() for file in files]
         keys = [f"{dst}{relative_path}" for relative_path in relative_paths]
 
-        # Upload files
         paths = []
         for f, k, relative_path in zip(files, keys, relative_paths):
             self._upload_file(f, k, client, bucket)
@@ -377,7 +339,6 @@ class S3Store(Store):
         if len(set(keys)) != len(keys):
             raise StoreError("Keys must be unique (Select files with different names, otherwise upload a directory).")
 
-        # Upload files
         paths = []
         for f, k, relative_path in zip(files, keys, relative_paths):
             self._upload_file(f, k, client, bucket)
@@ -397,7 +358,6 @@ class S3Store(Store):
         if dst.endswith("/"):
             dst = f"{dst.removeprefix('/')}{Path(src).name}"
 
-        # Upload file
         self._upload_file(src, dst, client, bucket)
         name = Path(self._get_key(dst)).name
         return [(dst, name)]
@@ -410,8 +370,7 @@ class S3Store(Store):
         bucket: str,
     ) -> None:
         """
-        Upload a file to S3 based storage. The function checks if the
-        bucket is accessible.
+        Upload a local file to S3, with its MIME type as content type.
         """
         extra_args = {}
         mime_type = get_file_mime_type(src)
@@ -426,74 +385,37 @@ class S3Store(Store):
                 Config=TransferConfig(multipart_threshold=MULTIPART_THRESHOLD),
             )
 
-    @staticmethod
-    def _upload_fileobject(
-        fileobj: BytesIO,
-        key: str,
-        client: S3Client,
-        bucket: str,
-    ) -> None:
-        """
-        Upload a fileobject to S3 based storage. The function checks if the bucket is accessible.
-        """
-        with _handle_boto_errors("upload file object"):
-            client.upload_fileobj(
-                Fileobj=fileobj,
-                Bucket=bucket,
-                Key=key,
-                Config=TransferConfig(multipart_threshold=MULTIPART_THRESHOLD),
-            )
-
     ##############################
     # Helper methods
     ##############################
 
-    def _get_bucket(self, root: str) -> str:
-        """
-        Get the name of the S3 bucket from the URI.
-        """
-        return urlparse(root).netloc
-
-    def _get_client(self, cfg: dict) -> S3Client:
-        """
-        Get an S3 client object.
-        """
-        return boto3.client("s3", **cfg)
-
     def _check_factory(self, s3_path: str) -> tuple[S3Client, str]:
         """
-        Checks if the S3 bucket collected from the URI is accessible.
-        """
-        bucket = self._get_bucket(s3_path)
-        cfg = self._configurator.get_client_config()
-        client = self._get_client(cfg)
-        try:
-            logger.debug("S3 client configured; checking access to bucket '%s'.", bucket)
-            self._check_access_to_storage(client, bucket)
-            return client, bucket
-        except ConfigError as e:
-            if self._configurator.eval_retry():
-                logger.debug(f"S3 access check failed for bucket '{bucket}', retrying with new credentials.")
-                return self._check_factory(s3_path)
-            raise StoreError(f"S3 access check failed: {e!s}") from e
+        Return a client and the bucket of the URI, after checking that the bucket is accessible.
 
-    def _check_access_to_storage(self, client: S3Client, bucket: str) -> None:
+        Rejected credentials are refreshed and the check retried, up to MAX_S3_ACCESS_RETRIES times.
         """
-        Checks if the S3 bucket is accessible by sending a head_bucket request.
-        """
-        try:
-            client.head_bucket(Bucket=bucket)
-        except (ClientError, BotoCoreError) as err:
-            raise ConfigError(f"No access to '{bucket}' s3 bucket! Error: {err!s}") from err
+        bucket = urlparse(s3_path).netloc
+        for attempt in range(MAX_S3_ACCESS_RETRIES):
+            client = boto3.client("s3", **self._configurator.get_client_config())
+            logger.debug("S3 client configured; checking access to bucket '%s'.", bucket)
+            try:
+                client.head_bucket(Bucket=bucket)
+                return client, bucket
+            except (ClientError, BotoCoreError) as e:
+                if attempt + 1 == MAX_S3_ACCESS_RETRIES or not self._configurator.eval_retry():
+                    raise StoreError(f"S3 access check failed: No access to '{bucket}' s3 bucket! Error: {e!s}") from e
+                logger.debug(f"S3 access check failed for bucket '{bucket}', retrying with new credentials.")
+
+        # Not reached: the last attempt returns or raises.
+        raise StoreError("S3 access check ended without a result.")
 
     @staticmethod
     def _get_key(path: str) -> str:
         """
         Return the object key of an S3 path, without the leading slash.
         """
-        key = urlparse(path).path.replace("\\", "/")
-        key = key.removeprefix("/")
-        return key
+        return urlparse(path).path.replace("\\", "/").removeprefix("/")
 
     def _list_objects(self, client: S3Client, bucket: str, partition: str) -> list[str]:
         """
@@ -512,4 +434,4 @@ class S3Store(Store):
         """
         Check if path is a directory or a partition.
         """
-        return bool(path.endswith("/"))
+        return path.endswith("/")

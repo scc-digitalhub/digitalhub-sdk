@@ -30,15 +30,12 @@ class CredentialSession:
         """Update active credentials without changing their source."""
         self._credentials.update(credentials)
 
-    def retry(self, file_credentials: dict[str, Any], env_credentials: dict[str, Any]) -> bool:
+    def retry(self, file_credentials: dict[str, Any], env_credentials: dict[str, Any]) -> None:
         """Select the next credential source after a failed authentication attempt."""
-        if self._source is CredentialSource.ENV:
-            return False
         if self._credentials != file_credentials:
             self.use_file(file_credentials)
         else:
             self.use_environment(env_credentials)
-        return True
 
     @property
     def credentials(self) -> dict[str, Any]:

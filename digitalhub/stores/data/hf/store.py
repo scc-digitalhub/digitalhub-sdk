@@ -35,20 +35,11 @@ class HFStore(Store):
                 "Install it with 'pip install digitalhub[huggingface]'."
             ) from exc
 
-        if dst is None:
-            dst = self._build_temp()
-        else:
-            self._check_local_dst(str(dst))
-
-        dst = Path(dst)
-        if dst.suffix:
+        self._check_local_dst(str(dst))
+        if dst.suffix or dst.is_file():
             raise StoreError("The destination path for a Hugging Face model must be a directory.")
-
-        if dst.exists():
-            if dst.is_file():
-                raise StoreError("The destination path for a Hugging Face model must be a directory.")
-            if any(dst.iterdir()) and not overwrite:
-                raise StoreError(f"Destination {dst!s} already exists.")
+        if dst.exists() and any(dst.iterdir()) and not overwrite:
+            raise StoreError(f"Destination {dst!s} already exists.")
 
         dst.mkdir(parents=True, exist_ok=True)
 

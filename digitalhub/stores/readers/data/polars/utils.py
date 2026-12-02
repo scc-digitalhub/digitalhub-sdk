@@ -4,20 +4,12 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 
 import polars as pl
 
 from digitalhub.utils.enums import DataTypes, FileExtensions
-from digitalhub.utils.generic_utils import CustomJsonEncoder
-
-
-def serialize_deserialize_preview(preview: dict) -> dict:
-    """
-    Round-trip the preview through JSON, so it holds only JSON types.
-    """
-    return json.loads(json.dumps(preview, cls=CustomJsonEncoder))
+from digitalhub.utils.exceptions import ReaderError
 
 
 def map_read_function(extension: str) -> Callable:
@@ -25,7 +17,7 @@ def map_read_function(extension: str) -> Callable:
     Map file extension to Polars read function.
     """
     match extension:
-        case FileExtensions.CSV.value:
+        case FileExtensions.CSV.value | FileExtensions.TXT.value | FileExtensions.FILE.value:
             return pl.read_csv
         case FileExtensions.PARQUET.value:
             return pl.read_parquet
@@ -33,10 +25,8 @@ def map_read_function(extension: str) -> Callable:
             return pl.read_json
         case FileExtensions.EXCEL.value | FileExtensions.EXCEL_OLD.value:
             return pl.read_excel
-        case FileExtensions.TXT.value | FileExtensions.FILE.value:
-            return pl.read_csv
         case _:
-            raise ValueError(f"Unsupported file extension: {extension}")
+            raise ReaderError(f"Unsupported extension '{extension}' for reading.")
 
 
 def map_write_function(extension: str) -> Callable:
@@ -49,7 +39,7 @@ def map_write_function(extension: str) -> Callable:
         case FileExtensions.PARQUET.value:
             return pl.DataFrame.write_parquet
         case _:
-            raise ValueError(f"Unsupported file extension: {extension}")
+            raise ReaderError(f"Unsupported extension '{extension}' for writing.")
 
 
 def map_type(dtype: pl.DataType) -> str:

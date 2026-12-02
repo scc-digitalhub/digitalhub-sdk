@@ -15,7 +15,6 @@ from digitalhub.stores.client.common.constants import K8S_RESOURCE_PROFILES_KEY,
 from digitalhub.stores.client.common.enums import ApiType, BackendOp
 from digitalhub.stores.client.compiler.operation import ClientOp
 from digitalhub.stores.client.compiler.options import DeleteAllVersionsOptions, OpaqueOptions
-from digitalhub.stores.client.compiler.params.profile import ParamsProfile
 from digitalhub.stores.client.compiler.targets import BaseCollectionTarget, ContextCollectionTarget
 from digitalhub.stores.client.http.request import BackendReq
 
@@ -24,14 +23,12 @@ from digitalhub.stores.client.http.request import BackendReq
 def client_with_handler(monkeypatch):
     configurator = Mock()
     api_builder = Mock()
-    params_builder = Mock()
     transport = Mock()
     http_handler = Mock()
 
     config = ClientConfig()
     handler_factory = Mock(return_value=http_handler)
     monkeypatch.setattr(compiler_module, "ClientApiBuilder", lambda: api_builder)
-    monkeypatch.setattr(compiler_module, "ClientParametersBuilder", lambda: params_builder)
     monkeypatch.setattr(client_module, "HttpRequestHandler", handler_factory)
 
     client = Client(transport, configurator, config)
@@ -39,7 +36,6 @@ def client_with_handler(monkeypatch):
         client,
         configurator,
         api_builder,
-        params_builder,
         transport,
         http_handler,
         config,
@@ -48,7 +44,7 @@ def client_with_handler(monkeypatch):
 
 
 def test_client_wires_injected_transport_auth_and_config(client_with_handler) -> None:
-    _, configurator, _, _, transport, _, config, handler_factory = client_with_handler
+    _, configurator, _, transport, _, config, handler_factory = client_with_handler
 
     handler_factory.assert_called_once_with(configurator, transport, config)
 
@@ -78,9 +74,8 @@ def test_client_operation_contains_only_semantic_request_data() -> None:
 
 
 def test_execute_compiles_backend_operation_request(client_with_handler) -> None:
-    client, _, api_builder, params_builder, _, http_handler, _, _ = client_with_handler
+    client, _, api_builder, _, http_handler, _, _ = client_with_handler
     api_builder.build_api.return_value = "/projects"
-    params_builder.build_parameters.return_value = {"params": {"state": "READY"}}
     http_handler.execute_request.return_value = {"name": "demo"}
     request = ClientOp(
         category=ApiType.BASE,
@@ -98,7 +93,6 @@ def test_execute_compiles_backend_operation_request(client_with_handler) -> None
         BackendOp.CREATE,
         BaseCollectionTarget("project"),
     )
-    params_builder.build_parameters.assert_not_called()
     http_handler.execute_request.assert_called_once_with(
         BackendReq(
             method="POST",
@@ -111,27 +105,9 @@ def test_execute_compiles_backend_operation_request(client_with_handler) -> None
     )
 
 
-def test_iter_list_delegates_to_executor(client_with_handler, monkeypatch) -> None:
-    client, _, _, _, _, _, _, _ = client_with_handler
-    operation = ClientOp(
-        category=ApiType.BASE,
-        operation=BackendOp.LIST,
-        target=BaseCollectionTarget("project"),
-    )
-    executor_iter = iter([{"name": "demo"}])
-    iter_list = Mock(return_value=executor_iter)
-    monkeypatch.setattr(client._executor, "iter_list", iter_list)
-
-    assert list(client.iter_list(operation)) == [{"name": "demo"}]
-    iter_list.assert_called_once_with(operation)
-
-
 def test_execute_compiles_delete_all_versions(client_with_handler) -> None:
-    client, _, api_builder, params_builder, _, http_handler, _, _ = client_with_handler
+    client, _, api_builder, _, http_handler, _, _ = client_with_handler
     api_builder.build_api.return_value = "/projects"
-    params_builder.build_parameters.return_value = {
-        "params": {"name": "demo", "cascade": "true"},
-    }
     http_handler.execute_request.return_value = {"deleted": True}
     request = ClientOp(
         category=ApiType.CONTEXT,
@@ -143,23 +119,18 @@ def test_execute_compiles_delete_all_versions(client_with_handler) -> None:
     result = client.execute(request)
 
     assert result == {"deleted": True}
-    params_builder.build_parameters.assert_called_once_with(
-        ApiType.CONTEXT,
-        ParamsProfile.DELETE_ALL_VERSIONS,
-        DeleteAllVersionsOptions(name="artifact", cascade=True),
-    )
     http_handler.execute_request.assert_called_once_with(
         BackendReq(
             method="DELETE",
             api="/projects",
             operation="entity.delete",
-            params={"name": "demo", "cascade": "true"},
+            params={"name": "artifact", "cascade": "true"},
         )
     )
 
 
 def test_get_k8s_resource_profiles_uses_the_http_handler(client_with_handler) -> None:
-    client, _, _, _, _, http_handler, _, _ = client_with_handler
+    client, _, _, _, http_handler, _, _ = client_with_handler
     http_handler.execute_request.return_value = {
         K8S_RESOURCE_PROFILES_KEY: ["gpu", "cpu"],
     }

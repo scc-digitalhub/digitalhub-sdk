@@ -22,7 +22,6 @@ from digitalhub.stores.client.common.utils import (
     next_page,
     with_basic_auth,
     with_bearer_token,
-    with_data,
     with_json_content_type,
     with_pagination,
 )
@@ -75,26 +74,6 @@ def test_handler_applies_its_configured_timeout_unless_the_request_sets_one() ->
     handler.execute_request(BackendReq(method="GET", api="/explicit", timeout=3))
 
     assert [call.args[0].timeout for call in transport.execute.call_args_list] == [17, 3]
-
-
-def test_with_data_replaces_payload_without_mutating_request() -> None:
-    backend_request = BackendReq(
-        method="POST",
-        api="/resource",
-        params={"name": "demo"},
-        headers={"X-Test": "value"},
-        data="old-payload",
-        options={"verify": False},
-    )
-
-    transformed_request = with_data(backend_request, "new-payload")
-
-    assert transformed_request is not backend_request
-    assert backend_request.data == "old-payload"
-    assert transformed_request.data == "new-payload"
-    assert transformed_request.params == backend_request.params
-    assert transformed_request.headers == backend_request.headers
-    assert transformed_request.options == backend_request.options
 
 
 def test_request_transformations_are_copy_on_write() -> None:
@@ -335,8 +314,8 @@ def test_log_request_response_skips_response_access_when_debug_is_disabled() -> 
 @pytest.mark.parametrize(
     ("operation", "url"),
     [
-        (OpsType.AUTH_REFRESH, "https://example.test/oauth/token?access_token=url-token"),
-        (OpsType.ENTITY_READ, "https://example.test/api/secrets/secret-id"),
+        (OpsType.AUTH_REFRESH.value, "https://example.test/oauth/token?access_token=url-token"),
+        (OpsType.ENTITY_READ.value, "https://example.test/api/secrets/secret-id"),
     ],
 )
 def test_log_request_response_omits_sensitive_operation_bodies(operation, url) -> None:
@@ -399,7 +378,7 @@ def test_log_request_response_redacts_json_bodies_and_truncates_long_bodies() ->
     )
     response.request = prepared_request
 
-    log_request_response(logger, response, operation=OpsType.ENTITY_UPDATE)
+    log_request_response(logger, response, operation=OpsType.ENTITY_UPDATE.value)
 
     logged_args = logger.debug.call_args.args
     formatted_request_body = logged_args[-2]
@@ -429,7 +408,7 @@ def test_log_request_response_redacts_sensitive_form_values() -> None:
     )
     response.request = prepared_request
 
-    log_request_response(logger, response, operation=OpsType.AUTH_VALIDATE)
+    log_request_response(logger, response, operation=OpsType.AUTH_VALIDATE.value)
 
     formatted_request_body = logger.debug.call_args.args[-2]
     assert "form-password" not in formatted_request_body
@@ -475,14 +454,14 @@ def test_transport_passes_backend_request_timeout(monkeypatch) -> None:
     assert session_request.call_args.kwargs["timeout"] == 7
 
 
-def test_transport_configures_and_closes_session_pools(monkeypatch) -> None:
+def test_transport_configures_session_pools(monkeypatch) -> None:
     session = Mock()
     session_factory = Mock(return_value=session)
     adapter_factory = Mock(side_effect=[Mock(), Mock()])
     monkeypatch.setattr(transport_module.requests, "Session", session_factory)
     monkeypatch.setattr(transport_module, "HTTPAdapter", adapter_factory)
 
-    transport = HttpTransport()
+    HttpTransport()
 
     session_factory.assert_called_once_with()
     assert [call.kwargs for call in adapter_factory.call_args_list] == [
@@ -490,7 +469,3 @@ def test_transport_configures_and_closes_session_pools(monkeypatch) -> None:
         {"pool_connections": 10, "pool_maxsize": 20},
     ]
     assert [call.args[0] for call in session.mount.call_args_list] == ["http://", "https://"]
-
-    transport.close()
-
-    session.close.assert_called_once_with()

@@ -77,7 +77,7 @@ def test_write_file_preserves_existing_file_when_replace_fails(tmp_path, monkeyp
 
     monkeypatch.setattr(file_module.os, "replace", fail_replace)
 
-    with pytest.raises(ClientError, match="Failed to write env file: replace failed"):
+    with pytest.raises(ClientError, match="Failed to write .dhcore.ini file: replace failed"):
         file_module.write_file({"refresh_token": "new"}, "default", ini_file)
 
     assert ini_file.read_text() == "[default]\nrefresh_token = old\n"

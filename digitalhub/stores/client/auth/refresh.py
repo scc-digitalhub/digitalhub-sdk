@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import typing
-from dataclasses import replace
 
 from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.constants import (
@@ -23,11 +22,7 @@ from digitalhub.stores.client.common.enums import (
     CredentialsVars,
     OpsType,
 )
-from digitalhub.stores.client.common.utils import (
-    sanitize_endpoint,
-    with_default_timeout,
-    with_urlencoded_content_type,
-)
+from digitalhub.stores.client.common.utils import sanitize_endpoint, with_default_timeout
 from digitalhub.stores.client.http.errors import raise_for_response_error
 from digitalhub.stores.client.http.request import BackendReq
 from digitalhub.stores.client.http.response import parse_response_json
@@ -46,7 +41,7 @@ logger = get_logger(__name__)
 
 class TokenRefreshService:
     """
-    Handles OAuth2 token refresh operations for DHCore client.
+    Refreshes the credentials: OAuth2 refresh tokens and personal access token exchange.
     """
 
     def __init__(
@@ -74,25 +69,18 @@ class TokenRefreshService:
 
         logger.debug(f"Starting creds refresh with auth type '{self._auth_session.auth_type}'.")
 
-        # Get credentials and configuration
         creds = self._config_manager.get_credentials_and_config()
-
-        # Get token refresh endpoint
         if (url := creds.get(ConfigurationVars.OAUTH2_TOKEN_ENDPOINT.value)) is None:
             url = self._get_refresh_endpoint()
         url = sanitize_endpoint(url)
         logger.debug("Refresh endpoint resolved; sending creds refresh request.")
 
-        # Execute the appropriate auth flow
         response = self._evaluate_auth_flow(url, creds)
-
-        # Raise an error if the response indicates failure
         raise_for_response_error(response)
 
         refreshed_credentials = parse_response_json(response)
         logger.debug(f"Refresh request succeeded; persisting fields: {sorted(refreshed_credentials)}")
 
-        # Export new credentials to file
         self._config_manager.save_refreshed_credentials(refreshed_credentials)
 
         logger.debug("Creds refresh completed successfully.")
@@ -128,17 +116,15 @@ class TokenRefreshService:
                     logger.debug(f"Creds refresh stopped after max attempts ({max_attempts}).")
                     raise
 
-                # Check if we should retry based on the configuration manager's evaluation
-                was_using_env = self._config_manager.is_using_env()
                 should_retry = self._config_manager.eval_retry()
                 logger.debug(f"Creds refresh fallback decision after attempt {attempt}: {should_retry}.")
                 if not should_retry:
                     logger.debug(f"Creds refresh stopped after attempt {attempt}.")
                     raise
 
-                # Determine if we have switched to using environment credentials
-                switched_to_env = not was_using_env and self._config_manager.is_using_env()
-                if switched_to_env:
+                # eval_retry() refuses when environment credentials were already in
+                # use, so a retry from here on means a switch to them.
+                if self._config_manager.is_using_env():
                     match self._auth_session.auth_type:
                         case AuthType.EXCHANGE.value:
                             continue
@@ -166,18 +152,9 @@ class TokenRefreshService:
         """
         Test the validity of the current access token.
         """
-        url = self._config_manager.configuration.get(ConfigurationVars.DHCORE_ENDPOINT.value)
-        if url is None:
-            raise ClientError("API endpoint not set.")
-        url = sanitize_endpoint(url) + API_AUTH_CHECK
-
-        backend_request = self._auth_session.authenticate(
-            BackendReq.get(
-                api=url,
-                operation=OpsType.AUTH_VALIDATE,
-            ),
-        )
-        response = self._send(replace(backend_request, authenticate=False))
+        url = self._config_manager.get_endpoint() + API_AUTH_CHECK
+        backend_request = self._auth_session.authenticate(BackendReq("GET", url, operation=OpsType.AUTH_VALIDATE))
+        response = self._send(backend_request)
 
         return response.status_code == 200
 
@@ -188,7 +165,6 @@ class TokenRefreshService:
         if (client_id := creds.get(ConfigurationVars.DHCORE_CLIENT_ID.value)) is None:
             raise ClientError("Client id not set.")
 
-        # Handling of token refresh
         match self._auth_session.auth_type:
             case AuthType.OAUTH2.value:
                 data = {
@@ -208,13 +184,8 @@ class TokenRefreshService:
             case _:
                 raise ClientError(f"Unsupported authentication type: {self._auth_session.auth_type}")
 
-        request = BackendReq.post(
-            api=url,
-            operation=OpsType.AUTH_REFRESH,
-            data=data,
-            authenticate=False,
-        )
-        return self._send(with_urlencoded_content_type(request))
+        # requests sends a dict as a form, with its content type.
+        return self._send(BackendReq("POST", url, operation=OpsType.AUTH_REFRESH, data=data, authenticate=False))
 
     def _get_refresh_endpoint(self) -> str:
         """
@@ -222,21 +193,11 @@ class TokenRefreshService:
         """
         endpoint_issuer = self._config_manager.configuration.get(ConfigurationVars.DHCORE_ISSUER.value)
 
-        # Get issuer endpoint
         if endpoint_issuer is None:
             raise ClientError("Issuer endpoint not set.")
 
-        # Standard issuer endpoint path
-        url = sanitize_endpoint(endpoint_issuer + WELL_KNOWN_OPENID_CONFIGURATION)
-
-        # Call issuer to get refresh endpoint
-        response = self._send(
-            BackendReq.get(
-                api=url,
-                operation=OpsType.AUTH_DISCOVERY,
-                authenticate=False,
-            ),
-        )
+        url = sanitize_endpoint(endpoint_issuer) + WELL_KNOWN_OPENID_CONFIGURATION
+        response = self._send(BackendReq("GET", url, operation=OpsType.AUTH_DISCOVERY, authenticate=False))
 
         raise_for_response_error(response)
         discovery = parse_response_json(response)

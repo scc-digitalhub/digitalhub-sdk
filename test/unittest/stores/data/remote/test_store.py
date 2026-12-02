@@ -11,7 +11,7 @@ from digitalhub.stores.session import Session
 from digitalhub.utils.exceptions import StoreError
 
 
-def test_download_file_skips_head_and_streams_response(monkeypatch, tmp_path) -> None:
+def test_download_skips_head_and_streams_response(monkeypatch, tmp_path) -> None:
     store = object.__new__(RemoteStore)
     response = MagicMock()
     response.__enter__.return_value = response
@@ -27,7 +27,7 @@ def test_download_file_skips_head_and_streams_response(monkeypatch, tmp_path) ->
     )
     destination = tmp_path / "download.bin"
 
-    assert store._download_file("https://example.com/download.bin", destination, overwrite=False) == str(destination)
+    assert store.download("https://example.com/download.bin", destination) == str(destination)
 
     assert destination.read_bytes() == b"firstlast"
     get.assert_called_once_with(
@@ -38,7 +38,7 @@ def test_download_file_skips_head_and_streams_response(monkeypatch, tmp_path) ->
     head.assert_not_called()
 
 
-def test_download_file_uses_the_timeout_of_the_session(monkeypatch, tmp_path) -> None:
+def test_download_uses_the_timeout_of_the_session(monkeypatch, tmp_path) -> None:
     # The store read the global configuration, not the one of the session.
     session = Session(ClientConfig(http_timeout=7), transport=Mock(), identity=Mock())
     monkeypatch.setattr(session_module, "_session", session)
@@ -48,7 +48,7 @@ def test_download_file_uses_the_timeout_of_the_session(monkeypatch, tmp_path) ->
     get = Mock(return_value=response)
     monkeypatch.setattr(remote_store_module.requests, "get", get)
 
-    object.__new__(RemoteStore)._download_file("https://example.com/file", tmp_path / "file", overwrite=False)
+    object.__new__(RemoteStore).download("https://example.com/file", tmp_path / "file")
 
     assert get.call_args.kwargs["timeout"] == 7
 

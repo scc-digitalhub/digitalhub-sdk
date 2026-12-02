@@ -30,9 +30,9 @@ def get_default_store_uri(project_config: dict | None = None) -> str:
         raise ValueError(
             "No default store found. "
             "Please set a default store "
-            f"in your environment (e.g. export {var}=) "
-            " in the .dhcore.ini file "
-            "or set it in project config."
+            f"in your environment (e.g. export {var}=), "
+            "in the .dhcore.ini file "
+            "or in the project config."
         )
     return store
 

@@ -12,7 +12,6 @@ from digitalhub.entities._processors.context.crud import ContextEntityCRUDProces
 from digitalhub.entities._processors.utils import get_context
 from digitalhub.stores.client.common.enums import ApiType, BackendOp
 from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.options import MetricsOptions
 from digitalhub.stores.client.compiler.targets import ContextMetricTarget
 
 if typing.TYPE_CHECKING:
@@ -88,7 +87,6 @@ class ContextEntityMetricsProcessor:
                 category=ApiType.CONTEXT,
                 operation=BackendOp.METRICS_READ,
                 target=ContextMetricTarget(project, entity_type, entity_id, None),
-                options=MetricsOptions(),
             )
         )
 
@@ -106,6 +104,5 @@ class ContextEntityMetricsProcessor:
                 operation=BackendOp.METRICS_UPDATE,
                 target=ContextMetricTarget(project, entity_type, entity_id, metric_name),
                 payload=metric_value,
-                options=MetricsOptions(),
             )
         )

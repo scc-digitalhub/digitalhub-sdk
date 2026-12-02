@@ -37,7 +37,7 @@ class S3StoreConfigurator:
 
     def get_client_config(self) -> dict:
         """
-        Gets S3 credentials (access key, secret key, session token, and other config).
+        Return the boto3 client arguments: endpoint, credentials, region and signature version.
         """
         creds = self.get_credentials(lowercase_keys=False)
         return {
@@ -156,9 +156,7 @@ class S3StoreConfigurator:
         if not current_keys.get(sts_endpoint):
             web_identity_missing.append(sts_endpoint)
 
-        has_static_credentials = not static_missing
-        has_web_identity_credentials = not web_identity_missing
-        if not (has_static_credentials or has_web_identity_credentials):
+        if static_missing and web_identity_missing:
             missing_keys.extend(
                 [
                     f"static credential bundle missing: {', '.join(static_missing)}",

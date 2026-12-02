@@ -20,7 +20,7 @@ def test_retry_switches_to_environment_when_file_credentials_are_unchanged() -> 
     env_credentials = {CredentialsVars.DHCORE_ACCESS_TOKEN.value: "env-access"}
     session = CredentialSession(file_credentials)
 
-    assert session.retry(file_credentials, env_credentials) is True
+    session.retry(file_credentials, env_credentials)
     assert session.credentials == env_credentials
     assert session.source is CredentialSource.ENV
 
@@ -31,20 +31,9 @@ def test_retry_reloads_changed_file_credentials() -> None:
     env_credentials = {CredentialsVars.DHCORE_ACCESS_TOKEN.value: "env-access"}
     session = CredentialSession(current_credentials)
 
-    assert session.retry(file_credentials, env_credentials) is True
+    session.retry(file_credentials, env_credentials)
     assert session.credentials == file_credentials
     assert session.source is CredentialSource.FILE
-
-
-def test_retry_stops_after_environment_is_active() -> None:
-    file_credentials = {CredentialsVars.DHCORE_ACCESS_TOKEN.value: "file-access"}
-    env_credentials = {CredentialsVars.DHCORE_ACCESS_TOKEN.value: "env-access"}
-    session = CredentialSession(file_credentials)
-    session.use_environment(env_credentials)
-
-    assert session.retry(file_credentials, env_credentials) is False
-    assert session.credentials == env_credentials
-    assert session.source is CredentialSource.ENV
 
 
 def test_update_changes_active_credentials_without_changing_source() -> None:

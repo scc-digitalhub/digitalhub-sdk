@@ -14,7 +14,6 @@ from digitalhub.stores.client.common.enums import (
     ApiType,
     BackendOp,
     ConfigurationVars,
-    CredentialSource,
     CredentialsVars,
 )
 from digitalhub.stores.client.compiler.operation import ClientOp
@@ -121,4 +120,4 @@ def test_threads_rejected_together_refresh_the_credentials_once(monkeypatch, tmp
 
     assert results == [{"name": "demo"}, {"name": "demo"}]
     assert core.refreshes == ["R0"]
-    assert identity._config_manager.credential_source is CredentialSource.FILE
+    assert identity._config_manager.is_using_env() is False

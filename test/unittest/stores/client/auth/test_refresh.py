@@ -35,6 +35,7 @@ def test_evaluate_refresh_propagates_unexpected_errors() -> None:
 def test_evaluate_refresh_retries_expected_credential_errors() -> None:
     config_manager = Mock()
     config_manager.eval_retry.return_value = True
+    config_manager.is_using_env.return_value = False
     service = TokenRefreshService(config_manager, Mock(), Mock())
     service.refresh_credentials = Mock(side_effect=[ClientError("invalid credentials"), None])
 
@@ -46,6 +47,7 @@ def test_evaluate_refresh_retries_expected_credential_errors() -> None:
 def test_evaluate_refresh_retries_normalized_backend_errors() -> None:
     config_manager = Mock()
     config_manager.eval_retry.return_value = True
+    config_manager.is_using_env.return_value = False
     service = TokenRefreshService(config_manager, Mock(), Mock())
     service.refresh_credentials = Mock(side_effect=[BadRequestError("refresh token does not exist"), None])
 
@@ -56,9 +58,7 @@ def test_evaluate_refresh_retries_normalized_backend_errors() -> None:
 
 def test_evaluate_refresh_stops_for_non_refreshable_environment_credentials() -> None:
     config_manager = Mock(credential_source=CredentialSource.FILE)
-    config_manager.is_using_env.side_effect = (
-        lambda: config_manager.credential_source is CredentialSource.ENV
-    )
+    config_manager.is_using_env.side_effect = lambda: config_manager.credential_source is CredentialSource.ENV
 
     def switch_to_environment() -> bool:
         config_manager.credential_source = CredentialSource.ENV
@@ -75,9 +75,7 @@ def test_evaluate_refresh_stops_for_non_refreshable_environment_credentials() ->
 
 def test_evaluate_refresh_accepts_a_valid_environment_token() -> None:
     config_manager = Mock(credential_source=CredentialSource.FILE)
-    config_manager.is_using_env.side_effect = (
-        lambda: config_manager.credential_source is CredentialSource.ENV
-    )
+    config_manager.is_using_env.side_effect = lambda: config_manager.credential_source is CredentialSource.ENV
 
     def switch_to_environment() -> bool:
         config_manager.credential_source = CredentialSource.ENV
@@ -135,6 +133,7 @@ def test_evaluate_refresh_stops_for_invalid_environment_access_token() -> None:
 def test_evaluate_refresh_propagates_error_after_environment_fallback() -> None:
     config_manager = Mock()
     config_manager.eval_retry.return_value = True
+    config_manager.is_using_env.return_value = False
     service = TokenRefreshService(config_manager, Mock(), Mock())
     service.refresh_credentials = Mock(
         side_effect=[
@@ -153,6 +152,7 @@ def test_evaluate_refresh_propagates_error_after_environment_fallback() -> None:
 def test_evaluate_refresh_stops_after_maximum_attempts() -> None:
     config_manager = Mock()
     config_manager.eval_retry.return_value = True
+    config_manager.is_using_env.return_value = False
     service = TokenRefreshService(config_manager, Mock(), Mock())
     service.refresh_credentials = Mock(side_effect=ClientError("credentials expired"))
 
@@ -166,6 +166,7 @@ def test_evaluate_refresh_stops_after_maximum_attempts() -> None:
 def test_evaluate_refresh_uses_configured_maximum_attempts() -> None:
     config_manager = Mock()
     config_manager.eval_retry.return_value = True
+    config_manager.is_using_env.return_value = False
     service = TokenRefreshService(config_manager, Mock(), Mock(), ClientConfig(max_refresh_attempts=1))
     service.refresh_credentials = Mock(side_effect=ClientError("credentials expired"))
 
@@ -203,7 +204,6 @@ def test_refresh_uses_request_transport(monkeypatch) -> None:
     assert request.operation == OpsType.AUTH_REFRESH.value
     assert request.data["grant_type"] == OAUTH2_GRANT_TYPE
     assert request.timeout == 9
-    assert request.headers["Content-Type"] == "application/x-www-form-urlencoded"
     assert request.authenticate is False
     assert transport.execute.call_args.kwargs == {}
     config_manager.save_refreshed_credentials.assert_called_once_with({"access_token": "new"})
@@ -247,3 +247,19 @@ def test_refresh_discovery_requires_token_endpoint() -> None:
 
     with pytest.raises(ClientError, match="Token endpoint not set"):
         service._get_refresh_endpoint()
+
+
+def test_refresh_discovery_accepts_an_issuer_ending_with_a_slash() -> None:
+    # The slash was removed after appending the discovery path, giving "//.well-known".
+    config_manager = Mock()
+    config_manager.configuration = {ConfigurationVars.DHCORE_ISSUER.value: "https://issuer.example/realms/dh/"}
+    response = Mock()
+    response.json.return_value = {"token_endpoint": "https://issuer.example/token"}
+    transport = Mock()
+    transport.execute.return_value = response
+    service = TokenRefreshService(config_manager, Mock(), transport)
+
+    assert service._get_refresh_endpoint() == "https://issuer.example/token"
+    assert transport.execute.call_args.args[0].api == (
+        "https://issuer.example/realms/dh/.well-known/openid-configuration"
+    )

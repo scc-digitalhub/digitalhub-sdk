@@ -29,17 +29,6 @@ class HttpTransport:
         self._session.mount("http://", HTTPAdapter(pool_connections=10, pool_maxsize=20))
         self._session.mount("https://", HTTPAdapter(pool_connections=10, pool_maxsize=20))
 
-    def close(self) -> None:
-        """Close the underlying HTTP session and its connection pools."""
-        self._session.close()
-
-    def _request(self, method: str, url: str, **kwargs) -> Response:
-        """Execute an HTTP request and normalize transport errors."""
-        try:
-            return self._session.request(method, url, **kwargs)
-        except RequestException as error:
-            raise_for_transport_error(error)
-
     def execute(
         self,
         backend_request: BackendReq,
@@ -47,15 +36,18 @@ class HttpTransport:
         attempt: int = 1,
         retry_reason: str | None = None,
     ) -> Response:
-        response = self._request(
-            backend_request.method,
-            backend_request.api,
-            **backend_request.to_transport_kwargs(),
-        )
+        try:
+            response = self._session.request(
+                backend_request.method,
+                backend_request.api,
+                **backend_request.to_transport_kwargs(),
+            )
+        except RequestException as error:
+            raise_for_transport_error(error)
         log_request_response(
             logger,
             response,
-            operation=backend_request.operation,
+            operation=backend_request.operation,  # ty: ignore[invalid-argument-type]
             attempt=attempt,
             retry_reason=retry_reason,
         )

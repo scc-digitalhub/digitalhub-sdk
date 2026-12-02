@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from unittest.mock import Mock
 
 import pytest
 
@@ -10,7 +9,7 @@ from digitalhub.stores.client.common.enums import ApiType, BackendOp, HttpMethod
 from digitalhub.stores.client.compiler.compiler import BackendOperationCompiler
 from digitalhub.stores.client.compiler.operation import ClientOp
 from digitalhub.stores.client.compiler.options import NoOptions, OpaqueOptions, ReadAllVersionsOptions, ShareOptions
-from digitalhub.stores.client.compiler.targets import BaseCollectionTarget, BaseEntityTarget, ContextCollectionTarget
+from digitalhub.stores.client.compiler.targets import BaseEntityTarget, ContextCollectionTarget
 
 
 @pytest.mark.parametrize(
@@ -76,20 +75,3 @@ def test_compile_resolves_operation_aliases(
     assert compiled.api == api
     assert compiled.params == request_params
     assert compiled.operation == operation_type.value
-
-
-def test_compile_passes_through_parameters_without_profile(monkeypatch) -> None:
-    compiler = BackendOperationCompiler()
-    build_parameters = Mock(side_effect=AssertionError("parameter builder should not be called"))
-    monkeypatch.setattr(compiler, "build_parameters", build_parameters)
-    request = ClientOp(
-        category=ApiType.BASE,
-        operation=BackendOp.CREATE,
-        target=BaseCollectionTarget("project"),
-        options=OpaqueOptions({"state": "READY"}),
-    )
-
-    compiled = compiler.compile(request)
-
-    assert compiled.params == {"state": "READY"}
-    build_parameters.assert_not_called()

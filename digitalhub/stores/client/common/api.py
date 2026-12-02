@@ -9,10 +9,10 @@ from digitalhub.stores.client.factory import get_client
 
 def refresh_token() -> None:
     """
-    Refresh the current OAuth2 access token.
+    Refresh the current access token.
 
-    Uses the refresh token stored in client configuration to obtain a new
-    access token. Requires OAuth2 authentication configuration.
+    Uses the OAuth2 refresh token, or exchanges the personal access token,
+    stored in the client configuration to obtain a new access token.
     """
     get_client().eval_retry()
 
@@ -55,7 +55,7 @@ def get_current_profile() -> str:
 
 def get_k8s_resource_profiles() -> list[str]:
     """
-    Get the Kubernetes resource profile list from the current credentials.
+    Get the Kubernetes resource profiles that Core publishes in its well-known configuration.
 
     Returns
     -------

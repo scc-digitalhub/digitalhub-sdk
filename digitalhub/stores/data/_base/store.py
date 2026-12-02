@@ -4,19 +4,13 @@
 
 from __future__ import annotations
 
-import typing
 from abc import ABC, abstractmethod
 from pathlib import Path
-from tempfile import mkdtemp
 from typing import Any
 
-from digitalhub.stores.readers.data.api import get_reader_by_engine
 from digitalhub.utils.exceptions import StoreError
 from digitalhub.utils.types import SourcesOrListOfSources
 from digitalhub.utils.uri_utils import has_local_scheme
-
-if typing.TYPE_CHECKING:
-    from digitalhub.stores.readers.data._base.reader import DataframeReader
 
 
 class Store(ABC):
@@ -114,43 +108,10 @@ class Store(ABC):
             raise StoreError(f"Destination {dst!s} already exists.")
 
     @staticmethod
-    def _build_path(path: str | Path) -> None:
+    def _get_extension(extension: str | None, path: str) -> str:
         """
-        Create the directory of a path: its parent if it looks like a file, the path itself otherwise.
-        """
-        if not isinstance(path, Path):
-            path = Path(path)
-        # If the path does not exist, we need to infer if it's a file or directory
-        if path.suffix and not path.name.startswith("."):
-            # Looks like a file, use parent
-            dir_path = path.parent
-        else:
-            # Looks like a directory (even if it contains dots)
-            dir_path = path
-        dir_path.mkdir(parents=True, exist_ok=True)
-
-    @staticmethod
-    def _build_temp(prefix: str | None = None) -> Path:
-        """
-        Build a temporary path.
-        """
-        tmpdir = mkdtemp(prefix=prefix)
-        return Path(tmpdir)
-
-    @staticmethod
-    def _get_reader(engine: str | None = None) -> DataframeReader:
-        """
-        Get Dataframe reader.
-        """
-        return get_reader_by_engine(engine)
-
-    @staticmethod
-    def _get_extension(extension: str | None = None, path: str | None = None) -> str:
-        """
-        Get extension from path.
+        Return the given extension, or the one of the path.
         """
         if extension is not None:
             return extension
-        if path is not None:
-            return Path(path).suffix.removeprefix(".")
-        raise ValueError("Extension or path must be provided.")
+        return Path(path).suffix.removeprefix(".")

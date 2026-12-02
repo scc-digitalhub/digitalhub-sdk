@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from digitalhub.stores.client.auth.credential_session import CredentialSession
-from digitalhub.stores.client.common.enums import AuthType, CredentialSource, CredentialsVars
+from digitalhub.stores.client.common.enums import AuthType, CredentialsVars
 from digitalhub.stores.client.common.utils import with_basic_auth, with_bearer_token
 from digitalhub.stores.client.http.request import BackendReq
 
@@ -18,7 +18,8 @@ class AuthSession:
     def __init__(self, credential_session: CredentialSession) -> None:
         self._credential_session = credential_session
 
-    def _eval_auth_type(self) -> str:
+    @property
+    def auth_type(self) -> str:
         """Determine the authentication type from the active credentials."""
         creds = self.credentials
 
@@ -60,13 +61,5 @@ class AuthSession:
         return replace(backend_request)
 
     @property
-    def auth_type(self) -> str:
-        return self._eval_auth_type()
-
-    @property
     def credentials(self) -> dict:
         return self._credential_session.credentials
-
-    @property
-    def source(self) -> CredentialSource:
-        return self._credential_session.source

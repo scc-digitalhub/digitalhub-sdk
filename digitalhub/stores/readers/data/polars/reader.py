@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 from io import BytesIO
 from typing import IO, Any
 
@@ -15,11 +16,11 @@ from digitalhub.stores.readers.data.polars.utils import (
     map_read_function,
     map_type,
     map_write_function,
-    serialize_deserialize_preview,
 )
 from digitalhub.utils.data_utils import build_preview, check_preview_size
 from digitalhub.utils.enums import FileExtensions
 from digitalhub.utils.exceptions import ReaderError
+from digitalhub.utils.generic_utils import dump_json
 
 
 class DataframeReaderPolars(DataframeReader):
@@ -27,6 +28,7 @@ class DataframeReaderPolars(DataframeReader):
     Polars reader class.
     """
 
+    DATAFRAME_CLASS = pl.DataFrame
     ROW_LIMIT_ARG = "n_rows"
 
     ##############################
@@ -37,13 +39,22 @@ class DataframeReaderPolars(DataframeReader):
         """
         Read DataFrame from path or buffer.
         """
+        limit = None
+        # read_json and read_excel have no row limit: cut after reading.
+        if extension in (FileExtensions.JSON.value, FileExtensions.EXCEL.value, FileExtensions.EXCEL_OLD.value):
+            limit = kwargs.pop(self.ROW_LIMIT_ARG, None)
+
         read_function = map_read_function(extension)
         try:
-            return read_function(path_or_buffer, **kwargs)
+            df = read_function(path_or_buffer, **kwargs)
         except ComputeError as e:
             raise ReaderError(f"Error reading data with Polars: {e!s}") from e
         except Exception as e:
             raise ReaderError(f"Unexpected error reading data with Polars: {e!s}") from e
+
+        if limit is not None:
+            return df.head(limit)
+        return df
 
     def read_table(self, sql: str, engine: Any, **kwargs) -> pl.DataFrame:
         """
@@ -82,8 +93,7 @@ class DataframeReaderPolars(DataframeReader):
         """
         if "if_exists" in kwargs:
             kwargs["if_table_exists"] = kwargs.pop("if_exists")
-        if "index" in kwargs:
-            kwargs.pop("index")
+        kwargs.pop("index", None)
 
         target_table = f"{schema}.{table}" if schema else table
         df.write_database(table_name=target_table, connection=engine, **kwargs)
@@ -114,11 +124,4 @@ class DataframeReaderPolars(DataframeReader):
         Return the preview of the first 10 rows of a DataFrame, or an empty dict if it is too large.
         """
         preview = build_preview(df.columns, df.head(10).rows(), df.height)
-        return check_preview_size(serialize_deserialize_preview(preview))
-
-    @staticmethod
-    def get_limit_arg_name() -> str:
-        """
-        Get limit argument name for read methods.
-        """
-        return "n_rows"
+        return check_preview_size(json.loads(dump_json(preview)))

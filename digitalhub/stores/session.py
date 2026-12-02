@@ -2,15 +2,6 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""
-The session: the single owner of the SDK's runtime state.
-
-The session owns the connection pool, the user identity, the project
-contexts and the data stores. Clients and stores are views it builds for an
-operation. Functions such as ``get_client()``, ``get_context()`` and
-``get_store()`` reach it through ``get_session()``.
-"""
-
 from __future__ import annotations
 
 import threading

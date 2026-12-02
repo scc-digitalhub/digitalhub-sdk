@@ -21,7 +21,7 @@ from digitalhub.stores.data._base.credentials import StoreCredentials
 from digitalhub.stores.data._base.store import Store
 from digitalhub.stores.data.sql.configurator import SqlStoreConfigurator
 from digitalhub.stores.data.sql.utils import get_schema_from_columns
-from digitalhub.stores.readers.data.api import get_reader_by_object
+from digitalhub.stores.readers.data.api import get_reader_by_engine, get_reader_by_object
 from digitalhub.utils.exceptions import ConfigError, StoreError
 from digitalhub.utils.logger.logger import get_logger
 from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
@@ -74,7 +74,6 @@ class SqlStore(Store):
     """
 
     def __init__(self, credentials: StoreCredentials) -> None:
-        super().__init__()
         self._configurator: SqlStoreConfigurator = SqlStoreConfigurator(credentials)
         # One engine per schema, with the connection string it was built from.
         self._engines: dict[str | None, tuple[str, Engine]] = {}
@@ -87,32 +86,21 @@ class SqlStore(Store):
     def download(
         self,
         src: str,
-        dst: Path | None,
+        dst: Path,
         overwrite: bool = False,
     ) -> str:
         """
         Download a SQL table as a Parquet file to local storage.
         """
         parsed = parse_sql_path(src)
-        table_name = parsed["table"] + ".parquet"
-        # Case where dst is not provided
-        if dst is None:
-            dst = Path(self._build_temp("sql_")) / table_name
-        else:
-            self._check_local_dst(str(dst))
-            path = Path(dst)
+        self._check_local_dst(str(dst))
+        if dst.suffix == "":
+            dst = dst / (parsed["table"] + ".parquet")
+        elif dst.suffix != ".parquet":
+            raise StoreError("The destination path must be a directory or a parquet file.")
 
-            # Case where dst is a directory
-            if path.suffix == "":
-                dst = path / table_name
-
-            # Case where dst is a file
-            elif path.suffix != ".parquet":
-                raise StoreError("The destination path must be a directory or a parquet file.")
-
-            self._check_overwrite(dst, overwrite)
-            self._build_path(dst)
-
+        self._check_overwrite(dst, overwrite)
+        dst.parent.mkdir(parents=True, exist_ok=True)
         return self._download_table(parsed["schema"], parsed["table"], str(dst), database=parsed["database"])
 
     def get_file_info(
@@ -121,7 +109,7 @@ class SqlStore(Store):
         paths: list[tuple[str, str]],
     ) -> list[dict]:
         """
-        Get file metadata information from SQL storage.
+        File metadata is not tracked for SQL tables.
         """
         return []
 
@@ -142,7 +130,7 @@ class SqlStore(Store):
         if isinstance(path, list):
             raise StoreError("SQL store can only read a single DataFrame at a time.")
 
-        reader = self._get_reader(engine)
+        reader = get_reader_by_engine(engine)
         parsed = parse_sql_path(path)
         schema = parsed["schema"]
         table = parsed["table"]
@@ -163,13 +151,10 @@ class SqlStore(Store):
         Write a DataFrame to a SQL database table.
         """
         parsed = parse_sql_path(dst)
-        return self._upload_table(
-            df,
-            parsed["schema"],
-            parsed["table"],
-            database=parsed["database"],
-            **kwargs,
-        )
+        reader = get_reader_by_object(df)
+        engine = self._check_factory(schema=parsed["schema"], database=parsed["database"])
+        reader.write_table(df, parsed["table"], engine, parsed["schema"], **kwargs)
+        return f"sql://{engine.url.database}/{parsed['schema']}/{parsed['table']}"
 
     ##############################
     # Utils methods
@@ -233,7 +218,7 @@ class SqlStore(Store):
             for index, column in enumerate(columns):
                 values = [row[index] for row in rows]
                 arrow_type = _arrow_type_from_sqlalchemy(column.type)
-                arrays.append(pa.array(values, type=arrow_type) if arrow_type is not None else pa.array(values))
+                arrays.append(pa.array(values, type=arrow_type))
             return pa.Table.from_arrays(arrays, names=column_names)
 
         with engine.connect() as conn:
@@ -254,15 +239,6 @@ class SqlStore(Store):
                         arrow_table = arrow_table.cast(schema, safe=False)
                     writer.write_table(arrow_table)
         return dst
-
-    def _upload_table(self, df: Any, schema: str, table: str, database: str | None = None, **kwargs) -> str:
-        """
-        Upload a DataFrame to a SQL table.
-        """
-        reader = get_reader_by_object(df)
-        engine = self._check_factory(schema=schema, database=database)
-        reader.write_table(df, table, engine, schema, **kwargs)
-        return f"sql://{engine.url.database}/{schema}/{table}"
 
     ##############################
     # Helper methods
@@ -292,14 +268,6 @@ class SqlStore(Store):
             cached[1].dispose()
         return engine
 
-    def close(self) -> None:
-        """Dispose all cached SQL engines and clear the engine cache."""
-        with self._engine_lock:
-            engines = [engine for _, engine in self._engines.values()]
-            self._engines.clear()
-        for engine in engines:
-            engine.dispose()
-
     def _check_factory(self, schema: str | None = None, database: str | None = None) -> Engine:
         """
         Return a cached engine that can connect to the database requested by the SQL URI.
@@ -312,9 +280,8 @@ class SqlStore(Store):
                 connection_string = self._configurator.get_sql_conn_string()
                 engine = self._get_engine(connection_string, schema)
                 if database is not None and engine.url.database != database:
-                    configured_database = engine.url.database
                     raise StoreError(
-                        f"SQL URI database '{database}' does not match configured database '{configured_database}'."
+                        f"SQL URI database '{database}' does not match configured database '{engine.url.database}'."
                     )
                 self._check_access(engine)
                 return engine
@@ -336,9 +303,3 @@ class SqlStore(Store):
                 pass
         except SQLAlchemyError as e:
             raise ConfigError(f"No access to database {engine.url}: {e}") from e
-
-    def _get_table_name(self, uri: str) -> str:
-        """
-        Extract the table name from a SQL URI.
-        """
-        return str(parse_sql_path(uri).get("table"))

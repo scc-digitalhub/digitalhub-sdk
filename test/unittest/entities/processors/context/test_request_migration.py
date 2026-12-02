@@ -14,7 +14,6 @@ from digitalhub.stores.client.compiler.options import (
     ListOptions,
     NoOptions,
     ReadAllVersionsOptions,
-    ReadOptions,
 )
 from digitalhub.stores.client.compiler.targets import ContextCollectionTarget, ContextEntityTarget
 
@@ -98,7 +97,6 @@ def test_read_context_entity_by_id_uses_read_operation(monkeypatch) -> None:
             category=ApiType.CONTEXT,
             operation=BackendOp.READ,
             target=ContextEntityTarget("demo", "artifact", "artifact-id"),
-            options=ReadOptions(),
         )
     )
 

@@ -36,7 +36,7 @@ def read_data_sample(
     if read_df_params is None or not isinstance(read_df_params, dict):
         read_df_params = {}
     reader = get_reader_by_engine(engine)
-    read_df_params[reader.get_limit_arg_name()] = 10
+    read_df_params[reader.ROW_LIMIT_ARG] = 10
     store_source = source[0] if isinstance(source, list) else source
     return get_store(store_source, project).read_df(
         source,

@@ -2,13 +2,6 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""
-Protocol constants shared with DigitalHub Core and its auth server.
-
-These are fixed by the backend contract, not tunable per client: tunable
-values live in ``ClientConfig``.
-"""
-
 from __future__ import annotations
 
 # DHCore REST API paths
@@ -39,7 +32,3 @@ PAT_SCOPE = "credentials"
 
 # Header that tells the proxy in front of the cluster (DHCORE_PROXY) which service to reach.
 PROXY_HOST_HEADER = "X-Proxy-Host"
-
-# Prefixes stripped from credential keys returned by the auth server
-DHCORE_PREFIX = "dhcore_"
-OAUTH2_PREFIX = "oauth2_"

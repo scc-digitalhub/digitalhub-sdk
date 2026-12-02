@@ -22,11 +22,6 @@ _SENSITIVE_KEY_PARTS = (
 )
 
 
-def redact_headers(headers: Mapping[str, Any]) -> dict[str, Any]:
-    """Return a copy of HTTP headers with sensitive values redacted."""
-    return {key: REDACTED if _is_sensitive_key(key) else value for key, value in headers.items()}
-
-
 def redact_dict(data: Mapping[Any, Any]) -> dict[Any, Any]:
     """Recursively redact values whose dictionary keys indicate credentials."""
     return {key: REDACTED if _is_sensitive_key(key) else _redact_value(value) for key, value in data.items()}

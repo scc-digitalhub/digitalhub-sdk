@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from digitalhub.stores.data._base.store import Store
-from digitalhub.stores.readers.data.api import get_reader_by_object
+from digitalhub.stores.readers.data.api import get_reader_by_engine, get_reader_by_object
 from digitalhub.utils.exceptions import StoreError
 from digitalhub.utils.file_utils import get_file_info_from_local
 from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
@@ -49,21 +49,14 @@ class LocalStore(Store):
         """
         Read DataFrame from path.
         """
-        reader = self._get_reader(engine)
-
-        dfs = []
+        reader = get_reader_by_engine(engine)
         if isinstance(path, list):
-            for p in path:
-                extension = self._get_extension(file_format, p)
-                dfs.append(reader.read_df(p, extension, **kwargs))
+            paths = path
         elif Path(path).is_dir():
-            paths = [p for p in Path(path).iterdir() if p.is_file() and not p.name.startswith(".")]
-            for p in paths:
-                extension = self._get_extension(file_format, str(p))
-                dfs.append(reader.read_df(str(p), extension, **kwargs))
+            paths = [str(p) for p in Path(path).iterdir() if p.is_file() and not p.name.startswith(".")]
         else:
-            extension = self._get_extension(file_format, path)
-            dfs.append(reader.read_df(path, extension, **kwargs))
+            paths = [path]
+        dfs = [reader.read_df(p, self._get_extension(file_format, p), **kwargs) for p in paths]
 
         if not dfs:
             raise StoreError(f"No readable data files found in '{path}'.")
@@ -74,9 +67,7 @@ class LocalStore(Store):
 
     def write_df(self, df: Any, dst: str, extension: str | None = None, **kwargs) -> str:
         """
-        Method to write a dataframe to a file. Kwargs are passed to df.to_parquet().
-        If destination is not provided, the dataframe is written to the default
-        store path with generated name.
+        Write a dataframe to a local file, as parquet unless another extension is given.
         """
         self._check_local_dst(dst)
         reader = get_reader_by_object(df)

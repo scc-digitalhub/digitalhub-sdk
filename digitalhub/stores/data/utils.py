@@ -52,7 +52,7 @@ def get_sql_engine(schema: str | None = None) -> Engine:
 
     Parameters
     ----------
-    schema : str
+    schema : str, optional
         The schema to connect to.
 
     Returns

@@ -1,31 +1,26 @@
-from unittest.mock import Mock
-
 import pytest
 
 import digitalhub.stores.readers.data.api as reader_api
-from digitalhub.stores.readers.data.factory import ReaderFactory
 from digitalhub.utils.exceptions import ReaderError
 
 
-def test_first_available_reader_becomes_default() -> None:
-    factory = ReaderFactory()
-    factory.add_builder("polars", Mock())
+def test_first_available_reader_becomes_default(monkeypatch) -> None:
+    class First:
+        pass
 
-    assert factory.get_default() == "polars"
+    class Second:
+        pass
 
-    factory.add_builder("pandas", Mock())
-    assert factory.get_default() == "polars"
+    monkeypatch.setattr(reader_api, "readers", {"polars": First, "pandas": Second})
 
-    factory.set_default("pandas")
-    assert factory.get_default() == "pandas"
+    assert isinstance(reader_api.get_reader_by_engine(), First)
 
 
 def test_missing_optional_readers_raise_reader_error(monkeypatch) -> None:
-    factory = ReaderFactory()
-    monkeypatch.setattr(reader_api, "factory", factory)
+    monkeypatch.setattr(reader_api, "readers", {})
 
     with pytest.raises(ReaderError, match="No dataframe readers are installed"):
         reader_api.get_reader_by_engine()
 
     with pytest.raises(ReaderError, match="No dataframe readers are installed"):
-        factory.build(engine="pandas")
+        reader_api.get_reader_by_engine("pandas")

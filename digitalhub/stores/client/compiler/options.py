@@ -17,19 +17,11 @@ class NoOptions:
 
 
 @dataclass(frozen=True, slots=True)
-class ReadOptions:
-    name: str | None = None
-
-    def to_values(self) -> dict[str, Any]:
-        return _dataclass_values(self)
-
-
-@dataclass(frozen=True, slots=True)
 class ReadAllVersionsOptions:
     name: str
 
     def to_values(self) -> dict[str, Any]:
-        return _dataclass_values(self)
+        return {"versions": "all", "name": self.name}
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +49,7 @@ class DeleteOptions:
     cascade: bool | None = None
 
     def to_values(self) -> dict[str, Any]:
-        return _dataclass_values(self)
+        return {} if self.cascade is None else {"cascade": str(self.cascade).lower()}
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +58,8 @@ class DeleteAllVersionsOptions:
     cascade: bool | None = None
 
     def to_values(self) -> dict[str, Any]:
-        return _dataclass_values(self)
+        values = {} if self.cascade is None else {"cascade": str(self.cascade).lower()}
+        return {**values, "name": self.name}
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,7 +75,29 @@ class SearchOptions:
     labels: list[str] | None = None
 
     def to_values(self) -> dict[str, Any]:
-        return _dataclass_values(self)
+        """Return the Solr query, with the filters in ``fq``."""
+        values: dict[str, Any] = {}
+        if self.state is not None:
+            values["state"] = self.state
+        if self.query is not None:
+            values["q"] = self.query
+        fq = []
+        if self.entity_types is not None:
+            entity_types = " OR ".join(self.entity_types) if isinstance(self.entity_types, list) else self.entity_types
+            fq.append(f"type:({entity_types})")
+        if self.name is not None:
+            fq.append(f'metadata.name:"{self.name}"')
+        if self.kind is not None:
+            fq.append(f'kind:"{self.kind}"')
+        created = self.created if self.created is not None else "*"
+        updated = self.updated if self.updated is not None else "*"
+        fq.append(f"metadata.updated:[{created} TO {updated}]")
+        if self.description is not None:
+            fq.append(f'metadata.description:"{self.description}"')
+        if self.labels is not None:
+            fq.append(f"metadata.labels:({' AND '.join(self.labels)})")
+        values["fq"] = fq
+        return values
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,20 +108,16 @@ class ShareOptions:
     role: str | None = None
 
     def to_values(self) -> dict[str, Any]:
-        return _dataclass_values(self)
+        if self.unshare:
+            return {"user": self.user, "id": self.share_id}
+        if self.role is None:
+            return {"user": self.user}
+        return {"user": self.user, "role": self.role}
 
 
 @dataclass(frozen=True, slots=True)
 class LogsOptions:
     state: str | None = None
-
-    def to_values(self) -> dict[str, Any]:
-        return _dataclass_values(self)
-
-
-@dataclass(frozen=True, slots=True)
-class MetricsOptions:
-    user: str | None = None
 
     def to_values(self) -> dict[str, Any]:
         return _dataclass_values(self)
@@ -133,7 +144,6 @@ class OpaqueOptions:
 
 OperationOptions: TypeAlias = (
     NoOptions
-    | ReadOptions
     | ReadAllVersionsOptions
     | ListOptions
     | DeleteOptions
@@ -141,7 +151,6 @@ OperationOptions: TypeAlias = (
     | SearchOptions
     | ShareOptions
     | LogsOptions
-    | MetricsOptions
     | StopResumeOptions
     | OpaqueOptions
 )

@@ -1,7 +1,7 @@
-from digitalhub.stores.client.common.redaction import REDACTED, redact_dict, redact_headers
+from digitalhub.stores.client.common.redaction import REDACTED, redact_dict
 
 
-def test_redact_headers_masks_sensitive_names_case_insensitively() -> None:
+def test_redact_dict_masks_sensitive_header_names_case_insensitively() -> None:
     headers = {
         "Authorization": "Bearer token",
         "cOoKiE": "session-cookie",
@@ -9,7 +9,7 @@ def test_redact_headers_masks_sensitive_names_case_insensitively() -> None:
         "Accept": "application/json",
     }
 
-    assert redact_headers(headers) == {
+    assert redact_dict(headers) == {
         "Authorization": REDACTED,
         "cOoKiE": REDACTED,
         "X-API-Key": REDACTED,

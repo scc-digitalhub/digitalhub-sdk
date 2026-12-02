@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.stores.readers.data.factory import factory
+from digitalhub.stores.readers.data.factory import readers
 from digitalhub.utils.exceptions import ReaderError
 
 if typing.TYPE_CHECKING:
@@ -14,34 +14,37 @@ if typing.TYPE_CHECKING:
     from digitalhub.utils.types import Dataframe
 
 
+def _check_readers() -> None:
+    if not readers:
+        raise ReaderError("No dataframe readers are installed. Install 'digitalhub[pandas]' or 'digitalhub[polars]'.")
+
+
 def get_reader_by_engine(engine: str | None = None) -> DataframeReader:
     """
-    Return the reader of an engine, or of the default engine when none is given.
+    Return the reader of an engine, or of the first installed engine (pandas, then polars) when none is given.
     """
+    _check_readers()
     if engine is None:
-        engine = factory.get_default()
+        engine = next(iter(readers))
     try:
-        return factory.build(engine=engine)
+        return readers[engine]()
     except KeyError:
-        engines = factory.list_supported_engines()
-        msg = f"Unsupported dataframe engine: '{engine}'. Supported engines: {engines}"
-        raise ReaderError(msg)
+        raise ReaderError(f"Unsupported dataframe engine: '{engine}'. Supported engines: {list(readers)}")
 
 
 def get_reader_by_object(obj: Dataframe) -> DataframeReader:
     """
     Return the reader that handles the type of a dataframe.
     """
-    try:
-        return factory.build(dataframe=obj)
-    except KeyError:
-        types = factory.list_supported_engines()
-        msg = f"Unsupported dataframe type: '{obj}'. Supported dataframes: {types}"
-        raise ReaderError(msg)
+    _check_readers()
+    for reader in readers.values():
+        if isinstance(obj, reader.DATAFRAME_CLASS):
+            return reader()
+    raise ReaderError(f"Unsupported dataframe type: '{obj}'. Supported dataframes: {list(readers)}")
 
 
 def get_supported_dataframes() -> list[Dataframe]:
     """
     Get supported dataframes.
     """
-    return factory.list_supported_dataframes()
+    return [reader.DATAFRAME_CLASS for reader in readers.values()]

@@ -21,7 +21,3 @@ class ClientOp:
     target: RouteTarget
     options: OperationOptions = field(default_factory=NoOptions)
     payload: Any = None
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "category", ApiType(self.category))
-        object.__setattr__(self, "operation", BackendOp(self.operation))

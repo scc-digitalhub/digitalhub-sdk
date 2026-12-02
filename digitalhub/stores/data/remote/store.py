@@ -10,6 +10,7 @@ import requests
 
 from digitalhub.stores.client.common.config import get_client_config
 from digitalhub.stores.data._base.store import Store
+from digitalhub.stores.readers.data.api import get_reader_by_engine
 from digitalhub.utils.exceptions import StoreError
 from digitalhub.utils.generic_utils import requests_chunk_download
 from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
@@ -34,19 +35,14 @@ class RemoteStore(Store):
         """
         Download artifacts from storage.
         """
-        # Handle destination
-        if dst is None:
-            dst = self._build_temp()
-        else:
-            self._check_local_dst(str(dst))
-
+        self._check_local_dst(str(dst))
         if dst.suffix == "":
             dst = dst / "data.file"
 
         self._check_overwrite(dst, overwrite)
-        self._build_path(dst)
-
-        return self._download_file(src, dst, overwrite)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        requests_chunk_download(src, dst, timeout=get_client_config().http_timeout)
+        return str(dst)
 
     def get_file_info(
         self,
@@ -54,7 +50,7 @@ class RemoteStore(Store):
         paths: list[tuple[str, str]],
     ) -> list[dict]:
         """
-        Get file information from HTTP(s) storage.
+        File metadata is not tracked for HTTP(s) sources.
         """
         return []
 
@@ -74,20 +70,13 @@ class RemoteStore(Store):
         """
         if isinstance(path, list):
             raise StoreError("Remote store reads a single URL, not a list of sources.")
-        reader = self._get_reader(engine)
+        reader = get_reader_by_engine(engine)
         extension = self._head_extension(path, file_format)
         return reader.read_df(path, extension, **kwargs)
 
     ##############################
     # Helper methods
     ##############################
-
-    def _download_file(self, url: str, dst: Path, overwrite: bool) -> str:
-        """
-        Method to download a file from a given url.
-        """
-        requests_chunk_download(url, dst, timeout=get_client_config().http_timeout)
-        return str(dst)
 
     def _head_extension(self, url: str, file_format: str | None = None) -> str:
         """

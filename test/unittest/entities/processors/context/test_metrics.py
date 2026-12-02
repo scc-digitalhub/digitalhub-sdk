@@ -9,7 +9,6 @@ import digitalhub.entities._processors.context.metrics as metrics_module
 from digitalhub.entities._processors.context.metrics import ContextEntityMetricsProcessor
 from digitalhub.stores.client.common.enums import ApiType, BackendOp
 from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.options import MetricsOptions
 from digitalhub.stores.client.compiler.targets import ContextMetricTarget
 
 
@@ -36,7 +35,6 @@ def test_read_metrics_uses_backend_operation_request(monkeypatch) -> None:
             category=ApiType.CONTEXT,
             operation=BackendOp.METRICS_READ,
             target=ContextMetricTarget("project", "run", "run-id", None),
-            options=MetricsOptions(),
         )
     )
 
@@ -60,7 +58,6 @@ def test_update_metric_uses_backend_operation_request(monkeypatch) -> None:
             operation=BackendOp.METRICS_UPDATE,
             target=ContextMetricTarget("project", "run", "run-id", "accuracy"),
             payload=[0.8, 0.9],
-            options=MetricsOptions(),
         )
     )
 

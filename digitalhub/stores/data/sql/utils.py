@@ -17,19 +17,17 @@ def _map_sql_type(col_type: str) -> str:
     Map SQL column types to generic types.
     """
     col_type = col_type.lower()
-    match True:
-        case _ if any(t in col_type for t in ["int", "serial"]):
-            return DataTypes.INTEGER.value
-        case _ if any(t in col_type for t in ["float", "double", "real", "numeric", "decimal"]):
-            return DataTypes.NUMBER.value
-        case _ if any(t in col_type for t in ["bool"]):
-            return DataTypes.BOOLEAN.value
-        case _ if any(t in col_type for t in ["date", "time"]):
-            return DataTypes.DATETIME.value
-        case _ if any(t in col_type for t in ["char", "text", "json", "uuid", "enum", "varchar"]):
-            return DataTypes.STRING.value
-        case _:
-            return DataTypes.ANY.value
+    if any(t in col_type for t in ["int", "serial"]):
+        return DataTypes.INTEGER.value
+    if any(t in col_type for t in ["float", "double", "real", "numeric", "decimal"]):
+        return DataTypes.NUMBER.value
+    if "bool" in col_type:
+        return DataTypes.BOOLEAN.value
+    if any(t in col_type for t in ["date", "time"]):
+        return DataTypes.DATETIME.value
+    if any(t in col_type for t in ["char", "text", "json", "uuid", "enum"]):
+        return DataTypes.STRING.value
+    return DataTypes.ANY.value
 
 
 def get_schema_from_columns(columns: list[ReflectedColumn]) -> dict:

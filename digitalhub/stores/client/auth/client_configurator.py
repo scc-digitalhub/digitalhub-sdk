@@ -82,7 +82,7 @@ class ClientConfigurator:
 
     def evaluate_refresh(self, check_token_validity: bool = False) -> bool:
         """
-        Check if token refresh should be attempted.
+        Refresh the credentials under the refresh lock; see ``TokenRefreshService.evaluate_refresh``.
         """
         with self._refresh_lock:
             return self._token_refresh_service.evaluate_refresh(check_token_validity=check_token_validity)

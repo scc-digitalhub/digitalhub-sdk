@@ -109,7 +109,7 @@ def test_configure_rebuilds_client_and_identity_and_keeps_pool_and_contexts(monk
 
     assert second is not first
     assert second._config is config
-    assert second._transport is transport
+    assert second._http_handler._transport is transport
     assert session.contexts is contexts
     assert [call.args for call in identity_factory.call_args_list] == [
         (transport, ClientConfig()),

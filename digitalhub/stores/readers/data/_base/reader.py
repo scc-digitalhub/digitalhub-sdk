@@ -13,6 +13,10 @@ class DataframeReader(ABC):
     Dataframe reader abstract class.
     """
 
+    DATAFRAME_CLASS: type
+    # Name of the row limit argument of the read functions.
+    ROW_LIMIT_ARG: str
+
     ##############################
     # Read methods
     ##############################
@@ -69,11 +73,4 @@ class DataframeReader(ABC):
     def concat_dfs(dfs: list[Any]) -> Any:
         """
         Concatenate a list of DataFrames.
-        """
-
-    @staticmethod
-    @abstractmethod
-    def get_limit_arg_name() -> str:
-        """
-        Get limit argument name for read methods.
         """

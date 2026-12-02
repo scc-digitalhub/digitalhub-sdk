@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 from io import BytesIO
 from typing import IO, Any
 
@@ -15,17 +16,20 @@ from digitalhub.stores.readers.data.pandas.utils import (
     map_read_function,
     map_type,
     map_write_function,
-    serialize_deserialize_preview,
 )
 from digitalhub.utils.data_utils import build_preview, check_preview_size
 from digitalhub.utils.enums import FileExtensions
 from digitalhub.utils.exceptions import ReaderError
+from digitalhub.utils.generic_utils import dump_json
 
 
 class DataframeReaderPandas(DataframeReader):
     """
     Pandas reader class.
     """
+
+    DATAFRAME_CLASS = pd.DataFrame
+    ROW_LIMIT_ARG = "nrows"
 
     ##############################
     # Read methods
@@ -36,14 +40,11 @@ class DataframeReaderPandas(DataframeReader):
         Read DataFrame from path or buffer.
         """
         limit = None
-        if extension == FileExtensions.PARQUET.value:
-            limit = kwargs.pop(self.get_limit_arg_name(), None)
+        # read_parquet has no row limit, read_json only for JSON lines: cut after reading.
+        if extension in (FileExtensions.PARQUET.value, FileExtensions.JSON.value):
+            limit = kwargs.pop(self.ROW_LIMIT_ARG, None)
 
-        try:
-            read_function = map_read_function(extension)
-        except ValueError as e:
-            raise ReaderError(f"Unsupported extension '{extension}' for reading.") from e
-
+        read_function = map_read_function(extension)
         try:
             df = read_function(path_or_buffer, **kwargs)
         except Exception as e:
@@ -75,21 +76,15 @@ class DataframeReaderPandas(DataframeReader):
         """
         if extension is None:
             extension = FileExtensions.PARQUET.value
-        if "index" not in kwargs:
-            kwargs["index"] = False
-        try:
-            write_function = map_write_function(extension)
-        except ValueError as e:
-            raise ReaderError(f"Unsupported extension '{extension}' for writing.") from e
-        return write_function(df, dst, **kwargs)
+        kwargs.setdefault("index", False)
+        return map_write_function(extension)(df, dst, **kwargs)
 
     @staticmethod
     def write_table(df: pd.DataFrame, table: str, engine: Any, schema: str | None = None, **kwargs) -> None:
         """
         Write DataFrame as table.
         """
-        if "index" not in kwargs:
-            kwargs["index"] = False
+        kwargs.setdefault("index", False)
         df.to_sql(table, engine, schema=schema, **kwargs)
 
     ##############################
@@ -117,14 +112,7 @@ class DataframeReaderPandas(DataframeReader):
         """
         Return the preview of the first 10 rows of a DataFrame, or an empty dict if it is too large.
         """
-        columns = [str(col) for col, _ in df.dtypes.items()]
+        columns = [str(col) for col in df.columns]
         head = df.head(10).replace({np.nan: None})
         preview = build_preview(columns, head.values.tolist(), df.shape[0])
-        return check_preview_size(serialize_deserialize_preview(preview))
-
-    @staticmethod
-    def get_limit_arg_name() -> str:
-        """
-        Get limit argument name for read methods.
-        """
-        return "nrows"
+        return check_preview_size(json.loads(dump_json(preview)))

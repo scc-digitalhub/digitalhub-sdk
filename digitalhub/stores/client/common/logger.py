@@ -7,12 +7,11 @@ from __future__ import annotations
 import json
 import logging
 import typing
-from collections.abc import Mapping
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from digitalhub.stores.client.common.enums import OpsType
-from digitalhub.stores.client.common.redaction import REDACTED, redact_dict, redact_headers
+from digitalhub.stores.client.common.redaction import REDACTED, redact_dict
 
 if typing.TYPE_CHECKING:
     from logging import Logger
@@ -24,10 +23,6 @@ _BODY_OMITTED = "<body omitted>"
 _TRUNCATION_MARKER = "...<truncated>"
 
 
-def _operation_value(operation: str | OpsType) -> str:
-    return operation.value if isinstance(operation, OpsType) else operation
-
-
 def _safe_url(url: str) -> str:
     parsed_url = urlsplit(url)
     safe_query = urlencode(
@@ -37,8 +32,8 @@ def _safe_url(url: str) -> str:
     return urlunsplit((parsed_url.scheme, safe_netloc, parsed_url.path, safe_query, ""))
 
 
-def _should_omit_bodies(operation: str | OpsType, url: str) -> bool:
-    if _operation_value(operation) == OpsType.AUTH_REFRESH.value:
+def _should_omit_bodies(operation: str, url: str) -> bool:
+    if operation == OpsType.AUTH_REFRESH.value:
         return True
     return "secrets" in {segment.casefold() for segment in urlsplit(url).path.split("/") if segment}
 
@@ -54,8 +49,6 @@ def _format_body(body: Any, content_type: str | bytes) -> str:
         content_type = content_type.decode("latin-1")
     if body is None:
         return "<empty>"
-    if isinstance(body, Mapping):
-        return _truncate_body(json.dumps(redact_dict(body), ensure_ascii=False, separators=(",", ":")))
     if isinstance(body, bytes):
         body = body.decode("utf-8", errors="replace")
     if not isinstance(body, str) or not body:
@@ -79,7 +72,7 @@ def log_request_response(
     logger: Logger,
     response: Response,
     *,
-    operation: str | OpsType = OpsType.HTTP_REQUEST,
+    operation: str = OpsType.HTTP_REQUEST.value,
     attempt: int = 1,
     retry_reason: str | None = None,
 ) -> None:
@@ -88,7 +81,6 @@ def log_request_response(
     """
     if not logger.isEnabledFor(logging.DEBUG):
         return
-    operation_name = _operation_value(operation)
     safe_url = _safe_url(response.url)
     if _should_omit_bodies(operation, response.url):
         request_body = REDACTED
@@ -113,13 +105,13 @@ def log_request_response(
     )
     logger.debug(
         template,
-        operation_name,
+        operation,
         attempt,
         retry_reason or "none",
         response.request.method,
         safe_url,
         response.status_code,
-        redact_headers(response.request.headers),
+        redact_dict(response.request.headers),
         request_body,
         response_body,
     )

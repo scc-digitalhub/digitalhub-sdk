@@ -12,68 +12,45 @@ from configparser import Error as ConfigParserError
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from dotenv import load_dotenv, set_key
+from dotenv import set_key
 
 from digitalhub.stores.client.common.enums import SetCreds
 from digitalhub.utils.exceptions import ClientError
 
 
 def _atomic_write_text_secure(target_path: Path, write_fn: Callable[[Path], None]) -> None:
-    temporary_path: Path | None = None
-    replaced = False
+    with NamedTemporaryFile(mode="w", dir=target_path.parent, delete=False) as temporary_file:
+        temporary_path = Path(temporary_file.name)
     try:
-        with NamedTemporaryFile(mode="w", dir=target_path.parent, delete=False) as temporary_file:
-            temporary_path = Path(temporary_file.name)
-
         write_fn(temporary_path)
         try:
             os.chmod(temporary_path, 0o600)
         except OSError:
             if os.name != "nt":
                 raise
-
         with open(temporary_path, "rb+") as temporary_file:
             os.fsync(temporary_file.fileno())
-
         os.replace(temporary_path, target_path)
-        replaced = True
-    finally:
-        if not replaced and temporary_path is not None:
-            try:
-                temporary_path.unlink()
-            except FileNotFoundError:
-                pass
+    except BaseException:
+        temporary_path.unlink(missing_ok=True)
+        raise
 
 
 def write_dotenv(variables: dict, dotenv_file: Path) -> None:
     """
-    Write variables to the .env file for the current profile.
-    Overwrites any existing values for that profile.
+    Write the variables, with upper-case keys, to the .env file, keeping its other keys.
     """
-    try:
-        current_values = {str(key).upper(): str(value) for key, value in variables.items() if value is not None}
+    current_values = {str(key).upper(): str(value) for key, value in variables.items() if value is not None}
 
-        def write_values(temporary_path: Path) -> None:
-            if dotenv_file.exists():
-                with open(dotenv_file) as envfile, open(temporary_path, "w") as temporary_file:
-                    shutil.copyfileobj(envfile, temporary_file)
+    def write_values(temporary_path: Path) -> None:
+        if dotenv_file.exists():
+            with open(dotenv_file) as envfile, open(temporary_path, "w") as temporary_file:
+                shutil.copyfileobj(envfile, temporary_file)
 
-            for key, value in current_values.items():
-                set_key(str(temporary_path), key, value, quote_mode="auto")
+        for key, value in current_values.items():
+            set_key(str(temporary_path), key, value, quote_mode="auto")
 
-        _atomic_write_text_secure(dotenv_file, write_values)
-    except OSError as e:
-        raise ClientError(f"Failed to write .env file: {e}")
-
-
-def load_dotenv_file(dotenv_file: Path) -> None:
-    """
-    Load the .env file into the environment variables.
-    """
-    try:
-        load_dotenv(dotenv_file, verbose=True, override=True)
-    except OSError as e:
-        raise ClientError(f"Failed to load .env file: {e}")
+    _atomic_write_text_secure(dotenv_file, write_values)
 
 
 def load_file(ini_file: Path) -> ConfigParser:
@@ -84,8 +61,6 @@ def load_file(ini_file: Path) -> ConfigParser:
         file = ConfigParser(interpolation=None)
         file.read(ini_file)
         return file
-    except OSError as e:
-        raise ClientError(f"Failed to read .dhcore.ini file: {e}") from e
     except ConfigParserError as e:
         raise ClientError(f"Failed to parse .dhcore.ini file: {e}") from e
 
@@ -94,27 +69,12 @@ def load_profile(file: ConfigParser) -> str:
     """
     Load the current credentials profile name from the .dhcore.ini file.
     """
-    try:
-        return file["DEFAULT"]["current_environment"]
-    except KeyError:
-        return SetCreds.DEFAULT.value
-
-
-def load_key(file: ConfigParser, profile: str, key: str) -> str | None:
-    """
-    Load a specific key value from the credentials profile in the
-    .dhcore.ini file.
-    """
-    try:
-        return file[profile][key]
-    except KeyError:
-        return
+    return file["DEFAULT"].get("current_environment", SetCreds.DEFAULT.value)
 
 
 def write_file(variables: dict, profile: str, ini_file: Path) -> None:
     """
-    Write variables to the .dhcore.ini file for the specified profile.
-    Overwrites any existing values for that profile.
+    Write the variables to a profile of the .dhcore.ini file and make it the current one; None removes a key.
     """
     try:
         cfg = load_file(ini_file)
@@ -137,7 +97,7 @@ def write_file(variables: dict, profile: str, ini_file: Path) -> None:
         _atomic_write_text_secure(ini_file, write_profile)
 
     except OSError as e:
-        raise ClientError(f"Failed to write env file: {e}")
+        raise ClientError(f"Failed to write .dhcore.ini file: {e}")
 
 
 def set_current_profile(environment: str, ini_file: Path) -> None:
@@ -155,4 +115,4 @@ def set_current_profile(environment: str, ini_file: Path) -> None:
         _atomic_write_text_secure(ini_file, write_profile)
 
     except OSError as e:
-        raise ClientError(f"Failed to write env file: {e}")
+        raise ClientError(f"Failed to write .dhcore.ini file: {e}")

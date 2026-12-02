@@ -13,7 +13,6 @@ from digitalhub.stores.client.auth.credential_session import CredentialSession
 from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.enums import (
     ConfigurationVars,
-    CredentialSource,
     CredentialsVars,
 )
 from digitalhub.utils.exceptions import ClientError
@@ -55,8 +54,8 @@ def test_configuration_and_credentials_use_file_precedence(monkeypatch) -> None:
         lambda self, variables: {key: file_values.get(key) for key in variables},
     )
 
-    configuration = manager.load_configuration()
-    credentials = manager.load_credentials()
+    configuration = manager._credential_store.load_configuration()
+    credentials = manager._credential_store.load_credentials()
 
     assert configuration[ConfigurationVars.DHCORE_ENDPOINT.value] == "https://file.example.test"
     assert configuration[ConfigurationVars.DOTENV_WRITE.value] == "false"
@@ -64,29 +63,20 @@ def test_configuration_and_credentials_use_file_precedence(monkeypatch) -> None:
     assert credentials[CredentialsVars.DHCORE_USER.value] == "env-user"
 
 
-def test_eval_retry_stops_reading_file_after_environment_fallback(monkeypatch) -> None:
+def test_eval_retry_stops_reading_file_after_environment_fallback() -> None:
     manager = ConfigManager.__new__(ConfigManager)
-    manager._current_profile = "default"
-    manager._credential_store = credential_store_module.CredentialStore("default")
     manager._credential_session = CredentialSession({CredentialsVars.DHCORE_ACCESS_TOKEN.value: "file-access"})
-    file_credentials = {CredentialsVars.DHCORE_ACCESS_TOKEN.value: "file-access"}
-    manager.load_credentials = Mock(return_value=file_credentials)
-    env_values = {CredentialsVars.DHCORE_ACCESS_TOKEN.value: "env-access"}
-
-    monkeypatch.setattr(
-        credential_store_module.CredentialStore,
-        "_read_env",
-        staticmethod(lambda variables: {key: env_values.get(key) for key in variables}),
-    )
-    monkeypatch.setattr(
-        credential_store_module.CredentialStore,
-        "_read_file",
-        Mock(side_effect=AssertionError("file must not be read after fallback")),
-    )
+    manager._credential_store = Mock()
+    manager._credential_store.load_credentials.return_value = {
+        CredentialsVars.DHCORE_ACCESS_TOKEN.value: "file-access",
+    }
+    manager._credential_store.load_credentials_from_env.return_value = {
+        CredentialsVars.DHCORE_ACCESS_TOKEN.value: "env-access",
+    }
 
     assert manager.eval_retry() is True
     assert manager.credentials[CredentialsVars.DHCORE_ACCESS_TOKEN.value] == "env-access"
-    manager.load_credentials.side_effect = AssertionError("file must not be checked again")
+    manager._credential_store.load_credentials.side_effect = AssertionError("file must not be checked again")
 
     assert manager.eval_retry() is False
 
@@ -118,7 +108,7 @@ def test_set_current_profile_validates_before_switching(monkeypatch) -> None:
     assert manager.current_profile == "current"
     assert manager.configuration == {ConfigurationVars.DHCORE_ENDPOINT.value: "https://current.example.test"}
     assert manager.credentials == {CredentialsVars.DHCORE_ACCESS_TOKEN.value: "current-token"}
-    assert manager.credential_source is CredentialSource.FILE
+    assert manager.is_using_env() is False
 
 
 def test_set_current_profile_applies_validated_configuration_and_credentials(monkeypatch) -> None:
@@ -136,18 +126,16 @@ def test_set_current_profile_applies_validated_configuration_and_credentials(mon
 
     save_current_profile.assert_called_once_with("new", manager._config.config_ini_path)
     assert manager.current_profile == "new"
-    assert manager.configuration == {
-        ConfigurationVars.DHCORE_ENDPOINT.value: "https://new.example.test",
-        ConfigurationVars.DOTENV_WRITE.value: "false",
-    }
+    assert manager.configuration == {ConfigurationVars.DHCORE_ENDPOINT.value: "https://new.example.test"}
     assert manager.credentials == {CredentialsVars.DHCORE_ACCESS_TOKEN.value: "new-token"}
-    assert manager.credential_source is CredentialSource.FILE
+    assert manager.is_using_env() is False
 
 
 def test_save_credentials_after_environment_fallback_keeps_memory_state() -> None:
     manager = ConfigManager.__new__(ConfigManager)
-    manager._configuration = {}
-    manager._credential_store = credential_store_module.CredentialStore("default")
+    manager._configuration = {ConfigurationVars.DOTENV_WRITE.value: "false"}
+    manager._credential_store = Mock()
+    manager._credential_store.load_credentials.side_effect = AssertionError("file must not be reloaded")
     manager._in_memory = False
     manager._credential_session = CredentialSession(
         {
@@ -156,9 +144,6 @@ def test_save_credentials_after_environment_fallback_keeps_memory_state() -> Non
         }
     )
     manager._credential_session.use_environment(manager.credentials)
-    manager.export_to_ini = Mock()
-    manager.export_to_env = Mock()
-    manager.reload_credentials = Mock(side_effect=AssertionError("file must not be reloaded"))
 
     manager.save_credentials(
         {
@@ -171,7 +156,7 @@ def test_save_credentials_after_environment_fallback_keeps_memory_state() -> Non
         CredentialsVars.DHCORE_ACCESS_TOKEN.value: "new-access",
         CredentialsVars.S3_ACCESS_KEY_ID.value: "new-s3-access",
     }
-    manager.reload_credentials.assert_not_called()
+    manager._credential_store.load_credentials.assert_not_called()
 
 
 def test_save_refreshed_credentials_normalizes_backend_keys_without_mutating_input() -> None:
@@ -204,20 +189,16 @@ def test_save_refreshed_credentials_normalizes_backend_keys_without_mutating_inp
 
 def test_initialization_does_not_write_configuration(monkeypatch) -> None:
     monkeypatch.setattr(ConfigManager, "_read_current_profile", Mock(return_value="default"))
-    monkeypatch.setattr(
-        ConfigManager, "load_configuration", Mock(return_value={"DHCORE_ENDPOINT": "https://example.test"})
-    )
-    monkeypatch.setattr(ConfigManager, "load_credentials", Mock(return_value={}))
-    export_to_ini = Mock()
-    export_to_env = Mock()
-    monkeypatch.setattr(ConfigManager, "export_to_ini", export_to_ini)
-    monkeypatch.setattr(ConfigManager, "export_to_env", export_to_env)
+    store = Mock()
+    store.load_configuration.return_value = {"DHCORE_ENDPOINT": "https://example.test"}
+    store.load_credentials.return_value = {}
+    monkeypatch.setattr(config_manager_module, "CredentialStore", Mock(return_value=store))
 
     manager = ConfigManager()
 
     assert manager._in_memory is False
-    export_to_ini.assert_not_called()
-    export_to_env.assert_not_called()
+    store.export_to_ini.assert_not_called()
+    store.export_to_env.assert_not_called()
 
 
 def test_save_credentials_persists_and_reloads() -> None:
@@ -225,62 +206,58 @@ def test_save_credentials_persists_and_reloads() -> None:
     manager._configuration = {ConfigurationVars.DOTENV_WRITE.value: "true"}
     manager._in_memory = False
     manager._credential_session = CredentialSession({})
-    manager.export_to_ini = Mock()
-    manager.export_to_env = Mock()
-    manager.reload_credentials = Mock()
-    manager.load_to_env = Mock()
+    manager._credential_store = Mock()
+    manager._credential_store.load_credentials.return_value = {"DHCORE_ACCESS_TOKEN": "new"}
     credentials = {"dhcore_access_token": "new"}
 
     manager.save_credentials(credentials)
 
-    manager.export_to_ini.assert_called_once_with(credentials)
-    manager.export_to_env.assert_called_once_with(credentials)
-    manager.reload_credentials.assert_called_once_with()
-    manager.load_to_env.assert_called_once_with()
+    manager._credential_store.export_to_ini.assert_called_once_with(credentials)
+    manager._credential_store.export_to_env.assert_called_once_with(credentials)
+    manager._credential_store.load_credentials.assert_called_once_with()
+    manager._credential_store.load_to_env.assert_called_once_with()
+    assert manager.credentials == {"DHCORE_ACCESS_TOKEN": "new"}
 
 
 def test_save_credentials_does_not_write_dotenv_by_default() -> None:
     manager = ConfigManager.__new__(ConfigManager)
-    manager._configuration = {}
+    manager._configuration = {ConfigurationVars.DOTENV_WRITE.value: "false"}
     manager._in_memory = False
     manager._credential_session = CredentialSession({})
-    manager.export_to_ini = Mock()
-    manager.export_to_env = Mock()
-    manager.reload_credentials = Mock()
-    manager.load_to_env = Mock()
+    manager._credential_store = Mock()
+    manager._credential_store.load_credentials.return_value = {}
 
     manager.save_credentials({"dhcore_access_token": "new"})
 
-    manager.export_to_ini.assert_called_once_with({"dhcore_access_token": "new"})
-    manager.export_to_env.assert_not_called()
-    manager.reload_credentials.assert_called_once_with()
+    manager._credential_store.export_to_ini.assert_called_once_with({"dhcore_access_token": "new"})
+    manager._credential_store.export_to_env.assert_not_called()
+    manager._credential_store.load_credentials.assert_called_once_with()
     # A .env the SDK did not write is not loaded into os.environ.
-    manager.load_to_env.assert_not_called()
+    manager._credential_store.load_to_env.assert_not_called()
 
 
 def test_save_credentials_updates_in_memory_without_persistence() -> None:
     manager = ConfigManager.__new__(ConfigManager)
     manager._in_memory = True
     manager._credential_session = CredentialSession({})
-    manager.export_to_ini = Mock()
-    manager.export_to_env = Mock()
+    manager._credential_store = Mock()
 
     manager.save_credentials({"dhcore_access_token": "new"})
 
     assert manager.credentials == {"DHCORE_ACCESS_TOKEN": "new"}
-    manager.export_to_ini.assert_not_called()
-    manager.export_to_env.assert_not_called()
+    manager._credential_store.export_to_ini.assert_not_called()
+    manager._credential_store.export_to_env.assert_not_called()
 
 
 def test_save_credentials_falls_back_to_memory_when_file_is_unwritable() -> None:
     manager = ConfigManager.__new__(ConfigManager)
     manager._in_memory = False
     manager._credential_session = CredentialSession({})
-    manager.export_to_ini = Mock(side_effect=ClientError("unwritable"))
-    manager.export_to_env = Mock()
+    manager._credential_store = Mock()
+    manager._credential_store.export_to_ini.side_effect = ClientError("unwritable")
 
     manager.save_credentials({"dhcore_access_token": "new"})
 
     assert manager._in_memory is True
     assert manager.credentials == {"DHCORE_ACCESS_TOKEN": "new"}
-    manager.export_to_env.assert_not_called()
+    manager._credential_store.export_to_env.assert_not_called()

@@ -24,7 +24,6 @@ from digitalhub.stores.client.compiler.options import (
     DeleteOptions,
     ListOptions,
     ReadAllVersionsOptions,
-    ReadOptions,
 )
 from digitalhub.stores.client.compiler.targets import ContextCollectionTarget, ContextEntityTarget
 from digitalhub.utils.exceptions import BuilderError, EntityAlreadyExistsError, EntityError, EntityNotExistsError
@@ -95,7 +94,6 @@ class ContextEntityCRUDProcessor:
         entity_type: str | None = None,
         project: str | None = None,
         entity_id: str | None = None,
-        **kwargs,
     ) -> ContextEntity:
         context = get_context_from_identifier(identifier, project)
         # The type comes from the key when only the key is given, so that
@@ -107,13 +105,12 @@ class ContextEntityCRUDProcessor:
             entity_id=entity_id,
         )
         if entity_id is None:
-            kwargs["name"] = entity_name
             obj = context.client.execute_first(
                 ClientOp(
                     category=ApiType.CONTEXT,
                     operation=BackendOp.LIST,
                     target=ContextCollectionTarget(context.name, entity_type),
-                    options=ListOptions(**kwargs),
+                    options=ListOptions(name=entity_name),
                 )
             )
         else:
@@ -122,7 +119,6 @@ class ContextEntityCRUDProcessor:
                     category=ApiType.CONTEXT,
                     operation=BackendOp.READ,
                     target=ContextEntityTarget(context.name, entity_type, entity_id),
-                    options=ReadOptions(**kwargs),
                 )
             )
         return entity_factory.build_entity_from_dict(obj, entity_type=entity_type)
@@ -133,7 +129,6 @@ class ContextEntityCRUDProcessor:
         entity_type: str | None = None,
         project: str | None = None,
         entity_id: str | None = None,
-        **kwargs,
     ) -> ContextEntityProtocol:
         if not is_valid_key(identifier):
             entity_id = identifier
@@ -142,7 +137,6 @@ class ContextEntityCRUDProcessor:
             entity_type=entity_type,
             project=project,
             entity_id=entity_id,
-            **kwargs,
         )
 
     def read_context_entity_versions(

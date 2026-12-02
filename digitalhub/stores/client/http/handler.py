@@ -41,8 +41,20 @@ class HttpRequestHandler:
         self._response_processor = ResponseProcessor()
 
     def execute_request(self, backend_request: BackendReq) -> Any:
-        """Execute API call with full URL construction and authentication."""
-        return self._execute_request(self._prepare(backend_request))
+        """Send a request and return its parsed body; a 401 refreshes the credentials and retries once."""
+        backend_request = self._prepare(backend_request)
+        response = self._transport.execute(backend_request)
+        try:
+            return self._response_processor.process(response)
+        except UnauthorizedError:
+            if not self._auth.invalidate(backend_request):
+                raise
+            response = self._transport.execute(
+                self._auth.authenticate(backend_request),
+                attempt=2,
+                retry_reason="unauthorized",
+            )
+            return self._response_processor.process(response)
 
     def send(self, backend_request: BackendReq) -> Response:
         """
@@ -68,33 +80,3 @@ class HttpRequestHandler:
         api = backend_request.api
         api = api if has_remote_scheme(api) else f"{self._auth.get_endpoint()}{api}"
         return with_default_timeout(replace(backend_request, api=api), self._config.http_timeout)
-
-    def _execute_request(
-        self,
-        backend_request: BackendReq,
-        *,
-        retry_on_unauthorized: bool = True,
-        attempt: int = 1,
-        retry_reason: str | None = None,
-    ) -> Any:
-        """
-        Sends HTTP request with authentication, handles token refresh on 401 errors,
-        validates API version compatibility, and parses response.
-        """
-        response = self._transport.execute(
-            backend_request,
-            attempt=attempt,
-            retry_reason=retry_reason,
-        )
-        try:
-            return self._response_processor.process(response)
-        except UnauthorizedError:
-            if retry_on_unauthorized and self._auth.invalidate(backend_request):
-                retry_request = self._auth.authenticate(backend_request)
-                return self._execute_request(
-                    retry_request,
-                    retry_on_unauthorized=False,
-                    attempt=attempt + 1,
-                    retry_reason="unauthorized",
-                )
-            raise

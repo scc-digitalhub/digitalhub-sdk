@@ -5,13 +5,16 @@
 from __future__ import annotations
 
 import typing
-from collections.abc import Iterator
 from typing import Any
 
 from digitalhub.stores.client.auth.client_configurator import ClientConfigurator
 from digitalhub.stores.client.common.config import ClientConfig
-from digitalhub.stores.client.common.constants import PROXY_HOST_HEADER
-from digitalhub.stores.client.common.enums import ConfigurationVars
+from digitalhub.stores.client.common.constants import (
+    K8S_RESOURCE_PROFILES_KEY,
+    PROXY_HOST_HEADER,
+    WELL_KNOWN_CONFIGURATION,
+)
+from digitalhub.stores.client.common.enums import ConfigurationVars, OpsType
 from digitalhub.stores.client.executor.executor import ClientOpExecutor
 from digitalhub.stores.client.http.handler import HttpRequestHandler
 from digitalhub.stores.client.http.request import BackendReq
@@ -43,7 +46,6 @@ class Client:
     ) -> None:
         """Initialize the client and its internal components."""
         self._config = config if config is not None else ClientConfig()
-        self._transport = transport
         self._auth = auth
         self._http_handler = HttpRequestHandler(auth, transport, self._config)
         self._executor = ClientOpExecutor(self._http_handler, self._config)
@@ -59,10 +61,6 @@ class Client:
     def execute_list(self, request: ClientOp) -> list[dict[str, Any]]:
         """Compile and execute a paginated semantic list request."""
         return self._executor.execute_list(request)
-
-    def iter_list(self, request: ClientOp) -> Iterator[dict[str, Any]]:
-        """Yield a paginated semantic list without buffering all results."""
-        return self._executor.iter_list(request)
 
     def execute_first(self, request: ClientOp) -> dict[str, Any]:
         """Compile and execute a list request, returning its first object."""
@@ -86,6 +84,15 @@ class Client:
         headers = {**(kwargs.pop("headers", None) or {}), PROXY_HOST_HEADER: host}
         return self._http_handler.send(BackendReq.from_http(method, f"{proxy}{path}", headers=headers, **kwargs))
 
+    def get_k8s_resource_profiles(self) -> list[str]:
+        """
+        Get the Kubernetes resource profile names that Core publishes in its well-known configuration.
+        """
+        data = self._http_handler.execute_request(
+            BackendReq("GET", WELL_KNOWN_CONFIGURATION, operation=OpsType.CONFIG_K8S_RESOURCE_PROFILES)
+        )
+        return data.get(K8S_RESOURCE_PROFILES_KEY, [])
+
     ##############################
     # Facade methods
     ##############################
@@ -98,7 +105,7 @@ class Client:
 
     def eval_retry(self, check_token_validity: bool = False) -> bool:
         """
-        Evaluate the status of retry lifecycle.
+        Refresh the user's credentials; True if they were refreshed or a valid environment token was found.
         """
         return self._identity().evaluate_refresh(check_token_validity=check_token_validity)
 
@@ -119,9 +126,3 @@ class Client:
         Get the name of the current credentials profile.
         """
         return self._identity().get_current_profile()
-
-    def get_k8s_resource_profiles(self) -> list[str]:
-        """
-        Get the Kubernetes resource profile list from the current credentials.
-        """
-        return self._executor.get_k8s_resource_profiles()

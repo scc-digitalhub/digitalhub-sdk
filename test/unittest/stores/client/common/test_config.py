@@ -41,7 +41,7 @@ def test_set_client_config_reconfigures_the_session(monkeypatch) -> None:
     assert session.config is config
     assert client is not original_client
     assert client._config is config
-    assert client._transport is transport
+    assert client._http_handler._transport is transport
 
 
 def test_dh_config_set_after_import_applies_to_the_session(monkeypatch, tmp_path) -> None:

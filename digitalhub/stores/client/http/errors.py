@@ -39,8 +39,6 @@ def raise_for_response_error(response: Response) -> None:
         response.raise_for_status()
     except HTTPError as error:
         _raise_backend_error(response, error)
-    except Exception as error:
-        raise RuntimeError(f"Some error occurred: {error}") from error
 
 
 def _raise_backend_error(response: Response, error: HTTPError) -> NoReturn:

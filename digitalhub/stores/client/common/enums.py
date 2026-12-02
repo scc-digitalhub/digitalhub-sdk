@@ -153,7 +153,6 @@ class BackendOp(Enum):
     DELETE = "delete"
     DELETE_ALL_VERSIONS = "delete_all_versions"
     LIST = "list"
-    LIST_FIRST = "list_first"
     STOP = "stop"
     RESUME = "resume"
     DATA = "data"

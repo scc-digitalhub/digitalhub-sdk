@@ -11,7 +11,7 @@ import digitalhub.stores.readers.data.api as reader_api
 def test_read_data_sample_dispatches_source_list_by_first_path(monkeypatch) -> None:
     source = ["first.csv", "second.csv"]
     reader = Mock()
-    reader.get_limit_arg_name.return_value = "n_rows"
+    reader.ROW_LIMIT_ARG = "n_rows"
     store = Mock()
     store.read_df.return_value = "dataframe"
     get_store = Mock(return_value=store)

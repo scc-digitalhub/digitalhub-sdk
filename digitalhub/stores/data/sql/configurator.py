@@ -28,18 +28,13 @@ class SqlStoreConfigurator:
         Generate PostgreSQL connection string from stored credentials.
         """
         creds = self.get_credentials(lowercase_keys=False)
-        user = creds[CredentialsVars.DB_USERNAME.value]
-        password = creds[CredentialsVars.DB_PASSWORD.value]
-        host = creds[ConfigurationVars.DB_HOST.value]
-        port = creds[ConfigurationVars.DB_PORT.value]
-        database = creds[ConfigurationVars.DB_DATABASE.value]
         return URL.create(
             drivername="postgresql+pg8000",
-            username=user,
-            password=password,
-            host=host,
-            port=int(port),
-            database=database,
+            username=creds[CredentialsVars.DB_USERNAME.value],
+            password=creds[CredentialsVars.DB_PASSWORD.value],
+            host=creds[ConfigurationVars.DB_HOST.value],
+            port=int(creds[ConfigurationVars.DB_PORT.value]),
+            database=creds[ConfigurationVars.DB_DATABASE.value],
         ).render_as_string(hide_password=False)
 
     def get_credentials(self, lowercase_keys: bool = True) -> dict:
@@ -76,9 +71,6 @@ class SqlStoreConfigurator:
             CredentialsVars.DB_PASSWORD.value,
         ]
         current_keys = self._credentials.get()
-        missing_keys = []
-        for key in required_keys:
-            if key not in current_keys or current_keys[key] is None:
-                missing_keys.append(key)
+        missing_keys = [key for key in required_keys if current_keys.get(key) is None]
         if missing_keys:
             raise ValueError(f"Missing required variables for SQL store: {', '.join(missing_keys)}")

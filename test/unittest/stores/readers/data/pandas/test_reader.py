@@ -9,10 +9,8 @@ def test_read_df_wraps_unsupported_extension() -> None:
     pytest.importorskip("pandas")
     from digitalhub.stores.readers.data.pandas.reader import DataframeReaderPandas
 
-    with pytest.raises(ReaderError, match=r"Unsupported extension 'unknown' for reading\.") as error:
+    with pytest.raises(ReaderError, match=r"Unsupported extension 'unknown' for reading\."):
         DataframeReaderPandas().read_df("data.unknown", "unknown")
-
-    assert isinstance(error.value.__cause__, ValueError)
 
 
 def test_read_df_preserves_pandas_value_error() -> None:
@@ -47,3 +45,13 @@ def test_get_preview_of_an_empty_dataframe_has_empty_columns() -> None:
     preview = DataframeReaderPandas.get_preview(pd.DataFrame({"a": [], "b": []}))
 
     assert preview == {"cols": [{"name": "a", "value": []}, {"name": "b", "value": []}], "rows": 0}
+
+
+def test_read_df_limits_json_rows_after_reading() -> None:
+    # read_json accepts nrows only for JSON lines, so log_table failed on a .json source.
+    pytest.importorskip("pandas")
+    from digitalhub.stores.readers.data.pandas.reader import DataframeReaderPandas
+
+    df = DataframeReaderPandas().read_df(StringIO('[{"a": 1}, {"a": 2}, {"a": 3}]'), "json", nrows=2)
+
+    assert df["a"].tolist() == [1, 2]

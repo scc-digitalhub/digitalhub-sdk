@@ -76,13 +76,13 @@ def test_persists_credentials_to_the_active_profile(monkeypatch, tmp_path) -> No
 def test_delegates_dotenv_operations(monkeypatch, tmp_path) -> None:
     store = CredentialStore("default", ClientConfig(config_ini_path=tmp_path / "config.ini"))
     write_dotenv = Mock()
-    load_dotenv_file = Mock()
+    load_dotenv = Mock()
     monkeypatch.setattr(credential_store_module, "write_dotenv", write_dotenv)
-    monkeypatch.setattr(credential_store_module, "load_dotenv_file", load_dotenv_file)
+    monkeypatch.setattr(credential_store_module, "load_dotenv", load_dotenv)
 
     credentials = {"dhcore_access_token": "new-access"}
     store.export_to_env(credentials)
     store.load_to_env()
 
     write_dotenv.assert_called_once_with(credentials, tmp_path / ".env")
-    load_dotenv_file.assert_called_once_with(tmp_path / ".env")
+    load_dotenv.assert_called_once_with(tmp_path / ".env", verbose=True, override=True)

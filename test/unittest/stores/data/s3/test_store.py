@@ -6,24 +6,29 @@ import pytest
 from boto3.exceptions import S3UploadFailedError
 from botocore.exceptions import ClientError, EndpointConnectionError
 
+import digitalhub.stores.data.s3.store as s3_store_module
 from digitalhub.stores.data.s3.store import S3Store
-from digitalhub.utils.exceptions import ConfigError, StoreError
+from digitalhub.utils.exceptions import StoreError
 
 
-def test_download_without_destination_uses_temp_directory(tmp_path) -> None:
+def test_download_partition_skips_folder_markers(tmp_path) -> None:
+    # A folder marker ("prefix/") was downloaded onto the destination folder itself.
     store = object.__new__(S3Store)
     client = Mock()
-    store._build_temp = Mock(return_value=tmp_path)
     store._check_factory = Mock(return_value=(client, "bucket"))
-    store.is_partition = Mock(return_value=False)
-    store._check_overwrite = Mock()
-    store._build_path = Mock()
+    store._list_objects = Mock(return_value=["partition/", "partition/v1.0/", "partition/v1.0/table.csv"])
     store._download_file = Mock()
+    destination = tmp_path / "out"
 
-    assert store.download("s3://bucket/file.txt", None) == str(tmp_path / "file.txt")
+    store.download("s3://bucket/partition/", destination)
 
-    store._build_temp.assert_called_once_with()
-    store._download_file.assert_called_once_with("file.txt", tmp_path / "file.txt", client, "bucket")
+    store._download_file.assert_called_once_with(
+        "partition/v1.0/table.csv",
+        destination / "v1.0" / "table.csv",
+        client,
+        "bucket",
+    )
+    assert (destination / "v1.0").is_dir()
 
 
 def test_upload_dir_uses_posix_relative_keys(tmp_path) -> None:
@@ -143,7 +148,7 @@ def test_get_file_info_leaves_out_files_whose_metadata_cannot_be_read() -> None:
     assert [info["path"] for info in infos] == ["a.csv"]
 
 
-def test_check_factory_wraps_bucket_access_errors() -> None:
+def test_check_factory_wraps_bucket_access_errors(monkeypatch) -> None:
     store = object.__new__(S3Store)
     store._configurator = Mock()
     store._configurator.get_client_config.return_value = {}
@@ -151,21 +156,36 @@ def test_check_factory_wraps_bucket_access_errors() -> None:
     error = EndpointConnectionError(endpoint_url="https://s3.example")
     client = Mock()
     client.head_bucket.side_effect = error
-    store._get_client = Mock(return_value=client)
+    monkeypatch.setattr(s3_store_module.boto3, "client", Mock(return_value=client))
 
-    with pytest.raises(StoreError, match="S3 access check failed") as raised:
+    with pytest.raises(StoreError, match="S3 access check failed: No access to 'bucket' s3 bucket!") as raised:
         store._check_factory("s3://bucket/")
 
-    assert isinstance(raised.value.__cause__, ConfigError)
-    assert raised.value.__cause__.__cause__ is error
+    assert raised.value.__cause__ is error
 
 
-def test_read_df_partition_infers_each_extension_and_skips_nonfiles() -> None:
+def test_check_factory_retries_a_bounded_number_of_times(monkeypatch) -> None:
+    # Each refresh that reported success started a new check, without a limit.
+    store = object.__new__(S3Store)
+    store._configurator = Mock()
+    store._configurator.get_client_config.return_value = {}
+    store._configurator.eval_retry.return_value = True
+    client = Mock()
+    client.head_bucket.side_effect = EndpointConnectionError(endpoint_url="https://s3.example")
+    monkeypatch.setattr(s3_store_module.boto3, "client", Mock(return_value=client))
+
+    with pytest.raises(StoreError, match="S3 access check failed"):
+        store._check_factory("s3://bucket/")
+
+    assert client.head_bucket.call_count == s3_store_module.MAX_S3_ACCESS_RETRIES
+
+
+def test_read_df_partition_infers_each_extension_and_skips_nonfiles(monkeypatch) -> None:
     store = object.__new__(S3Store)
     reader = Mock()
     reader.read_df.side_effect = ["csv-frame", "json-frame"]
     reader.concat_dfs.return_value = "combined"
-    store._get_reader = Mock(return_value=reader)
+    monkeypatch.setattr(s3_store_module, "get_reader_by_engine", Mock(return_value=reader))
     client = Mock()
     store._check_factory = Mock(return_value=(client, "bucket"))
     store._list_objects = Mock(
@@ -206,9 +226,9 @@ def test_download_fileobject_streams_to_spooled_file() -> None:
     body.close.assert_called_once_with()
 
 
-def test_read_df_empty_s3_partition_raises_store_error() -> None:
+def test_read_df_empty_s3_partition_raises_store_error(monkeypatch) -> None:
     store = object.__new__(S3Store)
-    store._get_reader = Mock(return_value=Mock())
+    monkeypatch.setattr(s3_store_module, "get_reader_by_engine", Mock(return_value=Mock()))
     store._check_factory = Mock(return_value=(Mock(), "bucket"))
     store._list_objects = Mock(return_value=[])
 
