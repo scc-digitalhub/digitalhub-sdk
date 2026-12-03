@@ -35,7 +35,6 @@ dependencies = [
     "requests",
     "sqlalchemy",
     "tomli; python_version < '3.11'",
-    "typing-extensions>=4.4",
 ]
 
 [project.optional-dependencies]
@@ -63,7 +62,7 @@ dev = [
     "pytest-cov",
     "pytest",
     "regex",
-    "ty==0.0.109",
+    "ty==1.0.0",
 ]
 
 [project.urls]
