@@ -28,6 +28,7 @@ from digitalhub.entities._frameworks.k8s.models import CorePort, CorePullPolicy,
 from digitalhub.entities._mixin.executable.build import ExecutableBuildMixin
 from digitalhub.entities._mixin.executable.enums import ExecutableActions
 from digitalhub.entities._mixin.execution.spec import BuildSpecMixin, ServeSpecMixin
+from digitalhub.entities._mixin.material.spec import MaterialSpec
 from digitalhub.entities._mixin.source.builder import SourceBuilderMixin
 from digitalhub.entities._mixin.source.entity import SourceEntityMixin
 from digitalhub.entities._mixin.source.models import HandlerSourceCode, SourceCode
