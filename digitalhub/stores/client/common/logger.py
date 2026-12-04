@@ -32,8 +32,8 @@ def _safe_url(url: str) -> str:
     return urlunsplit((parsed_url.scheme, safe_netloc, parsed_url.path, safe_query, ""))
 
 
-def _should_omit_bodies(operation: str, url: str) -> bool:
-    if operation == OpsType.AUTH_REFRESH.value:
+def _should_omit_bodies(operation: OpsType, url: str) -> bool:
+    if operation is OpsType.AUTH_REFRESH:
         return True
     return "secrets" in {segment.casefold() for segment in urlsplit(url).path.split("/") if segment}
 
@@ -72,9 +72,8 @@ def log_request_response(
     logger: Logger,
     response: Response,
     *,
-    operation: str = OpsType.HTTP_REQUEST.value,
+    operation: OpsType = OpsType.HTTP_REQUEST,
     attempt: int = 1,
-    retry_reason: str | None = None,
 ) -> None:
     """
     Log HTTP request and response details at DEBUG level.
@@ -96,7 +95,7 @@ def log_request_response(
         )
 
     template = (
-        "Request: Operation: %s - Attempt: %s - Retry reason: %s - "
+        "Request: Operation: %s - Attempt: %s - "
         "HTTP %s %s - "
         "Status: %s - "
         "Headers: %s - "
@@ -105,9 +104,8 @@ def log_request_response(
     )
     logger.debug(
         template,
-        operation,
+        operation.value,
         attempt,
-        retry_reason or "none",
         response.request.method,
         safe_url,
         response.status_code,

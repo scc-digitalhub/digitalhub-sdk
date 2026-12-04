@@ -9,14 +9,13 @@ import typing
 from pathlib import Path
 from typing import NamedTuple
 
-from digitalhub.stores.client.auth.client_configurator import ClientConfigurator
 from digitalhub.stores.client.client import Client
-from digitalhub.stores.client.http.transport import HttpTransport
+from digitalhub.stores.client.http import HttpTransport
+from digitalhub.stores.client.identity import Identity
 from digitalhub.stores.data.builder import StoreBuilder
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities.run._base.entity import Run
-    from digitalhub.stores.client.auth.provider import AuthProvider
     from digitalhub.stores.data._base.credentials import StoreCredentials
     from digitalhub.stores.data._base.store import Store
 
@@ -71,7 +70,7 @@ class Session:
         self,
         *,
         transport: HttpTransport | None = None,
-        identity: AuthProvider | None = None,
+        identity: Identity | None = None,
     ) -> None:
         self._lock = threading.RLock()
         self._transport = transport if transport is not None else HttpTransport()
@@ -85,8 +84,17 @@ class Session:
         Switch the user identity to another profile and drop the project sessions.
         """
         with self._lock:
-            self.client().set_current_profile(profile)
+            self.identity().set_current_profile(profile)
             self._projects = {}
+
+    def identity(self) -> Identity:
+        """
+        Return the user identity, loaded on first use.
+        """
+        with self._lock:
+            if self._identity is None:
+                self._identity = Identity(self._transport)
+            return self._identity
 
     def client(self, project: str | None = None) -> Client:
         """
@@ -94,9 +102,7 @@ class Session:
         """
         with self._lock:
             if self._user_client is None:
-                if self._identity is None:
-                    self._identity = ClientConfigurator(self._transport)
-                self._user_client = Client(self._transport, self._identity)
+                self._user_client = Client(self._transport, self.identity())
             return self._user_client
 
     def project(self, name: str) -> ProjectSession:
@@ -141,10 +147,10 @@ class _UserStoreCredentials:
         self._session = session
 
     def get(self) -> dict:
-        return self._session.client().get_credentials_and_config()
+        return self._session.identity().get_credentials_and_config()
 
     def refresh(self) -> bool:
-        return self._session.client().eval_retry(check_token_validity=True)
+        return self._session.identity().refresh(check_token_validity=True)
 
 
 _session: Session | None = None

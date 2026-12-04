@@ -10,9 +10,7 @@ from typing import Any
 from digitalhub.entities._mixin.metrics.metrics import MetricType, update_metrics, validate_metric_value
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.utils import get_context
-from digitalhub.stores.client.common.enums import ApiType, BackendOp
-from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.targets import ContextMetricTarget
+from digitalhub.stores.client.paths import context_path
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._mixin.metrics.protocol import MetricsEntityProtocol
@@ -82,13 +80,7 @@ class ContextEntityMetricsProcessor:
         obj._entity_has_metrics = True
 
     def read_metrics(self, project: str, entity_type: str, entity_id: str) -> dict:
-        return get_context(project).client.execute(
-            ClientOp(
-                category=ApiType.CONTEXT,
-                operation=BackendOp.METRICS_READ,
-                target=ContextMetricTarget(project, entity_type, entity_id, None),
-            )
-        )
+        return get_context(project).client.get(f"{context_path(project, entity_type, entity_id)}/metrics")
 
     def update_metric(
         self,
@@ -98,11 +90,6 @@ class ContextEntityMetricsProcessor:
         metric_name: str,
         metric_value: Any,
     ) -> None:
-        get_context(project).client.execute(
-            ClientOp(
-                category=ApiType.CONTEXT,
-                operation=BackendOp.METRICS_UPDATE,
-                target=ContextMetricTarget(project, entity_type, entity_id, metric_name),
-                payload=metric_value,
-            )
+        get_context(project).client.put(
+            f"{context_path(project, entity_type, entity_id)}/metrics/{metric_name}", payload=metric_value
         )

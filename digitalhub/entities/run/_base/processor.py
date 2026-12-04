@@ -16,10 +16,7 @@ from digitalhub.entities.run._base.polling import finished, wait_until
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
 from digitalhub.factory.entity import entity_factory
 from digitalhub.factory.registry import registry
-from digitalhub.stores.client.common.enums import ApiType, BackendOp
-from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.options import LogsOptions
-from digitalhub.stores.client.compiler.targets import ContextEntityTarget
+from digitalhub.stores.client.paths import context_path
 from digitalhub.utils.exceptions import EntityError
 
 if typing.TYPE_CHECKING:
@@ -147,13 +144,9 @@ class RunProcessor:
         state: str | None = None,
     ) -> list[Log] | list[str | None]:
         """Read and build logs associated with a run. A log without content has ``None`` as text."""
-        objects: list[dict] = get_context(run.project).client.execute(
-            ClientOp(
-                category=ApiType.CONTEXT,
-                operation=BackendOp.LOGS_READ,
-                target=ContextEntityTarget(run.project, run.ENTITY_TYPE, run.id),
-                options=LogsOptions(state=state),
-            )
+        objects: list[dict] = get_context(run.project).client.get(
+            f"{context_path(run.project, run.ENTITY_TYPE, run.id)}/logs",
+            params={} if state is None else {"state": state},
         )
         logs = []
         for obj in objects:

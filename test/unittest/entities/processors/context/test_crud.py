@@ -8,7 +8,6 @@ from digitalhub.entities._mixin.versioned.mixin import VersionedMixin
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.utils import update_entity_identity
 from digitalhub.entities.task._base.entity import Task
-from digitalhub.stores.client.common.enums import BackendOp
 from digitalhub.utils.exceptions import EntityNotExistsError
 
 
@@ -54,7 +53,7 @@ def test_import_context_entity_updates_project_and_identity(monkeypatch, reset_i
     entity = VersionedEntity()
     saved_entity = VersionedEntity(project="target-project", entity_id=expected_id)
     context = _fake_context("target-project")
-    context.client.execute.return_value = saved_entity.to_dict()
+    context.client.post.return_value = saved_entity.to_dict()
     build_entity = Mock(side_effect=[entity, saved_entity])
     monkeypatch.setattr(crud_module, "read_yaml", Mock(return_value=_entity_dict()))
     monkeypatch.setattr(crud_module, "get_context", Mock(return_value=context))
@@ -74,7 +73,7 @@ def test_import_context_entity_updates_project_and_identity(monkeypatch, reset_i
     assert entity.metadata.project == "target-project"
     assert entity.metadata.version == expected_id
     assert entity.key == f"store://target-project/artifact/artifact-kind/artifact-name:{expected_id}"
-    assert _operations(context) == [(BackendOp.CREATE, entity.to_dict())]
+    assert _requests(context) == [("post", entity.to_dict())]
 
 
 @pytest.mark.parametrize("missing", [False, True])
@@ -84,13 +83,10 @@ def test_load_context_entity_returns_backend_entity(monkeypatch, missing: bool) 
     backend_entity = VersionedEntity(project="project", entity_id="backend-id")
     backend_response = backend_entity.to_dict()
     context = _fake_context("source-project")
-
-    def execute(op):
-        if missing and op.operation == BackendOp.UPDATE:
-            raise EntityNotExistsError("missing")
-        return backend_response
-
-    context.client.execute.side_effect = execute
+    context.client.post.return_value = backend_response
+    context.client.put.return_value = backend_response
+    if missing:
+        context.client.put.side_effect = EntityNotExistsError("missing")
     build_entity = Mock(side_effect=[source_entity, backend_entity])
     monkeypatch.setattr(crud_module, "read_yaml", Mock(return_value=_entity_dict()))
     monkeypatch.setattr(crud_module, "get_context", Mock(return_value=context))
@@ -101,8 +97,8 @@ def test_load_context_entity_returns_backend_entity(monkeypatch, missing: bool) 
     assert result is source_entity
     assert source_entity.stored is backend_entity
     assert build_entity.call_args_list[1] == call(backend_response, entity_type="artifact")
-    expected = [BackendOp.UPDATE, BackendOp.CREATE] if missing else [BackendOp.UPDATE]
-    assert [operation for operation, _ in _operations(context)] == expected
+    expected = ["put", "post"] if missing else ["put"]
+    assert [method for method, _ in _requests(context)] == expected
 
 
 def test_update_entity_identity_rebuilds_unversioned_task_key() -> None:
@@ -128,9 +124,9 @@ def _fake_context(name: str = "project") -> Mock:
     return context
 
 
-def _operations(context: Mock) -> list[tuple]:
-    """Operations and payloads the processor sent through the context client."""
-    return [(c.args[0].operation, c.args[0].payload) for c in context.client.execute.call_args_list]
+def _requests(context: Mock) -> list[tuple]:
+    """Methods and payloads the processor sent through the context client."""
+    return [(name, kwargs.get("payload")) for name, _, kwargs in context.client.method_calls]
 
 
 def _stored_entity_double() -> SimpleNamespace:
@@ -147,7 +143,7 @@ def _stored_entity_double() -> SimpleNamespace:
 def test_create_context_entity_posts_the_entity_and_updates_it_with_the_stored_one(monkeypatch) -> None:
     processor = ContextEntityCRUDProcessor()
     context = _fake_context()
-    context.client.execute.return_value = {"id": "stored"}
+    context.client.post.return_value = {"id": "stored"}
     monkeypatch.setattr(crud_module, "get_context", Mock(return_value=context))
     build_from_dict = Mock(return_value="stored-entity")
     monkeypatch.setattr(crud_module.entity_factory, "build_entity_from_dict", build_from_dict)
@@ -156,7 +152,7 @@ def test_create_context_entity_posts_the_entity_and_updates_it_with_the_stored_o
     assert processor.create_context_entity(entity) is entity
 
     crud_module.get_context.assert_called_once_with("project")
-    assert _operations(context) == [(BackendOp.CREATE, {"id": "local"})]
+    assert _requests(context) == [("post", {"id": "local"})]
     build_from_dict.assert_called_once_with({"id": "stored"}, entity_type="artifact")
     entity._update_attributes.assert_called_once_with("stored-entity")
 
@@ -164,7 +160,7 @@ def test_create_context_entity_posts_the_entity_and_updates_it_with_the_stored_o
 def test_update_context_entity_puts_the_entity_and_updates_it_with_the_stored_one(monkeypatch) -> None:
     processor = ContextEntityCRUDProcessor()
     context = _fake_context()
-    context.client.execute.return_value = {"id": "stored"}
+    context.client.put.return_value = {"id": "stored"}
     monkeypatch.setattr(crud_module, "get_context", Mock(return_value=context))
     build_from_dict = Mock(return_value="stored-entity")
     monkeypatch.setattr(crud_module.entity_factory, "build_entity_from_dict", build_from_dict)
@@ -173,7 +169,7 @@ def test_update_context_entity_puts_the_entity_and_updates_it_with_the_stored_on
     assert processor.update_context_entity(entity) is entity
 
     crud_module.get_context.assert_called_once_with("project")
-    assert _operations(context) == [(BackendOp.UPDATE, {"id": "local"})]
+    assert _requests(context) == [("put", {"id": "local"})]
     build_from_dict.assert_called_once_with({"id": "stored"}, entity_type="artifact")
     entity._update_attributes.assert_called_once_with("stored-entity")
 

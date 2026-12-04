@@ -7,24 +7,13 @@ import threading
 
 from requests import Response
 
-from digitalhub.stores.client.auth.client_configurator import ClientConfigurator
 from digitalhub.stores.client.client import Client
-from digitalhub.stores.client.common.enums import (
-    ApiType,
-    BackendOp,
-    ConfigurationVars,
-    CredentialsVars,
-)
-from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.targets import BaseEntityTarget
+from digitalhub.stores.client.common.enums import ConfigurationVars, CredentialsVars, OpsType
+from digitalhub.stores.client.identity import Identity
 from digitalhub.utils.exceptions import BackendError
 from digitalhub.utils.generic_utils import list_enum
 
-READ_PROJECT = ClientOp(
-    category=ApiType.BASE,
-    operation=BackendOp.READ,
-    target=BaseEntityTarget("project", "demo"),
-)
+READ_PROJECT = "/api/v1/projects/demo"
 
 # Long enough for a second refresh to arrive when refreshes are not serialized.
 OVERLAP_WINDOW = 0.5
@@ -49,12 +38,14 @@ class SingleUseRefreshCore:
         self.valid_refresh = {"R0"}
         self.refreshes: list[str] = []
 
-    def execute(self, request, attempt: int = 1, retry_reason: str | None = None) -> Response:
-        if request.api.endswith("/auth/token"):
-            return self._refresh(request.data["refresh_token"])
+    def send(
+        self, method: str, url: str, operation: OpsType = OpsType.HTTP_REQUEST, attempt: int = 1, **kwargs
+    ) -> Response:
+        if url.endswith("/auth/token"):
+            return self._refresh(kwargs["data"]["refresh_token"])
         if attempt == 1:
             self._first_requests.wait()
-        token = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        token = kwargs["headers"].get("Authorization", "").removeprefix("Bearer ")
         with self._lock:
             valid = token in self.valid_access
         return _response(200, {"name": "demo"}) if valid else _response(401, {"status": 401})
@@ -101,13 +92,13 @@ def test_threads_rejected_together_refresh_the_credentials_once(monkeypatch, tmp
     )
     monkeypatch.setenv(ConfigurationVars.DH_CONFIG.value, str(ini))
     core = SingleUseRefreshCore()
-    identity = ClientConfigurator(core)
+    identity = Identity(core)
     client = Client(core, identity)
     results: list = []
 
     def read() -> None:
         try:
-            results.append(client.execute(READ_PROJECT))
+            results.append(client.get(READ_PROJECT))
         except BackendError as error:
             results.append(error)
 
@@ -119,4 +110,4 @@ def test_threads_rejected_together_refresh_the_credentials_once(monkeypatch, tmp
 
     assert results == [{"name": "demo"}, {"name": "demo"}]
     assert core.refreshes == ["R0"]
-    assert identity._config_manager.is_using_env() is False
+    assert identity.get_credentials_and_config()[CredentialsVars.DHCORE_ACCESS_TOKEN.value] == "A1"

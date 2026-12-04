@@ -5,10 +5,7 @@
 from __future__ import annotations
 
 from digitalhub.entities._processors.utils import get_context
-from digitalhub.stores.client.common.enums import ApiType, BackendOp
-from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.options import StopResumeOptions
-from digitalhub.stores.client.compiler.targets import ContextEntityTarget
+from digitalhub.stores.client.paths import context_path
 
 
 class ContextEntityControlProcessor:
@@ -21,7 +18,7 @@ class ContextEntityControlProcessor:
         entity_id: str,
         reason: str | None = None,
     ) -> None:
-        self._change_entity_state(BackendOp.STOP, project, entity_type, entity_id, reason)
+        self._change_entity_state("stop", project, entity_type, entity_id, reason)
 
     def resume_entity(
         self,
@@ -30,22 +27,18 @@ class ContextEntityControlProcessor:
         entity_id: str,
         reason: str | None = None,
     ) -> None:
-        self._change_entity_state(BackendOp.RESUME, project, entity_type, entity_id, reason)
+        self._change_entity_state("resume", project, entity_type, entity_id, reason)
 
     @staticmethod
     def _change_entity_state(
-        operation: BackendOp,
+        action: str,
         project: str,
         entity_type: str,
         entity_id: str,
         reason: str | None,
     ) -> None:
-        get_context(project).client.execute(
-            ClientOp(
-                category=ApiType.CONTEXT,
-                operation=operation,
-                target=ContextEntityTarget(project, entity_type, entity_id),
-                payload={},
-                options=StopResumeOptions(reason=reason),
-            )
+        get_context(project).client.post(
+            f"{context_path(project, entity_type, entity_id)}/{action}",
+            payload={},
+            params={} if reason is None else {"reason": reason},
         )

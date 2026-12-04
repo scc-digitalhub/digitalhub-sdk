@@ -7,9 +7,6 @@ from unittest.mock import Mock
 
 import digitalhub.entities._processors.context.metrics as metrics_module
 from digitalhub.entities._processors.context.metrics import ContextEntityMetricsProcessor
-from digitalhub.stores.client.common.enums import ApiType, BackendOp
-from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.targets import ContextMetricTarget
 
 
 def _context() -> tuple[SimpleNamespace, Mock, object]:
@@ -18,9 +15,9 @@ def _context() -> tuple[SimpleNamespace, Mock, object]:
     return context, client, object()
 
 
-def test_read_metrics_uses_backend_operation_request(monkeypatch) -> None:
+def test_read_metrics_gets_the_metrics_of_the_entity(monkeypatch) -> None:
     context, client, _ = _context()
-    client.execute.return_value = {"accuracy": 0.9}
+    client.get.return_value = {"accuracy": 0.9}
     monkeypatch.setattr(metrics_module, "get_context", Mock(return_value=context))
 
     result = ContextEntityMetricsProcessor().read_metrics(
@@ -30,16 +27,10 @@ def test_read_metrics_uses_backend_operation_request(monkeypatch) -> None:
     )
 
     assert result == {"accuracy": 0.9}
-    client.execute.assert_called_once_with(
-        ClientOp(
-            category=ApiType.CONTEXT,
-            operation=BackendOp.METRICS_READ,
-            target=ContextMetricTarget("project", "run", "run-id", None),
-        )
-    )
+    client.get.assert_called_once_with("/api/v1/-/project/runs/run-id/metrics")
 
 
-def test_update_metric_uses_backend_operation_request(monkeypatch) -> None:
+def test_update_metric_puts_one_metric(monkeypatch) -> None:
     context, client, _ = _context()
     monkeypatch.setattr(metrics_module, "get_context", Mock(return_value=context))
 
@@ -52,14 +43,7 @@ def test_update_metric_uses_backend_operation_request(monkeypatch) -> None:
     )
 
     assert result is None
-    client.execute.assert_called_once_with(
-        ClientOp(
-            category=ApiType.CONTEXT,
-            operation=BackendOp.METRICS_UPDATE,
-            target=ContextMetricTarget("project", "run", "run-id", "accuracy"),
-            payload=[0.8, 0.9],
-        )
-    )
+    client.put.assert_called_once_with("/api/v1/-/project/runs/run-id/metrics/accuracy", payload=[0.8, 0.9])
 
 
 def test_log_metrics_reads_the_stored_metrics_once(monkeypatch) -> None:

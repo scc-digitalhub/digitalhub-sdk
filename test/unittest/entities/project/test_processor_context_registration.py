@@ -32,8 +32,8 @@ def _project_dict(source: Path) -> dict:
 def _backend(monkeypatch, module, response) -> Mock:
     """Make the client resolved by ``module`` answer every request with ``response``."""
     client = Mock()
-    client.execute.return_value = response
-    client.execute_list.return_value = response
+    for method in (client.get, client.post, client.put, client.list):
+        method.return_value = response
     monkeypatch.setattr(module, "resolve_client", Mock(return_value=client))
     return client
 
@@ -92,7 +92,7 @@ def test_unknown_project_is_read_from_the_backend_when_its_data_is_needed(sessio
     client = _backend(monkeypatch, context_module, _project_dict(tmp_path / "backend"))
 
     context = get_context("demo")
-    client.execute.assert_not_called()
+    client.get.assert_not_called()
 
     assert context.root == tmp_path / "backend"
     assert session.project("demo").data.root == tmp_path / "backend"

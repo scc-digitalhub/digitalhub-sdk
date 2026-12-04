@@ -2,143 +2,208 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from dataclasses import FrozenInstanceError
-from unittest.mock import Mock
+import json
+from unittest.mock import Mock, call
 
 import pytest
+from requests import Response
 
-import digitalhub.stores.client.client as client_module
-import digitalhub.stores.client.compiler.compiler as compiler_module
 from digitalhub.stores.client.client import Client
 from digitalhub.stores.client.common.constants import K8S_RESOURCE_PROFILES_KEY, WELL_KNOWN_CONFIGURATION
-from digitalhub.stores.client.common.enums import ApiType, BackendOp
-from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.options import DeleteAllVersionsOptions, OpaqueOptions
-from digitalhub.stores.client.compiler.targets import BaseCollectionTarget, ContextCollectionTarget
-from digitalhub.stores.client.http.request import BackendReq
+from digitalhub.stores.client.paths import PAGE_START
+from digitalhub.utils.exceptions import BackendError, ClientError, ForbiddenError, UnauthorizedError
+
+ENDPOINT = "https://core.test"
+BEARER = {"Authorization": "Bearer A0"}
+JSON = {"Content-Type": "application/json"}
+
+
+def _response(status_code: int = 200, body: object = None, headers: dict | None = None) -> Response:
+    response = Response()
+    response.status_code = status_code
+    response.headers.update(headers or {})
+    response._content = b"" if body is None else json.dumps(body).encode()
+    return response
 
 
 @pytest.fixture
-def client_with_handler(monkeypatch):
-    configurator = Mock()
-    api_builder = Mock()
+def identity() -> Mock:
+    identity = Mock()
+    identity.get_endpoint.return_value = ENDPOINT
+    identity.authenticate.return_value = BEARER
+    return identity
+
+
+@pytest.fixture
+def transport() -> Mock:
     transport = Mock()
-    http_handler = Mock()
+    transport.send.return_value = _response(body={})
+    return transport
 
-    handler_factory = Mock(return_value=http_handler)
-    monkeypatch.setattr(compiler_module, "ClientApiBuilder", lambda: api_builder)
-    monkeypatch.setattr(client_module, "HttpRequestHandler", handler_factory)
 
-    client = Client(transport, configurator)
-    return (
-        client,
-        configurator,
-        api_builder,
-        transport,
-        http_handler,
-        handler_factory,
+@pytest.fixture
+def client(transport, identity) -> Client:
+    return Client(transport, identity)
+
+
+def test_get_and_delete_send_the_path_and_params(client, transport) -> None:
+    transport.send.return_value = _response(body={"name": "demo"})
+
+    assert client.get("/api/v1/projects/demo") == {"name": "demo"}
+    client.delete("/api/v1/-/demo/artifacts", params={"cascade": "true", "name": "artifact"})
+
+    assert transport.send.call_args_list == [
+        call("GET", f"{ENDPOINT}/api/v1/projects/demo", headers=BEARER, params=None),
+        call(
+            "DELETE",
+            f"{ENDPOINT}/api/v1/-/demo/artifacts",
+            headers=BEARER,
+            params={"cascade": "true", "name": "artifact"},
+        ),
+    ]
+
+
+def test_post_put_and_patch_send_the_payload_as_json(client, transport) -> None:
+    client.post("/api/v1/-/demo/runs/r1/stop", payload={}, params={"reason": "why"})
+    client.put("/api/v1/-/demo/models/m1/metrics/acc", payload=[1, 2])
+    client.patch("/api/v1/-/demo/artifacts/a1", payload={"status": {}}, params={"force": "true"})
+
+    assert transport.send.call_args_list == [
+        call(
+            "POST",
+            f"{ENDPOINT}/api/v1/-/demo/runs/r1/stop",
+            headers={**JSON, **BEARER},
+            params={"reason": "why"},
+            data="{}",
+        ),
+        call(
+            "PUT",
+            f"{ENDPOINT}/api/v1/-/demo/models/m1/metrics/acc",
+            headers={**JSON, **BEARER},
+            params=None,
+            data="[1, 2]",
+        ),
+        call(
+            "PATCH",
+            f"{ENDPOINT}/api/v1/-/demo/artifacts/a1",
+            headers={**JSON, **BEARER},
+            params={"force": "true"},
+            data='{"status": {}}',
+        ),
+    ]
+
+
+def test_an_empty_body_is_an_empty_dict(client, transport) -> None:
+    transport.send.return_value = _response(body=None)
+
+    assert client.delete("/api/v1/-/demo/artifacts/a1") == {}
+
+
+def test_options_returns_the_allowed_methods(client, transport) -> None:
+    transport.send.return_value = _response(headers={"Allow": "GET, PUT,PATCH ,DELETE,OPTIONS"})
+
+    assert client.options("/api/v1/-/demo/artifacts/a1") == ["GET", "PUT", "PATCH", "DELETE", "OPTIONS"]
+    transport.send.assert_called_once_with("OPTIONS", f"{ENDPOINT}/api/v1/-/demo/artifacts/a1", headers=BEARER)
+
+
+def test_options_raises_for_an_error_response(client, transport) -> None:
+    transport.send.return_value = _response(404, "not found")
+
+    with pytest.raises(BackendError):
+        client.options("/api/v1/-/demo/artifacts/a1")
+
+
+def test_first_stops_after_the_first_non_empty_page(client, transport) -> None:
+    transport.send.return_value = _response(body={"content": [{"id": "first"}, {"id": "second"}], "totalPages": 3})
+
+    assert client.first("/api/v1/-/demo/artifacts", params={"name": "a"}) == {"id": "first"}
+    assert [c.kwargs["params"] for c in transport.send.call_args_list] == [{"name": "a", "page": PAGE_START}]
+
+
+def test_first_raises_for_empty_pages(client, transport) -> None:
+    transport.send.return_value = _response(body={"content": [], "totalPages": 1})
+
+    with pytest.raises(BackendError, match="No object found"):
+        client.first("/api/v1/-/demo/artifacts")
+
+
+def test_list_collects_every_page(client, transport) -> None:
+    transport.send.side_effect = [
+        _response(body={"content": [{"id": "first"}], "totalPages": 2}),
+        _response(body={"content": [{"id": "second"}], "totalPages": 2}),
+    ]
+
+    assert client.list("/api/v1/-/demo/artifacts") == [{"id": "first"}, {"id": "second"}]
+    assert [c.kwargs["params"] for c in transport.send.call_args_list] == [{"page": 0}, {"page": 1}]
+
+
+def test_list_starts_from_the_page_in_the_params(client, transport) -> None:
+    transport.send.return_value = _response(body={"content": [], "totalPages": 1})
+    params = {"q": "x", "page": 0, "size": 25, "sort": "created,DESC"}
+
+    client.list("/api/v1/-/demo/solr/search/item", params=params)
+
+    assert transport.send.call_args.kwargs["params"] == params
+
+
+def test_get_k8s_resource_profiles_reads_the_well_known_configuration(client, transport) -> None:
+    transport.send.return_value = _response(body={K8S_RESOURCE_PROFILES_KEY: ["gpu", "cpu"]})
+
+    assert client.get_k8s_resource_profiles() == ["gpu", "cpu"]
+    assert transport.send.call_args.args == ("GET", ENDPOINT + WELL_KNOWN_CONFIGURATION)
+
+
+def test_an_unsupported_api_level_raises(client, transport) -> None:
+    transport.send.return_value = _response(body={}, headers={"X-Api-Level": "1"})
+
+    with pytest.raises(ClientError, match="API level not supported"):
+        client.get("/api/v1/projects/demo")
+
+
+def test_a_rejected_request_is_sent_again_with_the_refreshed_credentials(client, transport, identity) -> None:
+    identity.authenticate.side_effect = [BEARER, {"Authorization": "Basic dTpw"}]
+    identity.invalidate.return_value = True
+    transport.send.side_effect = [_response(401, "Unauthorized"), _response(body={"result": "ok"})]
+
+    assert client.post("/api/v1/projects", payload={}) == {"result": "ok"}
+
+    identity.invalidate.assert_called_once_with(BEARER)
+    assert transport.send.call_args_list[1] == call(
+        "POST",
+        f"{ENDPOINT}/api/v1/projects",
+        attempt=2,
+        headers={**JSON, "Authorization": "Basic dTpw"},
+        params=None,
+        data="{}",
     )
 
 
-def test_client_wires_injected_transport_and_auth(client_with_handler) -> None:
-    _, configurator, _, transport, _, handler_factory = client_with_handler
+def test_a_request_rejected_twice_raises_unauthorized(client, transport, identity) -> None:
+    identity.invalidate.return_value = True
+    transport.send.return_value = _response(401, "Unauthorized")
 
-    handler_factory.assert_called_once_with(configurator, transport)
+    with pytest.raises(UnauthorizedError):
+        client.get("/api/v1/projects/demo")
 
-
-def test_client_operation_contains_only_semantic_request_data() -> None:
-    request = ClientOp(
-        category=ApiType.BASE,
-        operation=BackendOp.CREATE,
-        target=BaseCollectionTarget("project"),
-        options=OpaqueOptions({"state": "READY"}),
-        payload={"name": "demo"},
-    )
-
-    assert request.target == BaseCollectionTarget("project")
-    assert request.options == OpaqueOptions({"state": "READY"})
-    assert request.payload == {"name": "demo"}
-
-    with pytest.raises(FrozenInstanceError):
-        request.target.entity_type = "other"
-
-    with pytest.raises(TypeError):
-        ClientOp(
-            category=ApiType.BASE,
-            operation=BackendOp.CREATE,
-            timeout=4,
-        )
+    assert transport.send.call_count == 2
+    identity.invalidate.assert_called_once()
 
 
-def test_execute_compiles_backend_operation_request(client_with_handler) -> None:
-    client, _, api_builder, _, http_handler, _ = client_with_handler
-    api_builder.build_api.return_value = "/projects"
-    http_handler.execute_request.return_value = {"name": "demo"}
-    request = ClientOp(
-        category=ApiType.BASE,
-        operation=BackendOp.CREATE,
-        target=BaseCollectionTarget("project"),
-        options=OpaqueOptions({"state": "READY"}),
-        payload={"name": "demo"},
-    )
+def test_a_rejected_request_is_not_sent_again_without_working_credentials(client, transport, identity) -> None:
+    identity.invalidate.return_value = False
+    transport.send.return_value = _response(401, "Unauthorized")
 
-    result = client.execute(request)
+    with pytest.raises(UnauthorizedError):
+        client.get("/api/v1/projects/demo")
 
-    assert result == {"name": "demo"}
-    api_builder.build_api.assert_called_once_with(
-        ApiType.BASE,
-        BackendOp.CREATE,
-        BaseCollectionTarget("project"),
-    )
-    http_handler.execute_request.assert_called_once_with(
-        BackendReq(
-            method="POST",
-            api="/projects",
-            operation="entity.create",
-            params={"state": "READY"},
-            headers={"Content-Type": "application/json"},
-            data='{"name": "demo"}',
-        )
-    )
+    assert transport.send.call_count == 1
 
 
-def test_execute_compiles_delete_all_versions(client_with_handler) -> None:
-    client, _, api_builder, _, http_handler, _ = client_with_handler
-    api_builder.build_api.return_value = "/projects"
-    http_handler.execute_request.return_value = {"deleted": True}
-    request = ClientOp(
-        category=ApiType.CONTEXT,
-        operation=BackendOp.DELETE_ALL_VERSIONS,
-        target=ContextCollectionTarget("demo", "artifact"),
-        options=DeleteAllVersionsOptions(name="artifact", cascade=True),
-    )
+def test_a_forbidden_request_does_not_refresh_the_credentials(client, transport, identity) -> None:
+    transport.send.return_value = _response(403, "Forbidden")
 
-    result = client.execute(request)
+    with pytest.raises(ForbiddenError):
+        client.get("/api/v1/projects/demo")
 
-    assert result == {"deleted": True}
-    http_handler.execute_request.assert_called_once_with(
-        BackendReq(
-            method="DELETE",
-            api="/projects",
-            operation="entity.delete",
-            params={"name": "artifact", "cascade": "true"},
-        )
-    )
-
-
-def test_get_k8s_resource_profiles_uses_the_http_handler(client_with_handler) -> None:
-    client, _, _, _, http_handler, _ = client_with_handler
-    http_handler.execute_request.return_value = {
-        K8S_RESOURCE_PROFILES_KEY: ["gpu", "cpu"],
-    }
-
-    result = client.get_k8s_resource_profiles()
-
-    assert result == ["gpu", "cpu"]
-    http_handler.execute_request.assert_called_once_with(
-        BackendReq(
-            method="GET",
-            api=WELL_KNOWN_CONFIGURATION,
-            operation="config.k8s_resource_profiles",
-        )
-    )
+    identity.invalidate.assert_not_called()
+    assert transport.send.call_count == 1

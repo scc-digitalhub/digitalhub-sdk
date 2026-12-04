@@ -7,7 +7,6 @@ from __future__ import annotations
 import typing
 
 from digitalhub.stores.client.common.enums import ConfigurationVars
-from digitalhub.stores.client.factory import get_client
 from digitalhub.stores.session import get_session
 
 if typing.TYPE_CHECKING:
@@ -24,7 +23,7 @@ def get_default_store_uri(project_config: dict | None = None) -> str:
     if store is not None:
         return store
 
-    store = get_client().get_credentials_and_config().get(var)
+    store = get_session().identity().get_credentials_and_config().get(var)
 
     if store is None or store == "":
         raise ValueError(

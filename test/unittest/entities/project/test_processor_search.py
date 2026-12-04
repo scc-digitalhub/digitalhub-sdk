@@ -7,10 +7,6 @@ from unittest.mock import Mock
 
 import digitalhub.entities.project._base.processor as search_module
 from digitalhub.entities.project._base.processor import ProjectProcessor
-from digitalhub.stores.client.common.enums import ApiType, BackendOp
-from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.options import SearchOptions
-from digitalhub.stores.client.compiler.targets import ContextProjectTarget
 from digitalhub.utils.exceptions import BackendError
 
 
@@ -31,7 +27,7 @@ def _entity(*, include_spec: bool = True) -> dict:
 
 def _processor(monkeypatch, entity: dict) -> tuple[ProjectProcessor, Mock, Mock]:
     context = SimpleNamespace(name="demo", client=Mock())
-    context.client.execute_list.return_value = [entity]
+    context.client.list.return_value = [entity]
     monkeypatch.setattr(search_module, "get_context", Mock(return_value=context))
     crud_processor = Mock()
     return ProjectProcessor(crud_processor), context.client, crud_processor
@@ -47,15 +43,11 @@ def test_search_builds_complete_entities_from_paginated_results(monkeypatch) -> 
     assert result[0][0].ENTITY_TYPE == "artifact"
     assert result[0][0].name == "artifact-1"
     assert result[1] == []
-    client.execute_list.assert_called_once_with(
-        ClientOp(
-            category=ApiType.CONTEXT,
-            operation=BackendOp.SEARCH,
-            target=ContextProjectTarget("demo"),
-            options=SearchOptions(query="artifact"),
-        )
+    client.list.assert_called_once_with(
+        "/api/v1/-/demo/solr/search/item",
+        params={"q": "artifact", "fq": ["metadata.updated:[* TO *]"], "page": 0, "size": 25, "sort": "created,DESC"},
     )
-    client.execute.assert_not_called()
+    client.get.assert_not_called()
     crud_processor.read_context_entity.assert_not_called()
 
 

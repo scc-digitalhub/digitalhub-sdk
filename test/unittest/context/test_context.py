@@ -79,12 +79,12 @@ def test_project_context_io_is_lazy(session, monkeypatch, tmp_path) -> None:
     context = get_context("project")
 
     assert not root.exists()
-    client.execute.assert_not_called()
+    client.get.assert_not_called()
 
     assert context.is_running
-    client.execute.assert_called_once()
+    client.get.assert_called_once()
     assert context.run is run
-    client.execute.assert_called_once()
+    client.get.assert_called_once()
 
     monkeypatch.setattr(ProjectProcessor, "_refresh_to_dict", Mock(return_value={"spec": {}}))
     monkeypatch.setattr(ProjectProcessor, "_get_entity_types", Mock(return_value=[]))
@@ -112,20 +112,20 @@ def test_registering_a_project_again_updates_its_data_and_keeps_the_run(session,
 
 def test_missing_project_data_is_read_once_from_the_backend(session, monkeypatch, tmp_path) -> None:
     client = Mock()
-    client.execute.return_value = {"name": "project", "kind": "project", "spec": {"source": str(tmp_path)}}
+    client.get.return_value = {"name": "project", "kind": "project", "spec": {"source": str(tmp_path)}}
     monkeypatch.setattr(context_module, "resolve_client", Mock(return_value=client))
 
     context = get_context("project")
-    client.execute.assert_not_called()
+    client.get.assert_not_called()
 
     assert context.root == tmp_path
     assert get_context("project").config == {}
-    client.execute.assert_called_once()
+    client.get.assert_called_once()
 
 
 def test_missing_project_raises_when_its_data_is_needed(session, monkeypatch) -> None:
     client = Mock()
-    client.execute.side_effect = EntityNotExistsError("No such project.")
+    client.get.side_effect = EntityNotExistsError("No such project.")
     monkeypatch.setattr(context_module, "resolve_client", Mock(return_value=client))
 
     context = get_context("project")

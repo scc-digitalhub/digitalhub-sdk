@@ -406,12 +406,12 @@ def test_update_artifact_updates_the_passed_entity(monkeypatch) -> None:
     entity = entity_factory.build_entity_from_dict(obj)
     payload = entity.to_dict()
     context = Mock()
-    context.client.execute.return_value = {**obj, "metadata": {**obj["metadata"], "description": "stored"}}
+    context.client.put.return_value = {**obj, "metadata": {**obj["metadata"], "description": "stored"}}
     monkeypatch.setattr(crud_processor_module, "get_context", Mock(return_value=context))
 
     assert context_crud.update_artifact(entity) is entity
     assert entity.metadata.description == "stored"
-    assert context.client.execute.call_args.args[0].payload == payload
+    assert context.client.put.call_args.kwargs["payload"] == payload
 
 
 def test_register_artifact_creates_the_entity_ready(monkeypatch) -> None:

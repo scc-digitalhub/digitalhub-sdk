@@ -99,7 +99,7 @@ from digitalhub.entities import (
     update_workflow,
 )
 from digitalhub.factory.registry import registry as _registry
-from digitalhub.stores.client.common.api import (
+from digitalhub.stores.api import (
     get_credentials_and_config,
     get_current_profile,
     get_k8s_resource_profiles,

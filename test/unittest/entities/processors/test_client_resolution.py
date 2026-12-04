@@ -28,12 +28,12 @@ def _response() -> Response:
 
 
 def _install_session(monkeypatch) -> Session:
-    """Replace the process session with one on a recording transport and a pass-through identity."""
+    """Replace the process session with one on a recording transport and an identity without credentials."""
     transport = Mock()
-    transport.execute.side_effect = lambda request, **_: _response()
+    transport.send.side_effect = lambda *args, **kwargs: _response()
     identity = Mock()
     identity.get_endpoint.return_value = "https://core.example"
-    identity.authenticate.side_effect = lambda request: request
+    identity.authenticate.return_value = {}
     current = Session(transport=transport, identity=identity)
     monkeypatch.setattr(session_module, "_session", current)
     return current
@@ -88,8 +88,8 @@ def test_operations_use_the_client_of_the_current_session(session, monkeypatch, 
     ProjectProcessor().delete_project_entity("project", "demo", clean_context=False)
     ContextEntityControlProcessor().stop_entity("demo", "run", "run-id")
 
-    assert session._transport.execute.call_count == 2
-    assert current._transport.execute.call_count == 2
+    assert session._transport.send.call_count == 2
+    assert current._transport.send.call_count == 2
 
 
 def test_context_resolves_the_client_for_its_project(monkeypatch, tmp_path) -> None:

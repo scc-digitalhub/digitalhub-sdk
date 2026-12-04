@@ -12,8 +12,8 @@ import pytest
 
 import digitalhub.stores.session as session_module
 from digitalhub.context.api import get_context, register_project
-from digitalhub.stores.client.auth.client_configurator import ClientConfigurator
 from digitalhub.stores.client.common.enums import ConfigurationVars, CredentialsVars
+from digitalhub.stores.client.identity import Identity
 from digitalhub.stores.data.api import get_store
 from digitalhub.stores.session import ProjectData, Session, get_session
 from digitalhub.utils.generic_utils import list_enum
@@ -31,7 +31,7 @@ STORE_CREDENTIALS = {
 
 
 def _identity() -> Mock:
-    identity = Mock(spec=ClientConfigurator)
+    identity = Mock(spec=Identity)
     identity.get_endpoint.return_value = "https://core.example"
     identity.authenticate.side_effect = lambda request: request
     identity.get_credentials_and_config.return_value = STORE_CREDENTIALS
@@ -94,12 +94,12 @@ def test_dh_config_set_after_import_applies_to_the_session(monkeypatch, tmp_path
     monkeypatch.setattr(session_module, "_session", None)
     monkeypatch.setenv(ConfigurationVars.DH_CONFIG.value, str(ini))
 
-    assert get_session().client().get_current_profile() == "test"
+    assert get_session().identity().get_current_profile() == "test"
 
 
 def test_first_client_is_built_once_under_concurrent_use(monkeypatch) -> None:
     factory, paused, resume, calls = _pause_first_call(lambda transport: _identity())
-    monkeypatch.setattr(session_module, "ClientConfigurator", factory)
+    monkeypatch.setattr(session_module, "Identity", factory)
     session = Session(transport=Mock())
 
     clients = _call_concurrently(session.client, paused, resume)
@@ -157,8 +157,8 @@ def test_stores_are_built_once_per_type_with_the_session_credentials(session) ->
 
 def test_store_credentials_refresh_through_the_user_identity() -> None:
     identity = _identity()
-    identity.evaluate_refresh.return_value = True
+    identity.refresh.return_value = True
     session = Session(transport=Mock(), identity=identity)
 
     assert session.store_credentials("demo").refresh() is True
-    identity.evaluate_refresh.assert_called_once_with(check_token_validity=True)
+    identity.refresh.assert_called_once_with(check_token_validity=True)

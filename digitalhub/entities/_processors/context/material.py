@@ -19,9 +19,7 @@ from digitalhub.entities._mixin.material.files import MaterialFile
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.utils import check_kind_type, get_context
 from digitalhub.factory.entity import entity_factory
-from digitalhub.stores.client.common.enums import ApiType, BackendOp
-from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.targets import ContextEntityTarget
+from digitalhub.stores.client.paths import context_path
 from digitalhub.stores.data.api import get_store
 from digitalhub.utils.exceptions import BackendError, EntityError, EntityErrorFileNotFound
 from digitalhub.utils.logger.logger import get_logger
@@ -179,13 +177,7 @@ class ContextEntityMaterialProcessor:
     ) -> list[dict]:
         """Read information about files associated with a specific entity."""
         context = get_context(project)
-        return context.client.execute_list(
-            ClientOp(
-                category=ApiType.CONTEXT,
-                operation=BackendOp.FILES_READ,
-                target=ContextEntityTarget(context.name, entity_type, entity_id),
-            )
-        )
+        return context.client.list(f"{context_path(context.name, entity_type, entity_id)}/files/info")
 
     def update_files_info(
         self,
@@ -196,14 +188,7 @@ class ContextEntityMaterialProcessor:
     ) -> None:
         """Update information about files associated with a specific entity."""
         context = get_context(project)
-        context.client.execute(
-            ClientOp(
-                category=ApiType.CONTEXT,
-                operation=BackendOp.FILES_UPDATE,
-                target=ContextEntityTarget(context.name, entity_type, entity_id),
-                payload=entity_list,
-            )
-        )
+        context.client.put(f"{context_path(context.name, entity_type, entity_id)}/files/info", payload=entity_list)
 
     def log_entity_with_upload(
         self,

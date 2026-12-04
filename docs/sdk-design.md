@@ -31,7 +31,7 @@ Every entity except the project lives inside a project, and knows it only by nam
 
 **A change of Core starts over.** `dh.set_current_profile()` drops the project sessions, so project data are read again from the new Core.
 
-Entities and processors never keep a client. They ask for it at every operation, so a new profile or refreshed credentials take effect everywhere at once.
+Entities and processors never keep a client. They ask for it at every operation (`resolve_client()`), so a new profile or refreshed credentials take effect everywhere at once. The functions that work on the session, like this one and the public ones on credentials and profiles, are in `stores/api.py`, next to the session: the client package does not know the session.
 
 **The current run gives lineage for free.** Inside a run's container, the SDK finds the run through the `RUN_ID` environment variable. While a run is active, every entity logged in the project gets a `produced_by` relationship to it, without any work from the user.
 
@@ -139,11 +139,11 @@ S3 and database credentials come from the same configuration as the Core credent
 
 The profile is the one in `DH_NAME`, or the current one in the file; `dh.set_current_profile()` changes it.
 
-Nothing else is configurable. Timeouts, page sizes and refresh attempts are constants in the modules that use them: the user cannot change them, and the SDK alone decides where the file is.
+Nothing else is configurable. Timeouts and page sizes are constants in the modules that use them: the user cannot change them, and the SDK alone decides where the file is.
 
-**Authentication.** The SDK supports a personal access token, which it exchanges for tokens, OAuth2 access and refresh tokens, a plain access token, and user and password. When Core rejects the credentials, the SDK refreshes them once and repeats the request.
+**Authentication.** The session holds the user's identity: the profile, its credentials, and the way to refresh them. The SDK supports a personal access token, which it exchanges for tokens, OAuth2 access and refresh tokens, a plain access token, and user and password. When Core rejects the credentials, the SDK refreshes them once and repeats the request. If they cannot be refreshed, it moves to the file credentials, if the file changed in the meantime, or to the environment ones; when none works, the request fails as unauthorized. Refreshes run one at a time, because Core's refresh tokens work once, and the new tokens are kept in memory and saved to the profile, when the file can be written. With `DOTENV_WRITE=true` they also go to the `.env` next to the file, which is then loaded into the environment.
 
-**The client** turns operations such as "read run X of project P" into HTTP requests. It handles API versions, pagination and errors, which become SDK exceptions.
+**The client** sends HTTP requests to Core paths, which callers build with the functions in `stores/client/paths.py`. It adds the identity's credentials as headers, and handles API versions and pagination. The requests themselves go through `stores/client/http.py`: the session's connection pool, the default timeout, a debug log that hides credentials and secrets, and the SDK exceptions for connection and response errors.
 
 ## Design principles
 

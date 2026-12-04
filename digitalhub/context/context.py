@@ -13,10 +13,8 @@ from types import MappingProxyType
 from digitalhub.entities._commons.enums import EntityTypes, Relationship
 from digitalhub.factory.entity import entity_factory
 from digitalhub.runtimes.enums import RuntimeEnvVar
-from digitalhub.stores.client.common.enums import ApiType, BackendOp
-from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.targets import BaseEntityTarget, ContextEntityTarget
-from digitalhub.stores.client.factory import resolve_client
+from digitalhub.stores.api import resolve_client
+from digitalhub.stores.client.paths import base_path, context_path
 from digitalhub.stores.session import RunState
 from digitalhub.utils.exceptions import BackendError, ContextError, EntityNotExistsError
 from digitalhub.utils.logger.logger import get_logger
@@ -81,13 +79,7 @@ class Context:
         if data is not None:
             return data
         try:
-            obj = self.client.execute(
-                ClientOp(
-                    category=ApiType.BASE,
-                    operation=BackendOp.READ,
-                    target=BaseEntityTarget(EntityTypes.PROJECT.value, self.name),
-                )
-            )
+            obj = self.client.get(base_path(EntityTypes.PROJECT.value, self.name))
         except EntityNotExistsError:
             raise ContextError(f"Project '{self.name}' not found.")
         # The project entity imports this module through its processor: the class is only promised.
@@ -185,12 +177,6 @@ class Context:
         """
         Read a run of the project from the backend.
         """
-        run_dict = self.client.execute(
-            ClientOp(
-                category=ApiType.CONTEXT,
-                operation=BackendOp.READ,
-                target=ContextEntityTarget(self.name, EntityTypes.RUN.value, run_id),
-            )
-        )
+        run_dict = self.client.get(context_path(self.name, EntityTypes.RUN.value, run_id))
         # The run entity imports this module through ContextEntity: the class is only promised.
         return entity_factory.build_entity_from_dict(obj=run_dict, entity_type=EntityTypes.RUN.value)  # ty: ignore[invalid-explicit-return]

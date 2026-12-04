@@ -20,11 +20,8 @@ from digitalhub.entities._processors.context.executable import ContextEntityExec
 from digitalhub.entities._processors.utils import get_context
 from digitalhub.entities.workflow._base.entity import Workflow
 from digitalhub.factory.entity import entity_factory
-from digitalhub.stores.client.common.enums import ApiType, BackendOp
-from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.options import DeleteOptions, NoOptions, SearchOptions, ShareOptions
-from digitalhub.stores.client.compiler.targets import BaseCollectionTarget, BaseEntityTarget, ContextProjectTarget
-from digitalhub.stores.client.factory import resolve_client
+from digitalhub.stores.api import resolve_client
+from digitalhub.stores.client.paths import base_path, search_params, search_path
 from digitalhub.utils.exceptions import BackendError, EntityAlreadyExistsError, EntityError, EntityNotExistsError
 from digitalhub.utils.io_utils import read_yaml, write_yaml
 from digitalhub.utils.logger.logger import get_logger
@@ -89,14 +86,7 @@ class ProjectProcessor:
 
     def create_project_entity(self, project: Project) -> Project:
         """Create ``project`` in the backend, register its context and update it with the stored state."""
-        stored = resolve_client().execute(
-            ClientOp(
-                category=ApiType.BASE,
-                operation=BackendOp.CREATE,
-                target=BaseCollectionTarget(project.ENTITY_TYPE),
-                payload=project.to_dict(),
-            )
-        )
+        stored = resolve_client().post(base_path(project.ENTITY_TYPE), payload=project.to_dict())
         project._update_attributes(self._registered(stored))
         return project
 
@@ -106,13 +96,7 @@ class ProjectProcessor:
 
     def read_project_entity(self, entity_type: str, entity_name: str) -> Project:
         """Read a project from the backend and register its context."""
-        stored = resolve_client().execute(
-            ClientOp(
-                category=ApiType.BASE,
-                operation=BackendOp.READ,
-                target=BaseEntityTarget(entity_type, entity_name),
-            )
-        )
+        stored = resolve_client().get(base_path(entity_type, entity_name))
         return self._registered(stored)
 
     def refresh_project_entity(self, project: Project) -> Project:
@@ -122,13 +106,7 @@ class ProjectProcessor:
 
     def list_project_entities(self, entity_type: str) -> list[Project]:
         """List the projects; listing registers no context."""
-        stored = resolve_client().execute_list(
-            ClientOp(
-                category=ApiType.BASE,
-                operation=BackendOp.LIST,
-                target=BaseCollectionTarget(entity_type),
-            )
-        )
+        stored = resolve_client().list(base_path(entity_type))
         return [_as_project(entity_factory.build_entity_from_dict(obj)) for obj in stored]
 
     def import_project_entity(self, file: str, **kwargs) -> Project:
@@ -261,14 +239,7 @@ class ProjectProcessor:
 
     def update_project_entity(self, project: Project) -> Project:
         """Update ``project`` in the backend, register its context and update it with the stored state."""
-        stored = resolve_client().execute(
-            ClientOp(
-                category=ApiType.BASE,
-                operation=BackendOp.UPDATE,
-                target=BaseEntityTarget(project.ENTITY_TYPE, project.name),
-                payload=project.to_dict(),
-            )
-        )
+        stored = resolve_client().put(base_path(project.ENTITY_TYPE, project.name), payload=project.to_dict())
         project._update_attributes(self._registered(stored))
         return project
 
@@ -280,13 +251,8 @@ class ProjectProcessor:
         clean_context: bool = True,
     ) -> dict:
         """Delete a project; its context is removed only after the backend deleted it."""
-        response = resolve_client().execute(
-            ClientOp(
-                category=ApiType.BASE,
-                operation=BackendOp.DELETE,
-                target=BaseEntityTarget(entity_type, entity_name),
-                options=DeleteOptions(cascade=cascade),
-            )
+        response = resolve_client().delete(
+            base_path(entity_type, entity_name), params={"cascade": str(cascade).lower()}
         )
         if clean_context:
             delete_context(entity_name)
@@ -315,45 +281,15 @@ class ProjectProcessor:
         role: str | None = None,
     ) -> None:
         client = resolve_client()
-        target = BaseEntityTarget(entity_type, entity_name)
-        entity_id = None
-
+        path = f"{base_path(entity_type, entity_name)}/share"
         if unshare:
-            users = client.execute(
-                ClientOp(
-                    category=ApiType.BASE,
-                    operation=BackendOp.SHARE_READ,
-                    target=target,
-                    options=NoOptions(),
-                )
-            )
-            for u in users:
+            for u in client.get(path):
                 if u["user"] == user:
-                    entity_id = u["id"]
-                    break
-            else:
-                raise ValueError(f"User '{user}' does not have access to project.")
-
-        options = ShareOptions(user=user, unshare=unshare, share_id=entity_id, role=role)
-        if unshare:
-            client.execute(
-                ClientOp(
-                    category=ApiType.BASE,
-                    operation=BackendOp.UNSHARE,
-                    target=target,
-                    options=options,
-                )
-            )
-            return
-        client.execute(
-            ClientOp(
-                category=ApiType.BASE,
-                operation=BackendOp.SHARE,
-                target=target,
-                options=options,
-                payload={},
-            )
-        )
+                    client.delete(path, params={"user": user, "id": u["id"]})
+                    return
+            raise ValueError(f"User '{user}' does not have access to project.")
+        params = {"user": user} if role is None else {"user": user, "role": role}
+        client.post(path, payload={}, params=params)
 
     def search_entity(
         self,
@@ -369,23 +305,19 @@ class ProjectProcessor:
         **kwargs,
     ) -> tuple[list[ContextEntity], list[dict]]:
         context = get_context(project)
-        entities = context.client.execute_list(
-            ClientOp(
-                category=ApiType.CONTEXT,
-                operation=BackendOp.SEARCH,
-                target=ContextProjectTarget(context.name),
-                options=SearchOptions(
-                    query=query,
-                    entity_types=entity_types,
-                    name=name,
-                    kind=kind,
-                    created=created,
-                    updated=updated,
-                    description=description,
-                    labels=labels,
-                    **kwargs,
-                ),
-            )
+        entities = context.client.list(
+            search_path(context.name),
+            params=search_params(
+                query=query,
+                entity_types=entity_types,
+                name=name,
+                kind=kind,
+                created=created,
+                updated=updated,
+                description=description,
+                labels=labels,
+                **kwargs,
+            ),
         )
         living_entities = []
         dead_entities = []

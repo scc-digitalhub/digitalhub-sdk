@@ -7,15 +7,6 @@ from unittest.mock import Mock
 
 import digitalhub.entities._processors.context.crud as context_crud_module
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
-from digitalhub.stores.client.common.enums import ApiType, BackendOp
-from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.options import (
-    DeleteAllVersionsOptions,
-    ListOptions,
-    NoOptions,
-    ReadAllVersionsOptions,
-)
-from digitalhub.stores.client.compiler.targets import ContextCollectionTarget, ContextEntityTarget
 
 
 def _context(monkeypatch, function: str = "get_context") -> Mock:
@@ -37,27 +28,19 @@ def _entity(entity_dict: dict) -> SimpleNamespace:
     )
 
 
-def test_create_context_entity_uses_backend_operation_request(monkeypatch) -> None:
+def test_create_context_entity_posts_to_the_collection(monkeypatch) -> None:
     context = _context(monkeypatch)
-    context.client.execute.return_value = {"id": "artifact-id"}
+    context.client.post.return_value = {"id": "artifact-id"}
     entity_dict = {"name": "artifact"}
 
     ContextEntityCRUDProcessor().create_context_entity(_entity(entity_dict))
 
-    context.client.execute.assert_called_once_with(
-        ClientOp(
-            category=ApiType.CONTEXT,
-            operation=BackendOp.CREATE,
-            target=ContextCollectionTarget("demo", "artifact"),
-            options=NoOptions(),
-            payload=entity_dict,
-        )
-    )
+    context.client.post.assert_called_once_with("/api/v1/-/demo/artifacts", payload=entity_dict)
 
 
 def test_read_context_entity_by_name_uses_first_list_result(monkeypatch) -> None:
     context = _context(monkeypatch, "get_context_from_identifier")
-    context.client.execute_first.return_value = {"name": "artifact"}
+    context.client.first.return_value = {"name": "artifact"}
     monkeypatch.setattr(
         context_crud_module,
         "parse_identifier",
@@ -70,19 +53,12 @@ def test_read_context_entity_by_name_uses_first_list_result(monkeypatch) -> None
     context_crud_module.entity_factory.build_entity_from_dict.assert_called_once_with(
         {"name": "artifact"}, entity_type="artifact"
     )
-    context.client.execute_first.assert_called_once_with(
-        ClientOp(
-            category=ApiType.CONTEXT,
-            operation=BackendOp.LIST,
-            target=ContextCollectionTarget("demo", "artifact"),
-            options=ListOptions(name="artifact"),
-        )
-    )
+    context.client.first.assert_called_once_with("/api/v1/-/demo/artifacts", params={"name": "artifact"})
 
 
-def test_read_context_entity_by_id_uses_read_operation(monkeypatch) -> None:
+def test_read_context_entity_by_id_gets_the_entity(monkeypatch) -> None:
     context = _context(monkeypatch, "get_context_from_identifier")
-    context.client.execute.return_value = {"id": "artifact-id"}
+    context.client.get.return_value = {"id": "artifact-id"}
     monkeypatch.setattr(
         context_crud_module,
         "parse_identifier",
@@ -92,18 +68,12 @@ def test_read_context_entity_by_id_uses_read_operation(monkeypatch) -> None:
     result = ContextEntityCRUDProcessor().read_context_entity("artifact-id", entity_type="artifact", project="demo")
 
     assert result == "entity"
-    context.client.execute.assert_called_once_with(
-        ClientOp(
-            category=ApiType.CONTEXT,
-            operation=BackendOp.READ,
-            target=ContextEntityTarget("demo", "artifact", "artifact-id"),
-        )
-    )
+    context.client.get.assert_called_once_with("/api/v1/-/demo/artifacts/artifact-id")
 
 
-def test_read_context_entity_versions_uses_list_operation(monkeypatch) -> None:
+def test_read_context_entity_versions_lists_every_version(monkeypatch) -> None:
     context = _context(monkeypatch, "get_context_from_identifier")
-    context.client.execute_list.return_value = [{"key": "store://demo/artifact/artifact/artifact:artifact-id"}]
+    context.client.list.return_value = [{"key": "store://demo/artifact/artifact/artifact:artifact-id"}]
     monkeypatch.setattr(
         context_crud_module,
         "parse_identifier",
@@ -113,19 +83,14 @@ def test_read_context_entity_versions_uses_list_operation(monkeypatch) -> None:
     result = ContextEntityCRUDProcessor().read_context_entity_versions("artifact", project="demo")
 
     assert result == ["entity"]
-    context.client.execute_list.assert_called_once_with(
-        ClientOp(
-            category=ApiType.CONTEXT,
-            operation=BackendOp.READ_ALL_VERSIONS,
-            target=ContextCollectionTarget("demo", "artifact"),
-            options=ReadAllVersionsOptions(name="artifact"),
-        )
+    context.client.list.assert_called_once_with(
+        "/api/v1/-/demo/artifacts", params={"versions": "all", "name": "artifact"}
     )
 
 
-def test_list_context_entities_uses_paginated_execution(monkeypatch) -> None:
+def test_list_context_entities_sends_the_set_filters(monkeypatch) -> None:
     context = _context(monkeypatch)
-    context.client.execute_list.return_value = [{"name": "artifact"}]
+    context.client.list.return_value = [{"name": "artifact"}]
 
     result = ContextEntityCRUDProcessor().list_context_entities(
         "demo",
@@ -135,37 +100,24 @@ def test_list_context_entities_uses_paginated_execution(monkeypatch) -> None:
     )
 
     assert result == ["entity"]
-    context.client.execute_list.assert_called_once_with(
-        ClientOp(
-            category=ApiType.CONTEXT,
-            operation=BackendOp.LIST,
-            target=ContextCollectionTarget("demo", "artifact"),
-            options=ListOptions(q="ready", labels=["production"]),
-        )
+    context.client.list.assert_called_once_with(
+        "/api/v1/-/demo/artifacts", params={"q": "ready", "labels": ["production"]}
     )
 
 
-def test_update_context_entity_uses_backend_operation_request(monkeypatch) -> None:
+def test_update_context_entity_puts_the_entity(monkeypatch) -> None:
     context = _context(monkeypatch)
-    context.client.execute.return_value = {"id": "artifact-id"}
+    context.client.put.return_value = {"id": "artifact-id"}
     entity_dict = {"status": {"state": "READY"}}
 
     ContextEntityCRUDProcessor().update_context_entity(_entity(entity_dict))
 
-    context.client.execute.assert_called_once_with(
-        ClientOp(
-            category=ApiType.CONTEXT,
-            operation=BackendOp.UPDATE,
-            target=ContextEntityTarget("demo", "artifact", "artifact-id"),
-            options=NoOptions(),
-            payload=entity_dict,
-        )
-    )
+    context.client.put.assert_called_once_with("/api/v1/-/demo/artifacts/artifact-id", payload=entity_dict)
 
 
-def test_delete_context_entity_all_versions_uses_semantic_parameters(monkeypatch) -> None:
+def test_delete_context_entity_all_versions_sends_name_and_cascade(monkeypatch) -> None:
     context = _context(monkeypatch, "get_context_from_identifier")
-    context.client.execute.return_value = {"deleted": True}
+    context.client.delete.return_value = {"deleted": True}
     monkeypatch.setattr(
         context_crud_module,
         "parse_identifier",
@@ -179,13 +131,8 @@ def test_delete_context_entity_all_versions_uses_semantic_parameters(monkeypatch
     )
 
     assert result == {"deleted": True}
-    context.client.execute.assert_called_once_with(
-        ClientOp(
-            category=ApiType.CONTEXT,
-            operation=BackendOp.DELETE_ALL_VERSIONS,
-            target=ContextCollectionTarget("demo", "artifact"),
-            options=DeleteAllVersionsOptions(name="artifact", cascade=True),
-        )
+    context.client.delete.assert_called_once_with(
+        "/api/v1/-/demo/artifacts", params={"cascade": "true", "name": "artifact"}
     )
 
 
@@ -194,7 +141,7 @@ def test_read_context_entity_by_key_builds_with_the_type_of_the_key(monkeypatch)
     # of the key, read_context_entity(key) failed, for example when exporting
     # a project, and the import by key now relies on it.
     context = _context(monkeypatch, "get_context_from_identifier")
-    context.client.execute.return_value = {"id": "function-id"}
+    context.client.get.return_value = {"id": "function-id"}
 
     ContextEntityCRUDProcessor().read_context_entity("store://demo/function/not-installed/f:function-id")
 

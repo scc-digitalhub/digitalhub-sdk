@@ -19,22 +19,6 @@ class AuthType(Enum):
     NO_AUTH = "no_auth"
 
 
-class SetCreds(Enum):
-    """
-    Supported credential environments.
-    """
-
-    DEFAULT = "__default"
-    DH_PROFILE = "DH_NAME"
-
-
-class CredentialSource(Enum):
-    """Active source of credentials for the current client session."""
-
-    FILE = "file"
-    ENV = "env"
-
-
 class ConfigurationVars(Enum):
     """
     List of supported configuration variables.
@@ -107,66 +91,10 @@ class CredentialsVars(Enum):
     DHCORE_ID_TOKEN = "DHCORE_ID_TOKEN"
 
 
-class ApiType(Enum):
-    """
-    API categories.
-    """
-
-    BASE = "base"
-    CONTEXT = "context"
-
-
-class HttpMethod(str, Enum):
-    """HTTP methods used by compiled backend requests."""
-
-    GET = "GET"
-    POST = "POST"
-    PUT = "PUT"
-    DELETE = "DELETE"
-
-
 class OpsType(Enum):
     """Observable operation types for backend requests."""
 
     HTTP_REQUEST = "http.request"
-    ENTITY_CREATE = "entity.create"
-    ENTITY_READ = "entity.read"
-    ENTITY_UPDATE = "entity.update"
-    ENTITY_DELETE = "entity.delete"
-    ENTITY_LIST = "entity.list"
-    ENTITY_SEARCH = "entity.search"
     AUTH_REFRESH = "auth.refresh"
     AUTH_DISCOVERY = "auth.discovery"
     AUTH_VALIDATE = "auth.validate"
-    CONFIG_K8S_RESOURCE_PROFILES = "config.k8s_resource_profiles"
-
-
-class BackendOp(Enum):
-    """
-    Backend operations.
-    """
-
-    CREATE = "create"
-    READ = "read"
-    READ_ALL_VERSIONS = "read_all_versions"
-    UPDATE = "update"
-    DELETE = "delete"
-    DELETE_ALL_VERSIONS = "delete_all_versions"
-    LIST = "list"
-    STOP = "stop"
-    RESUME = "resume"
-    DATA = "data"
-    FILES = "files"
-    LOGS = "logs"
-    SEARCH = "search"
-    SHARE = "share"
-    METRICS = "metrics"
-    SHARE_READ = "share_read"
-    UNSHARE = "unshare"
-    DATA_READ = "data_read"
-    DATA_UPDATE = "data_update"
-    FILES_READ = "files_read"
-    FILES_UPDATE = "files_update"
-    LOGS_READ = "logs_read"
-    METRICS_READ = "metrics_read"
-    METRICS_UPDATE = "metrics_update"

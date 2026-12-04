@@ -15,10 +15,6 @@ from digitalhub.entities.log._base.entity import Log
 from digitalhub.entities.run._base.processor import RunProcessor
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
 from digitalhub.entities.run._base.spec import RunSpec
-from digitalhub.stores.client.common.enums import ApiType, BackendOp
-from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.options import LogsOptions
-from digitalhub.stores.client.compiler.targets import ContextEntityTarget
 from digitalhub.utils.exceptions import EntityError
 from digitalhub.utils.generic_utils import encode_string
 
@@ -418,7 +414,7 @@ def test_read_logs_builds_logs_and_decodes_content(monkeypatch) -> None:
             "spec": {"run": "run-id"},
         },
     ]
-    client.execute.return_value = logs
+    client.get.return_value = logs
     monkeypatch.setattr(run_processor_module, "get_context", Mock(return_value=context))
     run = SimpleNamespace(project="project", ENTITY_TYPE="run", id="run-id")
 
@@ -428,17 +424,10 @@ def test_read_logs_builds_logs_and_decodes_content(monkeypatch) -> None:
     assert all(isinstance(log, Log) for log in result)
     assert [log.kind for log in result] == ["log", "log"]
     assert [log.text for log in result] == ["run finished", None]
-    client.execute.assert_called_once_with(
-        ClientOp(
-            category=ApiType.CONTEXT,
-            operation=BackendOp.LOGS_READ,
-            target=ContextEntityTarget("project", "run", "run-id"),
-            options=LogsOptions(state="READY"),
-        )
-    )
+    client.get.assert_called_once_with("/api/v1/-/project/runs/run-id/logs", params={"state": "READY"})
 
     client.reset_mock()
-    client.execute.return_value = [
+    client.get.return_value = [
         {
             "project": "project",
             "name": "text-log",

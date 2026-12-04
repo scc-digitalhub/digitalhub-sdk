@@ -9,14 +9,20 @@ from digitalhub.entities.project._base.spec import ProjectSpec
 from digitalhub.stores.client.common.enums import ConfigurationVars
 
 
+def _identity(monkeypatch, values: dict) -> Mock:
+    identity = Mock()
+    identity.get_credentials_and_config.return_value = values
+    monkeypatch.setattr(data_api, "get_session", Mock(return_value=Mock(identity=Mock(return_value=identity))))
+    return identity
+
+
 def test_default_store_uri_prefers_project_config(monkeypatch) -> None:
     var = ConfigurationVars.DEFAULT_FILES_STORE.value
     key = var.lower().replace("dhcore_", "")
-    client = Mock()
-    monkeypatch.setattr(data_api, "get_client", Mock(return_value=client))
+    identity = _identity(monkeypatch, {})
 
     assert data_api.get_default_store_uri({key: "s3://project-store"}) == "s3://project-store"
-    client.get_credentials_and_config.assert_not_called()
+    identity.get_credentials_and_config.assert_not_called()
 
 
 def test_default_store_uri_reads_the_config_of_a_project_spec() -> None:
@@ -27,11 +33,9 @@ def test_default_store_uri_reads_the_config_of_a_project_spec() -> None:
     assert data_api.get_default_store_uri(spec.config) == "s3://project-store"
 
 
-def test_default_store_uri_falls_back_to_client_config(monkeypatch) -> None:
+def test_default_store_uri_falls_back_to_the_identity_config(monkeypatch) -> None:
     var = ConfigurationVars.DEFAULT_FILES_STORE.value
-    client = Mock()
-    client.get_credentials_and_config.return_value = {var: "s3://client-store"}
-    monkeypatch.setattr(data_api, "get_client", Mock(return_value=client))
+    identity = _identity(monkeypatch, {var: "s3://client-store"})
 
     assert data_api.get_default_store_uri({}) == "s3://client-store"
-    client.get_credentials_and_config.assert_called_once_with()
+    identity.get_credentials_and_config.assert_called_once_with()

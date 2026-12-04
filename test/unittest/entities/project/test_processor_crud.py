@@ -16,7 +16,7 @@ from digitalhub.utils.exceptions import EntityError
 def test_delete_project_preserves_context_when_backend_delete_fails(monkeypatch) -> None:
     processor = ProjectProcessor()
     client = Mock()
-    client.execute.side_effect = RuntimeError("delete failed")
+    client.delete.side_effect = RuntimeError("delete failed")
     delete_context = Mock()
     monkeypatch.setattr(base_crud_module, "delete_context", delete_context)
     monkeypatch.setattr(base_crud_module, "resolve_client", Mock(return_value=client))

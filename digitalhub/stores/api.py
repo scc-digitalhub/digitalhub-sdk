@@ -4,8 +4,25 @@
 
 from __future__ import annotations
 
-from digitalhub.stores.client.factory import get_client
+import typing
+
 from digitalhub.stores.session import get_session
+
+if typing.TYPE_CHECKING:
+    from digitalhub.stores.client.client import Client
+
+
+def resolve_client(project: str | None = None) -> Client:
+    """
+    Return the client for a backend operation, resolved at the time of the operation.
+
+    This is the single resolution point used by entities, contexts and processors. Callers
+    must not keep the result: resolving on every use is what will let per-project credentials
+    take effect everywhere. ``project`` is None for operations not scoped to a project, such
+    as listing projects; today every project shares the default client, and the parameter is
+    the hook for per-project credentials.
+    """
+    return get_session().client(project)
 
 
 def refresh_token() -> None:
@@ -15,7 +32,7 @@ def refresh_token() -> None:
     Uses the OAuth2 refresh token, or exchanges the personal access token,
     stored in the client configuration to obtain a new access token.
     """
-    get_client().eval_retry()
+    get_session().identity().refresh()
 
 
 def get_credentials_and_config() -> dict:
@@ -27,7 +44,7 @@ def get_credentials_and_config() -> dict:
     dict
         Current client credentials and configuration details.
     """
-    return get_client().get_credentials_and_config()
+    return get_session().identity().get_credentials_and_config()
 
 
 def set_current_profile(profile: str) -> None:
@@ -54,7 +71,7 @@ def get_current_profile() -> str:
     str
         Name of the current credentials profile.
     """
-    return get_client().get_current_profile()
+    return get_session().identity().get_current_profile()
 
 
 def get_k8s_resource_profiles() -> list[str]:
@@ -66,4 +83,4 @@ def get_k8s_resource_profiles() -> list[str]:
     list[str]
         Kubernetes resource profile names.
     """
-    return get_client().get_k8s_resource_profiles()
+    return resolve_client().get_k8s_resource_profiles()
