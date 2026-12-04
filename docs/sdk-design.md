@@ -117,7 +117,7 @@ The registry loads the runtimes on first need, after the core kinds. A few behav
 Artifacts, dataitems and models describe files. Their `spec.path` is a URI that points at them. There are three ways to create them:
 
 - `log_*` (for example `dh.log_artifact(name, source="model.pkl")`) creates the entity and uploads the source. The SDK chooses the path in the project's default store, `<store>/<project>/<type>/<name>/<id>/`. The status shows the upload: `UPLOADING`, then `READY`, or `ERROR` with a message;
-- `register_*` creates the entity for files that already exist, without uploading;
+- `register_*` creates the entity for files that already exist, without uploading, already `READY`;
 - `new_*` creates the entity only.
 
 The **store** is chosen by the URI scheme: S3, local files, HTTP URLs, SQL databases and Hugging Face. The session builds one store per type, on first use, and imports its libraries only then.

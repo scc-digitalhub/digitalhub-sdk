@@ -12,7 +12,7 @@ import digitalhub.entities.dataitem.croissant.crud as croissant_crud
 import digitalhub.entities.dataitem.crud as context_crud
 import digitalhub.entities.dataitem.dataitem.crud as dataitem_crud
 import digitalhub.entities.dataitem.table.crud as table_crud
-from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
+from digitalhub.entities._commons.enums import EntityKinds, EntityTypes, State
 from digitalhub.entities._processors import crud_factory
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
@@ -45,10 +45,9 @@ def test_register_dataitem_delegates_to_base_with_specific_kind(monkeypatch) -> 
 
 
 def test_register_base_dataitem_passes_source_as_path(monkeypatch) -> None:
-    new_dataitem = Mock(return_value="dataitem")
-    monkeypatch.setattr(base_crud, "new_dataitem", new_dataitem)
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity", Mock(side_effect=lambda obj: obj))
 
-    result = base_crud.register_base_dataitem(
+    dataitem = base_crud.register_base_dataitem(
         project="my-project",
         source=["s3://my-bucket/data/data.csv"],
         entity_kind=EntityKinds.DATAITEM_DATAITEM.value,
@@ -56,19 +55,10 @@ def test_register_base_dataitem_passes_source_as_path(monkeypatch) -> None:
         format=None,
     )
 
-    assert result == "dataitem"
-    new_dataitem.assert_called_once_with(
-        project="my-project",
-        name="data",
-        kind=EntityKinds.DATAITEM_DATAITEM.value,
-        uuid=None,
-        version=None,
-        description=None,
-        labels=None,
-        embedded=False,
-        path="s3://my-bucket/data/data.csv",
-        extensions=None,
-    )
+    assert dataitem.name == "data"
+    assert dataitem.kind == EntityKinds.DATAITEM_DATAITEM.value
+    assert dataitem.spec.path == "s3://my-bucket/data/data.csv"
+    assert dataitem.status.state == State.READY.value
 
 
 @pytest.mark.parametrize(

@@ -124,7 +124,6 @@ def register_base_dataitem(
     Register a dataitem entity for an existing source.
     """
     return _crud.register(
-        new_dataitem,
         project=project,
         source=source,
         entity_kind=entity_kind,

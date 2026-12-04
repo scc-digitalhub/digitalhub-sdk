@@ -73,15 +73,19 @@ class ContextEntityCRUDProcessor:
         obj._update_attributes(entity_factory.build_entity_from_dict(stored, entity_type=obj.ENTITY_TYPE))
         return obj
 
-    def create_context_entity_from_params(self, entity_type: str, **kwargs) -> ContextEntity:
-        """Build an entity of ``entity_type`` from parameters, then create it."""
+    def build_context_entity_from_params(self, entity_type: str, **kwargs) -> ContextEntity:
+        """Build an entity of ``entity_type`` from parameters, ready to be created."""
         entity_kind = kwargs.get("kind")
         if entity_kind is None:
             raise BuilderError("Missing 'kind' parameter.")
         check_kind_type(entity_kind, entity_type)
         obj: ContextEntity = entity_factory.build_entity_from_params(entity_type=entity_type, **kwargs)
         obj._post_create_hook_before_save()
-        return self.create_context_entity(obj)
+        return obj
+
+    def create_context_entity_from_params(self, entity_type: str, **kwargs) -> ContextEntity:
+        """Build an entity of ``entity_type`` from parameters, then create it."""
+        return self.create_context_entity(self.build_context_entity_from_params(entity_type, **kwargs))
 
     def export_context_entity(self, obj: ContextEntity) -> str:
         pth = obj._context().ensure_root() / f"{obj.ENTITY_TYPE}s-{obj.id}.yaml"

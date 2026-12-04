@@ -11,7 +11,7 @@ import digitalhub.entities._processors.context.crud as crud_processor_module
 import digitalhub.entities.artifact._base.crud as artifact_base_crud
 import digitalhub.entities.artifact.artifact.crud as artifact_crud
 import digitalhub.entities.artifact.crud as context_crud
-from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
+from digitalhub.entities._commons.enums import EntityKinds, EntityTypes, State
 from digitalhub.entities._processors import crud_factory
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
@@ -50,13 +50,12 @@ def test_register_artifact_delegates_to_base_with_specific_kind(monkeypatch) -> 
 
 def test_register_base_artifact_uses_source_as_path_and_infers_name(monkeypatch) -> None:
     source = ["s3://my-bucket/models/my-model.pkl"]
-    new_artifact = Mock(return_value="artifact")
     kind_warning = Mock()
-    monkeypatch.setattr(artifact_base_crud, "new_artifact", new_artifact)
     monkeypatch.setattr(crud_factory, "kind_warning", kind_warning)
     monkeypatch.setattr(material_utils, "name_warning", Mock())
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity", Mock(side_effect=lambda obj: obj))
 
-    result = artifact_base_crud.register_base_artifact(
+    artifact = artifact_base_crud.register_base_artifact(
         project="my-project",
         source=source,
         entity_kind=EntityKinds.ARTIFACT_ARTIFACT.value,
@@ -70,25 +69,18 @@ def test_register_base_artifact_uses_source_as_path_and_infers_name(monkeypatch)
         format=None,
     )
 
-    assert result == "artifact"
     kind_warning.assert_called_once_with(
         requested_kind=None,
         set_kind=EntityKinds.ARTIFACT_ARTIFACT.value,
         entity_type=EntityTypes.ARTIFACT.value,
     )
-    new_artifact.assert_called_once_with(
-        project="my-project",
-        name="my-model",
-        kind=EntityKinds.ARTIFACT_ARTIFACT.value,
-        uuid=None,
-        version=None,
-        description="Registered artifact",
-        labels=None,
-        embedded=False,
-        path=source[0],
-        extensions=None,
-        src_path="s3://my-bucket/incoming/my-model.pkl",
-    )
+    assert isinstance(artifact, Artifact)
+    assert artifact.name == "my-model"
+    assert artifact.kind == EntityKinds.ARTIFACT_ARTIFACT.value
+    assert artifact.metadata.description == "Registered artifact"
+    assert artifact.spec.path == source[0]
+    assert artifact.spec.src_path == "s3://my-bucket/incoming/my-model.pkl"
+    assert artifact.status.state == State.READY.value
 
 
 @pytest.mark.parametrize(
@@ -422,3 +414,29 @@ def test_update_artifact_updates_the_passed_entity(monkeypatch) -> None:
     assert context_crud.update_artifact(entity) is entity
     assert entity.metadata.description == "stored"
     assert context.client.execute.call_args.args[0].payload == payload
+
+
+def test_register_artifact_creates_the_entity_ready(monkeypatch) -> None:
+    create_entity = Mock(side_effect=lambda obj: obj)
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity", create_entity)
+
+    artifact = artifact_crud.register_artifact(
+        project="my-project",
+        source="s3://my-bucket/models/my-model.pkl",
+        name="my-model",
+    )
+
+    assert artifact.status.state == State.READY.value
+    assert create_entity.call_args.args[-1].to_dict()["status"]["state"] == State.READY.value
+
+
+def test_artifact_state_is_not_a_parameter(monkeypatch) -> None:
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity", Mock(side_effect=lambda obj: obj))
+    source = "s3://my-bucket/models/my-model.pkl"
+
+    with pytest.raises(TypeError, match="state"):
+        artifact_base_crud.new_artifact(
+            project="my-project", name="my-model", kind=EntityKinds.ARTIFACT_ARTIFACT.value, path=source, state="READY"
+        )
+    with pytest.raises(TypeError, match="state"):
+        artifact_crud.register_artifact(project="my-project", source=source, name="my-model", state="ERROR")

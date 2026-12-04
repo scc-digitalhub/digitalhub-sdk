@@ -139,7 +139,6 @@ def register_base_artifact(
     Register an artifact entity for an existing source.
     """
     return _crud.register(
-        new_artifact,
         project=project,
         source=source,
         entity_kind=entity_kind,

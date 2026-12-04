@@ -9,7 +9,7 @@ import pytest
 import digitalhub.entities.model._base.crud as base_crud
 import digitalhub.entities.model.crud as context_crud
 import digitalhub.entities.model.model.crud as model_crud
-from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
+from digitalhub.entities._commons.enums import EntityKinds, EntityTypes, State
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
 from digitalhub.entities.model._base.entity import Model
@@ -74,10 +74,9 @@ def test_register_model_delegates_to_base_with_specific_kind(monkeypatch) -> Non
 
 
 def test_register_base_model_passes_source_as_path(monkeypatch) -> None:
-    new_model = Mock(return_value="model")
-    monkeypatch.setattr(base_crud, "new_model", new_model)
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity", Mock(side_effect=lambda obj: obj))
 
-    result = base_crud.register_base_model(
+    model = base_crud.register_base_model(
         project="my-project",
         source=["s3://my-bucket/models/model.bin"],
         entity_kind=EntityKinds.MODEL_MODEL.value,
@@ -86,20 +85,11 @@ def test_register_base_model_passes_source_as_path(monkeypatch) -> None:
         algorithm="resnet",
     )
 
-    assert result == "model"
-    new_model.assert_called_once_with(
-        project="my-project",
-        name="model",
-        kind=EntityKinds.MODEL_MODEL.value,
-        uuid=None,
-        version=None,
-        description=None,
-        labels=None,
-        embedded=False,
-        path="s3://my-bucket/models/model.bin",
-        extensions=None,
-        algorithm="resnet",
-    )
+    assert model.name == "model"
+    assert model.kind == EntityKinds.MODEL_MODEL.value
+    assert model.spec.path == "s3://my-bucket/models/model.bin"
+    assert model.spec.algorithm == "resnet"
+    assert model.status.state == State.READY.value
 
 
 def test_new_model_delegates_to_context_processor(monkeypatch) -> None:

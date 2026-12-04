@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import builtins
 import typing
-from collections.abc import Callable
 from typing import Any, Generic, TypeVar
 
+from digitalhub.entities._commons.enums import State
 from digitalhub.entities._commons.utils import build_log_name_from_source, ensure_instance
 from digitalhub.entities._mixin.material.utils import build_register_name, kind_warning
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
@@ -171,7 +171,6 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
 
     def register(
         self,
-        create_entity: Callable[..., EntityT],
         *,
         project: str,
         source: SourcesOrListOfSources,
@@ -199,7 +198,9 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
         )
         if isinstance(source, list):
             source = source[0]
-        return create_entity(
+        processor = ContextEntityCRUDProcessor()
+        entity = processor.build_context_entity_from_params(
+            entity_type=self.entity_type,
             project=project,
             name=name,
             kind=entity_kind,
@@ -212,3 +213,6 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
             extensions=extensions,
             **kwargs,
         )
+        entity = ensure_instance(entity, self.entity_class)
+        entity.status.state = State.READY.value
+        return processor.create_context_entity(entity)

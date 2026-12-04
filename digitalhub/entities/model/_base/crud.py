@@ -124,7 +124,6 @@ def register_base_model(
     Register a model entity for an existing source.
     """
     return _crud.register(
-        new_model,
         project=project,
         source=source,
         entity_kind=entity_kind,
