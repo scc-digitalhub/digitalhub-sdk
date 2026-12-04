@@ -2,9 +2,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from digitalhub.entities._commons.utils import build_log_name_from_source
+from digitalhub.entities._commons.utils import build_log_name_from_source, ensure_instance
+from digitalhub.stores.data.api import get_store
 from digitalhub.utils.logger.logger import get_logger
-from digitalhub.utils.types import SourcesOrListOfSources
+from digitalhub.utils.uri_utils import parse_sql_path
 
 logger = get_logger(__name__)
 
@@ -32,21 +33,28 @@ def name_warning(inferred_name: str, entity_kind: str) -> None:
     logger.warning(f"Name not provided for '{entity_kind}'. Inferred name: '{inferred_name}'.")
 
 
-def build_register_name(
-    name: str | None,
-    source: SourcesOrListOfSources,
-    entity_type: str,
-    entity_kind: str,
-) -> str:
+def build_register_name(name: str | None, source: str, entity_kind: str) -> str:
     """
-    Build an entity name from a source and warn about the inferred name.
+    Return the name, or build it from the source and warn about the inferred name.
     """
-    if isinstance(source, list) and len(source) != 1:
-        raise ValueError(f"register_{entity_type} requires a single source path.")
     if name is not None:
         return name
-    if isinstance(source, list):
-        source = source[0]
     name = build_log_name_from_source(source)
     name_warning(inferred_name=name, entity_kind=entity_kind)
     return name
+
+
+def build_sql_path(project: str, path: str) -> str:
+    """
+    Complete ``sql://<table>`` to ``sql://<database>/<project>/<table>``; a full path is checked and kept.
+
+    The database is the one of the SQL credentials, and each project has its own schema.
+    """
+    from digitalhub.stores.data.sql.store import SqlStore
+
+    scheme, table = path.split("://", 1)
+    if "/" in table:
+        parse_sql_path(path)
+        return path
+    database = ensure_instance(get_store(path, project), SqlStore).database
+    return f"{scheme}://{database}/{project}/{table}"

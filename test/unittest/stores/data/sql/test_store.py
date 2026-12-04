@@ -10,6 +10,7 @@ import pyarrow.parquet as pq
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.schema import CreateSchema
 
 from digitalhub.stores.data.sql import store as store_module
 from digitalhub.stores.data.sql.store import MAX_SQL_CONNECTION_RETRIES, SqlStore
@@ -157,10 +158,12 @@ def test_write_df_passes_uri_schema_and_database_to_factory(monkeypatch) -> None
     engine.url.database = "database"
     monkeypatch.setattr(store_module, "get_reader_by_object", Mock(return_value=reader))
     store._check_factory = Mock(return_value=engine)
+    store._ensure_schema = Mock()
 
     assert store.write_df(dataframe, "postgresql://database/analytics/items") == "sql://database/analytics/items"
 
     store._check_factory.assert_called_once_with(schema="analytics", database="database")
+    store._ensure_schema.assert_called_once_with(engine, "analytics")
     reader.write_table.assert_called_once_with(dataframe, "items", engine, "analytics")
     engine.dispose.assert_not_called()
 
@@ -169,10 +172,12 @@ def test_create_vector_table_passes_uri_database_to_factory() -> None:
     store = object.__new__(SqlStore)
     engine = MagicMock()
     store._check_factory = Mock(return_value=engine)
+    store._ensure_schema = Mock()
 
     assert store.create_vector_table("postgresql://database/schema/items", "CREATE TABLE items") == ("schema", "items")
 
     store._check_factory.assert_called_once_with(schema="schema", database="database")
+    store._ensure_schema.assert_called_once_with(engine, "schema")
     engine.dispose.assert_not_called()
 
 
@@ -187,7 +192,7 @@ def test_read_df_keeps_cached_engine_when_reader_fails(monkeypatch) -> None:
     monkeypatch.setattr(store_module, "select", Mock(return_value=Mock()))
 
     with pytest.raises(RuntimeError, match="read failed"):
-        store.read_df("sql://database/items")
+        store.read_df("sql://database/public/items")
 
     store._check_factory.assert_called_once_with(schema="public", database="database")
     engine.dispose.assert_not_called()
@@ -225,3 +230,30 @@ def test_download_table_writes_empty_parquet_table(tmp_path) -> None:
 
     assert store._download_table("main", "items", destination) == destination
     assert pq.read_table(destination).num_rows == 0
+
+
+@pytest.mark.parametrize(("exists", "created"), [(True, False), (False, True)])
+def test_ensure_schema_creates_only_a_missing_schema(monkeypatch, exists, created) -> None:
+    engine = MagicMock()
+    connection = engine.begin.return_value.__enter__.return_value
+    monkeypatch.setattr(store_module, "inspect", Mock(return_value=Mock(has_schema=Mock(return_value=exists))))
+
+    SqlStore._ensure_schema(engine, "my-project")
+
+    assert connection.execute.called is created
+    if created:
+        statement = connection.execute.call_args.args[0]
+        assert isinstance(statement, CreateSchema)
+        assert statement.element == "my-project"
+        assert statement.if_not_exists is True
+
+
+def test_database_is_read_from_the_credentials_without_connecting(monkeypatch) -> None:
+    store = object.__new__(SqlStore)
+    store._configurator = Mock()
+    store._configurator.get_credentials.return_value = {"DB_DATABASE": "digitalhub"}
+    store._check_factory = Mock()
+
+    assert store.database == "digitalhub"
+    store._configurator.get_credentials.assert_called_once_with(lowercase_keys=False)
+    store._check_factory.assert_not_called()

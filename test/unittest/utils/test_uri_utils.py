@@ -42,5 +42,7 @@ def test_parse_sql_path_accepts_registered_sql_schemes(scheme: str) -> None:
     }
 
 
-def test_parse_sql_path_defaults_to_the_public_schema() -> None:
-    assert parse_sql_path("sql://database/items")["schema"] == "public"
+@pytest.mark.parametrize("path", ["sql://items", "sql://database/items", "sql://database/schema/items/extra"])
+def test_parse_sql_path_requires_database_schema_and_table(path: str) -> None:
+    with pytest.raises(ValueError, match="Invalid SQL path"):
+        parse_sql_path(path)

@@ -33,7 +33,7 @@ dependencies = [
     "python-slugify",
     "PyYAML",
     "requests",
-    "sqlalchemy",
+    "sqlalchemy>=2.0",
     "tomli; python_version < '3.11'",
 ]
 

@@ -10,12 +10,13 @@ from typing import Any, Generic, TypeVar
 
 from digitalhub.entities._commons.enums import State
 from digitalhub.entities._commons.utils import build_log_name_from_source, ensure_instance
-from digitalhub.entities._mixin.material.utils import build_register_name, kind_warning
+from digitalhub.entities._mixin.material.utils import build_register_name, build_sql_path, kind_warning
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
 from digitalhub.utils.file_utils import eval_local_source
 from digitalhub.utils.types import SourcesOrListOfSources
+from digitalhub.utils.uri_utils import has_sql_scheme
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.context.entity import ContextEntity
@@ -190,14 +191,13 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
             set_kind=entity_kind,
             entity_type=self.entity_type,
         )
-        name = build_register_name(
-            name=name,
-            source=source,
-            entity_type=self.entity_type,
-            entity_kind=entity_kind,
-        )
         if isinstance(source, list):
+            if len(source) != 1:
+                raise ValueError(f"register_{self.entity_type} requires a single source path.")
             source = source[0]
+        if has_sql_scheme(source):
+            source = build_sql_path(project, source)
+        name = build_register_name(name, source, entity_kind)
         processor = ContextEntityCRUDProcessor()
         entity = processor.build_context_entity_from_params(
             entity_type=self.entity_type,

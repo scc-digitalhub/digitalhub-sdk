@@ -16,7 +16,9 @@ import pyarrow.parquet as pq
 from sqlalchemy import MetaData, Table, create_engine, inspect, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.schema import CreateSchema
 
+from digitalhub.stores.client.common.enums import ConfigurationVars
 from digitalhub.stores.data._base.credentials import StoreCredentials
 from digitalhub.stores.data._base.store import Store
 from digitalhub.stores.data.sql.configurator import SqlStoreConfigurator
@@ -78,6 +80,11 @@ class SqlStore(Store):
         # One engine per schema, with the connection string it was built from.
         self._engines: dict[str | None, tuple[str, Engine]] = {}
         self._engine_lock = RLock()
+
+    @property
+    def database(self) -> str:
+        """Database of the configured credentials, read without connecting."""
+        return self._configurator.get_credentials(lowercase_keys=False)[ConfigurationVars.DB_DATABASE.value]
 
     ##############################
     # I/O methods
@@ -153,6 +160,7 @@ class SqlStore(Store):
         parsed = parse_sql_path(dst)
         reader = get_reader_by_object(df)
         engine = self._check_factory(schema=parsed["schema"], database=parsed["database"])
+        self._ensure_schema(engine, parsed["schema"])
         reader.write_table(df, parsed["table"], engine, parsed["schema"], **kwargs)
         return f"sql://{engine.url.database}/{parsed['schema']}/{parsed['table']}"
 
@@ -168,6 +176,7 @@ class SqlStore(Store):
         schema = parsed["schema"]
         table = parsed["table"]
         engine = self._check_factory(schema=schema, database=parsed["database"])
+        self._ensure_schema(engine, schema)
         with engine.begin() as connection:
             connection.exec_driver_sql(sql)
         return schema, table
@@ -292,6 +301,19 @@ class SqlStore(Store):
 
         # Not reached: the last attempt returns or raises.
         raise StoreError("SQL connection setup ended without a result.")
+
+    @staticmethod
+    def _ensure_schema(engine: Engine, schema: str) -> None:
+        """
+        Create the schema a write goes to, if it does not exist.
+
+        The check comes first because creating needs a privilege that writing
+        to an existing schema does not.
+        """
+        if inspect(engine).has_schema(schema):
+            return
+        with engine.begin() as connection:
+            connection.execute(CreateSchema(schema, if_not_exists=True))
 
     @staticmethod
     def _check_access(engine: Engine) -> None:

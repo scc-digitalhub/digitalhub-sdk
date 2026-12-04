@@ -62,7 +62,7 @@ class DataitemTable(Dataitem[DataitemSpecTable, DataitemStatus]):
         Note that by default the index is dropped when writing the dataframe. To
         keep the index, you can pass index=True as a keyword argument.
         If the dataitem path is a SQL scheme, the dataframe will be written to the
-        table specified in the path (sql://<database_name>(/<schema_name>)/<table_name>).
+        table specified in the path (sql://<database>/<schema>/<table>).
 
         Parameters
         ----------

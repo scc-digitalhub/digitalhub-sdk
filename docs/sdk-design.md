@@ -124,6 +124,8 @@ The **store** is chosen by the URI scheme: S3, local files, HTTP URLs, SQL datab
 
 Tables (`dataitem` of kind `table`) are read and written as dataframes, with pandas or polars: `table.as_df()`, `table.write_df()`. Without an explicit engine, the first one installed is used.
 
+**SQL tables** live in the database of the SQL credentials, one schema per project, as S3 files live in one bucket under the project folder. A full SQL path is `sql://<database>/<schema>/<table>`, with no other form. A table of the project can be named `sql://<table>`: when the entity is created, `register_*` and `log_table` complete it to `sql://<database>/<project>/<table>`, and `log_table(sql=...)` accepts only this form. Completing paths is a job of the entities, not of the store: the store receives only full paths, which are what Core and the other readers see. A write creates the schema if it is missing. To create a table from a dataframe, use `log_table(name, data=df, path="sql://<table>")`; `register_table` is for tables that already exist. The dbt runtime works in the schema of the run's project too.
+
 S3 and database credentials come from the same configuration as the Core credentials, described below. Stores read them at every use, so refreshed credentials apply at once.
 
 ## Connecting to Core

@@ -61,7 +61,10 @@ def log_table(
     drop_existing : bool, default=False
         Whether to drop existing entity with the same name.
     path : str, optional
-        Destination path. If omitted, it is generated.
+        Destination path. If omitted, it is generated: with ``sql``, it is a
+        table named after the entity in the project schema. A table in the
+        project schema can be given as ``sql://<table>``, the only form
+        accepted with ``sql``.
     description : str, optional
         Human-readable entity description.
     labels : list[str], optional
@@ -109,6 +112,18 @@ def log_table(
                 "amount": [12.50, 8.75],
             }
         ),
+    )
+    ```
+
+    Write a dataframe as the table ``sales`` of the project schema in the
+    database:
+
+    ```python
+    table_in_database = dh.log_table(
+        project="my-project",
+        name="sales",
+        data=df,
+        path="sql://sales",
     )
     ```
     """
@@ -232,7 +247,8 @@ def register_table(
     project : str
         Project name.
     source : SourcesOrListOfSources
-        Path or URI of the existing table dataitem.
+        Path or URI of the existing table dataitem. A table in the project
+        schema can be given as ``sql://<table>``.
     name : str, optional
         Entity name. If omitted, it is inferred from ``source``.
     uuid : str, optional

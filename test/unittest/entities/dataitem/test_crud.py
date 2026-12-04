@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
+import digitalhub.entities._mixin.material.utils as material_utils
 import digitalhub.entities.dataitem._base.crud as base_crud
 import digitalhub.entities.dataitem.croissant.crud as croissant_crud
 import digitalhub.entities.dataitem.crud as context_crud
@@ -17,6 +18,7 @@ from digitalhub.entities._processors import crud_factory
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
 from digitalhub.entities.dataitem._base.entity import Dataitem
+from digitalhub.stores.data.sql.store import SqlStore
 
 
 def test_register_dataitem_delegates_to_base_with_specific_kind(monkeypatch) -> None:
@@ -403,3 +405,15 @@ def test_dataitem_read_operations_delegate_to_processor(
         processor.assert_called_once_with(expected_kwargs["file"])
     else:
         processor.assert_called_once_with(**expected_kwargs)
+
+
+def test_register_table_completes_a_table_of_the_project(monkeypatch) -> None:
+    monkeypatch.setattr(material_utils, "get_store", Mock(return_value=object.__new__(SqlStore)))
+    monkeypatch.setattr(SqlStore, "database", "digitalhub")
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity", Mock(side_effect=lambda obj: obj))
+
+    table = table_crud.register_table(project="my-project", source=["sql://sales"])
+
+    assert table.name == "sales"
+    assert table.spec.path == "sql://digitalhub/my-project/sales"
+    assert table.status.state == State.READY.value

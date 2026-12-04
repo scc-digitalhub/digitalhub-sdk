@@ -10,6 +10,7 @@ from collections.abc import Callable
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._commons.utils import build_log_path_from_filename, build_log_path_from_source
 from digitalhub.entities._constructors.uuid import build_uuid
+from digitalhub.entities._mixin.material.utils import build_sql_path
 from digitalhub.stores.data.api import get_store
 from digitalhub.utils.file_utils import eval_local_source
 from digitalhub.utils.uri_utils import has_sql_scheme
@@ -76,6 +77,8 @@ def process_data_kwargs(
             kwargs["path"] = build_log_path_from_filename(
                 project, entity_type, name, uuid, filename, default_store=store
             )
+    elif has_sql_scheme(path):
+        kwargs["path"] = build_sql_path(project, path)
     else:
         kwargs["path"] = path
 
@@ -88,26 +91,20 @@ def process_data_kwargs(
 def process_sql_kwargs(
     name: str,
     sql: str,
+    project: str,
     path: str | None = None,
-    project: str | None = None,
     **kwargs,
 ) -> dict:
     """
-    Process and enhance specification parameters for SQL-based dataitem creation.
+    Create the table of a SQL dataitem in the project schema and read its schema.
     """
-    store: SqlStore = get_store("sql://", project)
-    engine = store.get_engine()
-
     if path is None:
-        kwargs["path"] = f"sql://{engine.url.database}/{name}"
-    else:
-        if not has_sql_scheme(path):
-            raise ValueError("Path must start with 'sql://'.")
-        kwargs["path"] = path
+        path = f"sql://{name}"
+    elif not has_sql_scheme(path) or "/" in path.split("://", 1)[1]:
+        raise ValueError("With sql, the path can only name the table: sql://<table>.")
+    kwargs["path"] = build_sql_path(project, path)
 
-    engine.dispose()
-
-    # Create table and get schema
+    store: SqlStore = get_store("sql://", project)
     schema, table = store.create_vector_table(kwargs["path"], sql)
     kwargs["schema"] = store.get_schema_from_table(table, schema)
 

@@ -9,10 +9,12 @@ from unittest.mock import Mock
 import pytest
 
 import digitalhub.entities._mixin.material.files as material_files
+import digitalhub.entities._mixin.material.utils as material_utils
 import digitalhub.entities._processors.context.material as context_material
 from digitalhub.entities._mixin.material.mixin import MaterialMixin
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
+from digitalhub.stores.data.sql.store import SqlStore
 from digitalhub.utils.exceptions import BackendError, EntityError, EntityErrorFileNotFound
 
 
@@ -414,3 +416,29 @@ def test_material_file_repr_shows_non_none_metadata_as_dict() -> None:
     )
 
     assert repr(file) == "{'path': 'trick.txt', 'name': 'trick.txt', 'content_type': 'text/plain', 'size': 643}"
+
+
+def test_build_sql_path_adds_database_and_project_schema_to_a_table(monkeypatch) -> None:
+    get_store = Mock(return_value=object.__new__(SqlStore))
+    monkeypatch.setattr(material_utils, "get_store", get_store)
+    monkeypatch.setattr(SqlStore, "database", "digitalhub")
+
+    assert material_utils.build_sql_path("my-project", "sql://sales") == "sql://digitalhub/my-project/sales"
+    get_store.assert_called_once_with("sql://sales", "my-project")
+
+
+@pytest.mark.parametrize("path", ["sql://db/analytics/sales", "postgresql://db/analytics/sales"])
+def test_build_sql_path_keeps_paths_with_a_database(monkeypatch, path) -> None:
+    get_store = Mock()
+    monkeypatch.setattr(material_utils, "get_store", get_store)
+
+    assert material_utils.build_sql_path("my-project", path) == path
+    get_store.assert_not_called()
+
+
+@pytest.mark.parametrize("path", ["sql://db/sales", "sql://db/analytics/sales/extra"])
+def test_build_sql_path_rejects_other_forms(monkeypatch, path) -> None:
+    monkeypatch.setattr(material_utils, "get_store", Mock())
+
+    with pytest.raises(ValueError, match="Invalid SQL path"):
+        material_utils.build_sql_path("my-project", path)

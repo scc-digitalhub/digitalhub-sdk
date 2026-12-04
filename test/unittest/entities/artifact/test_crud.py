@@ -86,8 +86,8 @@ def test_register_base_artifact_uses_source_as_path_and_infers_name(monkeypatch)
 @pytest.mark.parametrize(
     ("source", "expected_name"),
     [
-        ("sql://my-db/my-table", "my-table"),
         ("sql://my-db/my-schema/my-table", "my-table"),
+        ("postgresql://my-db/my-schema/my-table", "my-table"),
     ],
 )
 def test_build_register_name_uses_sql_table_name(monkeypatch, source, expected_name) -> None:
@@ -98,7 +98,6 @@ def test_build_register_name_uses_sql_table_name(monkeypatch, source, expected_n
         material_utils.build_register_name(
             name=None,
             source=source,
-            entity_type=EntityTypes.ARTIFACT.value,
             entity_kind=EntityKinds.ARTIFACT_ARTIFACT.value,
         )
         == expected_name
@@ -114,18 +113,17 @@ def test_build_log_name_from_source_rejects_invalid_sql_path() -> None:
         material_utils.build_register_name(
             name=None,
             source="sql://my-db/my-schema/my-table/extra",
-            entity_type=EntityTypes.ARTIFACT.value,
             entity_kind=EntityKinds.ARTIFACT_ARTIFACT.value,
         )
 
 
-def test_build_register_name_rejects_multiple_sources_with_name() -> None:
+def test_register_rejects_multiple_sources() -> None:
     with pytest.raises(ValueError, match="register_artifact requires a single source path"):
-        material_utils.build_register_name(
-            name="registered-artifact",
+        artifact_base_crud.register_base_artifact(
+            project="my-project",
             source=["s3://bucket/one", "s3://bucket/two"],
-            entity_type=EntityTypes.ARTIFACT.value,
             entity_kind=EntityKinds.ARTIFACT_ARTIFACT.value,
+            name="registered-artifact",
         )
 
 

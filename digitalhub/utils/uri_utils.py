@@ -61,19 +61,13 @@ def map_uri_scheme(uri: str) -> str:
 
 def parse_sql_path(path: str) -> dict:
     """
-    Parse ``sql://<database>/<schema>/<table>``, or ``sql://<database>/<table>`` with schema ``public``,
-    into its ``database``, ``schema`` and ``table``.
+    Parse ``sql://<database>/<schema>/<table>`` into its ``database``, ``schema`` and ``table``.
     """
-    err_msg = (
-        "Invalid SQL path. Must use sql:// or postgresql:// with <database>/<schema>/<table> or <database>/<table>"
-    )
     protocol, pth = path.split("://")
     components = pth.split("/")
-    if protocol not in ("sql", "postgresql") or not (2 <= len(components) <= 3):
-        raise ValueError(err_msg)
-    database = components[0]
-    table = components[-1]
-    schema = components[1] if len(components) == 3 else "public"
+    if protocol not in ("sql", "postgresql") or len(components) != 3:
+        raise ValueError("Invalid SQL path. Must use sql:// or postgresql:// with <database>/<schema>/<table>")
+    database, schema, table = components
     return {"database": database, "schema": schema, "table": table}
 
 
