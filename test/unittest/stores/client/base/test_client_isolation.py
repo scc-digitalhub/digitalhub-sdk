@@ -8,7 +8,6 @@ import pytest
 from requests import Response
 
 from digitalhub.stores.client.client import Client
-from digitalhub.stores.client.common.config import ClientConfig, get_client_config
 from digitalhub.stores.client.common.enums import ApiType, BackendOp
 from digitalhub.stores.client.common.utils import with_bearer_token
 from digitalhub.stores.client.compiler.operation import ClientOp
@@ -41,18 +40,6 @@ def _auth(token: str) -> Mock:
 
 def _sent(transport: Mock) -> list:
     return [call.args[0] for call in transport.execute.call_args_list]
-
-
-def test_clients_send_with_their_own_timeout_without_global_configuration() -> None:
-    global_config = get_client_config()
-    transport = Mock()
-    transport.execute.side_effect = lambda request, **_: _response(200, '{"name": "demo"}')
-
-    Client(transport, _auth("token"), ClientConfig(http_timeout=5)).execute(READ_PROJECT)
-    Client(transport, _auth("token"), ClientConfig(http_timeout=7)).execute(READ_PROJECT)
-
-    assert [request.timeout for request in _sent(transport)] == [5, 7]
-    assert get_client_config() is global_config
 
 
 def test_clients_with_different_credentials_share_one_transport() -> None:

@@ -143,7 +143,7 @@ def test_processors_do_not_call_active_record_methods() -> None:
 def test_entities_and_contexts_resolve_clients_at_use_time() -> None:
     # The default client is reached only through resolve_client(), the single
     # hook for per-project credentials. Holding get_client() or the factory
-    # here reintroduces clients that go stale after set_client_config().
+    # here reintroduces clients that miss a change of the session's client.
     roots = (PACKAGE_ROOT / "entities", PACKAGE_ROOT / "context")
     forbidden = {"get_client", "client_factory"}
     violations = []
@@ -155,29 +155,6 @@ def test_entities_and_contexts_resolve_clients_at_use_time() -> None:
                 for alias in node.names:
                     if alias.name in forbidden:
                         violations.append(f"{path.relative_to(PACKAGE_ROOT.parent)}:{node.lineno}: {alias.name}")
-
-    assert violations == [], "\n".join(violations)
-
-
-def test_client_components_receive_configuration_explicitly() -> None:
-    # Clients with different configurations coexist only if no component
-    # reads the global one. The default client factory is the one reader.
-    client_root = PACKAGE_ROOT / "stores" / "client"
-    allowed = {client_root / "common" / "config.py", client_root / "factory.py"}
-    violations = []
-    for path in sorted(client_root.rglob("*.py")):
-        if path in allowed:
-            continue
-        for node in ast.walk(ast.parse(path.read_text())):
-            names = []
-            if isinstance(node, ast.ImportFrom):
-                names = [alias.name for alias in node.names]
-            elif isinstance(node, ast.Attribute):
-                names = [node.attr]
-            elif isinstance(node, ast.Name):
-                names = [node.id]
-            if "get_client_config" in names or "_default_config" in names:
-                violations.append(f"{path.relative_to(PACKAGE_ROOT.parent)}:{node.lineno}")
 
     assert violations == [], "\n".join(violations)
 
@@ -200,9 +177,9 @@ def test_stores_receive_credentials_instead_of_reaching_the_client() -> None:
 
 
 def test_runtime_state_is_owned_by_sessions() -> None:
-    # Connection pools, identities, clients, contexts and stores belong to the
-    # session; a module-level instance would escape its configuration.
-    owners = {"Client", "ClientConfigurator", "ContextBuilder", "HttpTransport", "Session", "StoreBuilder"}
+    # Connection pools, identities, clients, project sessions and stores belong
+    # to the session; a module-level instance would escape its configuration.
+    owners = {"Client", "ClientConfigurator", "HttpTransport", "ProjectSession", "Session", "StoreBuilder"}
     violations = []
     for path in sorted(PACKAGE_ROOT.rglob("*.py")):
         for node in ast.parse(path.read_text()).body:

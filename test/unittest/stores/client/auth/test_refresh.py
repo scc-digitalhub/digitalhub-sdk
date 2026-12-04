@@ -7,8 +7,7 @@ from unittest.mock import Mock
 import pytest
 from requests import Response
 
-from digitalhub.stores.client.auth.refresh import TokenRefreshService
-from digitalhub.stores.client.common.config import ClientConfig
+from digitalhub.stores.client.auth.refresh import MAX_REFRESH_ATTEMPTS, TokenRefreshService
 from digitalhub.stores.client.common.constants import OAUTH2_GRANT_TYPE
 from digitalhub.stores.client.common.enums import (
     AuthType,
@@ -17,6 +16,7 @@ from digitalhub.stores.client.common.enums import (
     CredentialsVars,
     OpsType,
 )
+from digitalhub.stores.client.common.utils import REQUEST_TIMEOUT
 from digitalhub.stores.client.http.request import BackendReq
 from digitalhub.utils.exceptions import BadRequestError, ClientError
 
@@ -159,22 +159,8 @@ def test_evaluate_refresh_stops_after_maximum_attempts() -> None:
     with pytest.raises(ClientError, match="credentials expired"):
         service.evaluate_refresh()
 
-    assert service.refresh_credentials.call_count == ClientConfig().max_refresh_attempts
+    assert service.refresh_credentials.call_count == MAX_REFRESH_ATTEMPTS
     config_manager.eval_retry.assert_called_once_with()
-
-
-def test_evaluate_refresh_uses_configured_maximum_attempts() -> None:
-    config_manager = Mock()
-    config_manager.eval_retry.return_value = True
-    config_manager.is_using_env.return_value = False
-    service = TokenRefreshService(config_manager, Mock(), Mock(), ClientConfig(max_refresh_attempts=1))
-    service.refresh_credentials = Mock(side_effect=ClientError("credentials expired"))
-
-    with pytest.raises(ClientError, match="credentials expired"):
-        service.evaluate_refresh()
-
-    service.refresh_credentials.assert_called_once_with()
-    config_manager.eval_retry.assert_not_called()
 
 
 def test_refresh_uses_request_transport(monkeypatch) -> None:
@@ -192,7 +178,7 @@ def test_refresh_uses_request_transport(monkeypatch) -> None:
     transport = Mock()
     transport.execute.return_value = response
 
-    service = TokenRefreshService(config_manager, auth_session, transport, ClientConfig(http_timeout=9))
+    service = TokenRefreshService(config_manager, auth_session, transport)
 
     service.refresh_credentials()
 
@@ -203,7 +189,7 @@ def test_refresh_uses_request_transport(monkeypatch) -> None:
     assert request.api == "https://issuer.example/token"
     assert request.operation == OpsType.AUTH_REFRESH.value
     assert request.data["grant_type"] == OAUTH2_GRANT_TYPE
-    assert request.timeout == 9
+    assert request.timeout == REQUEST_TIMEOUT
     assert request.authenticate is False
     assert transport.execute.call_args.kwargs == {}
     config_manager.save_refreshed_credentials.assert_called_once_with({"access_token": "new"})

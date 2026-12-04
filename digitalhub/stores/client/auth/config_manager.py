@@ -11,11 +11,11 @@ from typing import Any
 from digitalhub.stores.client.auth.credential_session import CredentialSession
 from digitalhub.stores.client.auth.credential_store import CredentialStore
 from digitalhub.stores.client.auth.file_module import (
+    find_config_file,
     load_file,
     load_profile,
     set_current_profile,
 )
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.enums import ConfigurationVars, CredentialSource, SetCreds
 from digitalhub.stores.client.common.utils import sanitize_endpoint
 from digitalhub.utils.exceptions import ClientError
@@ -25,12 +25,17 @@ logger = get_logger(__name__)
 
 
 class ConfigManager:
-    """Manages credentials and configuration for DHCore client."""
+    """
+    Manages credentials and configuration for DHCore client.
 
-    def __init__(self, config: ClientConfig | None = None) -> None:
-        self._config = config if config is not None else ClientConfig()
-        self._current_profile = self._read_current_profile(self._config.config_ini_path)
-        self._credential_store = CredentialStore(self._current_profile, self._config)
+    The credentials file is looked up when the manager is built, at the first
+    request of the session, so ``DH_CONFIG`` set after import applies.
+    """
+
+    def __init__(self) -> None:
+        self._ini_file = find_config_file()
+        self._current_profile = self._read_current_profile(self._ini_file)
+        self._credential_store = CredentialStore(self._current_profile, self._ini_file)
         self._configuration: dict[str, Any] = self._credential_store.load_configuration()
         self._credential_session = CredentialSession(self._credential_store.load_credentials())
         self._validate(self._configuration)
@@ -56,12 +61,12 @@ class ConfigManager:
         if self._in_memory:
             raise ClientError("Cannot set profile when configuration is in-memory only.")
 
-        credential_store = CredentialStore(profile, self._config)
+        credential_store = CredentialStore(profile, self._ini_file)
         configuration = credential_store.load_configuration()
         credentials = credential_store.load_credentials()
         self._validate(configuration)
 
-        set_current_profile(profile, self._config.config_ini_path)
+        set_current_profile(profile, self._ini_file)
         self._current_profile = profile
         self._credential_store = credential_store
         self._configuration = configuration

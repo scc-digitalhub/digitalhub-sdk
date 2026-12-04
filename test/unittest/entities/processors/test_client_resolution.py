@@ -10,13 +10,12 @@ from requests import Response
 
 import digitalhub.context.context as context_module
 import digitalhub.stores.session as session_module
-from digitalhub.context.api import build_context
+from digitalhub.context.api import register_project
 from digitalhub.context.context import Context
 from digitalhub.entities._processors.context.control import ContextEntityControlProcessor
 from digitalhub.entities.project._base.entity import Project
 from digitalhub.entities.project._base.processor import ProjectProcessor
-from digitalhub.stores.client.common.config import ClientConfig
-from digitalhub.stores.session import Session
+from digitalhub.stores.session import ProjectSession, Session
 
 
 def _response() -> Response:
@@ -28,8 +27,7 @@ def _response() -> Response:
     return response
 
 
-@pytest.fixture
-def session(monkeypatch):
+def _install_session(monkeypatch) -> Session:
     """Replace the process session with one on a recording transport and a pass-through identity."""
     transport = Mock()
     transport.execute.side_effect = lambda request, **_: _response()
@@ -41,8 +39,9 @@ def session(monkeypatch):
     return current
 
 
-def _sent_timeouts(session: Session) -> list:
-    return [call.args[0].timeout for call in session._transport.execute.call_args_list]
+@pytest.fixture
+def session(monkeypatch) -> Session:
+    return _install_session(monkeypatch)
 
 
 def _project(tmp_path) -> Project:
@@ -56,14 +55,14 @@ def _project(tmp_path) -> Project:
 
 
 def _registered_project(tmp_path) -> Project:
-    """A project whose context is registered, as after reading it from the backend."""
+    """A project whose data are kept, as after reading it from the backend."""
     project = _project(tmp_path)
-    build_context(project)
+    register_project(project)
     return project
 
 
-def _context(tmp_path) -> Context:
-    return Context(SimpleNamespace(name="demo", spec=SimpleNamespace(config={}, source=str(tmp_path))))
+def _context() -> Context:
+    return Context(ProjectSession("demo"))
 
 
 def test_project_construction_does_not_build_a_client(session, monkeypatch, tmp_path) -> None:
@@ -75,21 +74,22 @@ def test_project_construction_does_not_build_a_client(session, monkeypatch, tmp_
     client.assert_not_called()
 
 
-def test_operations_use_the_client_built_after_a_config_change(session, tmp_path) -> None:
+def test_operations_use_the_client_of_the_current_session(session, monkeypatch, tmp_path) -> None:
     # Before the fix contexts kept the client copied in Project.__init__, so
-    # after a configuration change project operations used the new client
+    # after the client changed project operations used the new client
     # while context entity operations kept using the old one.
     _registered_project(tmp_path)
 
     ProjectProcessor().delete_project_entity("project", "demo", clean_context=False)
     ContextEntityControlProcessor().stop_entity("demo", "run", "run-id")
 
-    session.configure(ClientConfig(http_timeout=1))
+    current = _install_session(monkeypatch)
 
     ProjectProcessor().delete_project_entity("project", "demo", clean_context=False)
     ContextEntityControlProcessor().stop_entity("demo", "run", "run-id")
 
-    assert _sent_timeouts(session) == [60, 60, 1, 1]
+    assert session._transport.execute.call_count == 2
+    assert current._transport.execute.call_count == 2
 
 
 def test_context_resolves_the_client_for_its_project(monkeypatch, tmp_path) -> None:
@@ -97,5 +97,5 @@ def test_context_resolves_the_client_for_its_project(monkeypatch, tmp_path) -> N
     resolve_client = Mock(return_value=client)
     monkeypatch.setattr(context_module, "resolve_client", resolve_client)
 
-    assert _context(tmp_path).client is client
+    assert _context().client is client
     resolve_client.assert_called_once_with("demo")

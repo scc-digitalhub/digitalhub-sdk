@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 from warnings import warn
 
-from digitalhub.context.api import build_context, delete_context
+from digitalhub.context.api import delete_context, register_project
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._commons.keys import EntityKey
 from digitalhub.entities._commons.utils import ensure_instance
@@ -77,13 +77,14 @@ class ProjectProcessor:
     @staticmethod
     def _registered(obj: dict) -> Project:
         """
-        Build a project from backend state and register its context.
+        Build a project from backend state and keep its data in the project session.
 
-        Contexts change only here, with what the backend returned: building a
-        project elsewhere, from a listing or a YAML file, leaves them alone.
+        Project data change only here, or when a context reads a project it
+        lacks: building a project elsewhere, from a listing or a YAML file,
+        leaves them alone.
         """
         project = _as_project(entity_factory.build_entity_from_dict(obj))
-        build_context(project)
+        register_project(project)
         return project
 
     def create_project_entity(self, project: Project) -> Project:

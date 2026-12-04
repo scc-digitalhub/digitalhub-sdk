@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.constants import (
     API_AUTH_CHECK,
     OAUTH2_GRANT_TYPE,
@@ -38,6 +37,10 @@ if typing.TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+# Refresh attempts after Core rejects the credentials: the second one runs
+# after switching to the file credentials, if they changed, or to the environment ones.
+MAX_REFRESH_ATTEMPTS = 2
+
 
 class TokenRefreshService:
     """
@@ -49,16 +52,14 @@ class TokenRefreshService:
         config_manager: ConfigManager,
         auth_session: AuthSession,
         transport: HttpTransport,
-        config: ClientConfig | None = None,
     ) -> None:
         self._config_manager = config_manager
         self._auth_session = auth_session
         self._transport = transport
-        self._config = config if config is not None else ClientConfig()
 
     def _send(self, backend_request: BackendReq) -> Response:
-        """Send an auth request with the configured timeout."""
-        return self._transport.execute(with_default_timeout(backend_request, self._config.http_timeout))
+        """Send an auth request with the default timeout."""
+        return self._transport.execute(with_default_timeout(backend_request))
 
     def refresh_credentials(self) -> None:
         """
@@ -90,7 +91,7 @@ class TokenRefreshService:
         Refresh the active credentials and report whether a refresh or fallback succeeded.
 
         With ``check_token_validity``, a valid access token returns False without a refresh.
-        Otherwise the refresh is tried up to the configured maximum, switching credential
+        Otherwise the refresh is tried up to ``MAX_REFRESH_ATTEMPTS`` times, switching credential
         sources when the retry policy allows it. True means the credentials were refreshed or a
         valid environment access token was confirmed; False means no refresh was needed, or the
         fallback credentials can be neither refreshed nor used.
@@ -101,9 +102,7 @@ class TokenRefreshService:
                 return False
             logger.debug("Current token is invalid or expired, attempting refresh.")
 
-        max_attempts = self._config.max_refresh_attempts
-
-        for attempt in range(1, max_attempts + 1):
+        for attempt in range(1, MAX_REFRESH_ATTEMPTS + 1):
             logger.debug(f"Starting creds refresh attempt {attempt}.")
             try:
                 self.refresh_credentials()
@@ -112,8 +111,8 @@ class TokenRefreshService:
                     f"Creds refresh attempt {attempt} failed with {type(error).__name__}; evaluating fallback.",
                     exc_info=True,
                 )
-                if attempt == max_attempts:
-                    logger.debug(f"Creds refresh stopped after max attempts ({max_attempts}).")
+                if attempt == MAX_REFRESH_ATTEMPTS:
+                    logger.debug(f"Creds refresh stopped after max attempts ({MAX_REFRESH_ATTEMPTS}).")
                     raise
 
                 should_retry = self._config_manager.eval_retry()
@@ -145,7 +144,7 @@ class TokenRefreshService:
                 logger.debug(f"Creds refresh attempt {attempt} succeeded.")
                 return True
 
-        # Not reached: max_refresh_attempts is at least 1, and the last attempt returns or raises.
+        # Not reached: the last attempt returns or raises.
         raise ClientError("Creds refresh ended without a result.")
 
     def _test_token_validity(self) -> bool:

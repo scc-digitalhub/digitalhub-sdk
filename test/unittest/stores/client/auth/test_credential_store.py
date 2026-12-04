@@ -6,12 +6,11 @@ from unittest.mock import Mock
 
 import digitalhub.stores.client.auth.credential_store as credential_store_module
 from digitalhub.stores.client.auth.credential_store import CredentialStore
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.enums import ConfigurationVars, CredentialsVars
 
 
-def test_loads_configuration_and_credentials_with_file_precedence(monkeypatch) -> None:
-    store = CredentialStore("default")
+def test_loads_configuration_and_credentials_with_file_precedence(monkeypatch, tmp_path) -> None:
+    store = CredentialStore("default", tmp_path / ".dhcore.ini")
     env_values = {
         ConfigurationVars.DHCORE_ENDPOINT.value: "https://env.example.test",
         CredentialsVars.DHCORE_ACCESS_TOKEN.value: "env-access",
@@ -41,8 +40,8 @@ def test_loads_configuration_and_credentials_with_file_precedence(monkeypatch) -
     assert credentials[CredentialsVars.DHCORE_USER.value] == "env-user"
 
 
-def test_loads_credentials_from_environment_without_reading_file(monkeypatch) -> None:
-    store = CredentialStore("default")
+def test_loads_credentials_from_environment_without_reading_file(monkeypatch, tmp_path) -> None:
+    store = CredentialStore("default", tmp_path / ".dhcore.ini")
     env_values = {CredentialsVars.DHCORE_ACCESS_TOKEN.value: "env-access"}
 
     monkeypatch.setattr(
@@ -63,7 +62,7 @@ def test_loads_credentials_from_environment_without_reading_file(monkeypatch) ->
 
 def test_persists_credentials_to_the_active_profile(monkeypatch, tmp_path) -> None:
     ini_file = tmp_path / "config.ini"
-    store = CredentialStore("default", ClientConfig(config_ini_path=ini_file))
+    store = CredentialStore("default", ini_file)
     write_file = Mock()
     monkeypatch.setattr(credential_store_module, "write_file", write_file)
 
@@ -74,7 +73,7 @@ def test_persists_credentials_to_the_active_profile(monkeypatch, tmp_path) -> No
 
 
 def test_delegates_dotenv_operations(monkeypatch, tmp_path) -> None:
-    store = CredentialStore("default", ClientConfig(config_ini_path=tmp_path / "config.ini"))
+    store = CredentialStore("default", tmp_path / "config.ini")
     write_dotenv = Mock()
     load_dotenv = Mock()
     monkeypatch.setattr(credential_store_module, "write_dotenv", write_dotenv)

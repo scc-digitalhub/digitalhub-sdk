@@ -9,7 +9,6 @@ import threading
 from digitalhub.stores.client.auth.auth_session import AuthSession
 from digitalhub.stores.client.auth.config_manager import ConfigManager
 from digitalhub.stores.client.auth.refresh import TokenRefreshService
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.enums import AuthType
 from digitalhub.stores.client.http.request import BackendReq
 from digitalhub.stores.client.http.transport import HttpTransport
@@ -25,19 +24,13 @@ class ClientConfigurator:
     auth requests, without owning it.
     """
 
-    def __init__(self, transport: HttpTransport, config: ClientConfig | None = None) -> None:
+    def __init__(self, transport: HttpTransport) -> None:
         """
         Initialize DHCore configurator without performing network authentication.
         """
-        config = config if config is not None else ClientConfig()
-        self._config_manager = ConfigManager(config)
+        self._config_manager = ConfigManager()
         self._auth_session = AuthSession(self._config_manager.credential_session)
-        self._token_refresh_service = TokenRefreshService(
-            self._config_manager,
-            self._auth_session,
-            transport,
-            config,
-        )
+        self._token_refresh_service = TokenRefreshService(self._config_manager, self._auth_session, transport)
         self._exchange_bootstrapped = False
         # One refresh at a time: Core's refresh tokens work once, so threads
         # refreshing together with the same token failed all but the first.

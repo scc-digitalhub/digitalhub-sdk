@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-import digitalhub.context.api as context_api
+import digitalhub.context.context as context_module
 import digitalhub.entities.project._base.processor as base_crud_module
 import digitalhub.stores.session as session_module
 from digitalhub.context.api import get_context
@@ -15,7 +15,6 @@ from digitalhub.entities.project._base.entity import Project
 from digitalhub.entities.project._base.processor import ProjectProcessor
 from digitalhub.factory.entity import entity_factory
 from digitalhub.stores.session import Session
-from digitalhub.utils.exceptions import ContextError
 
 
 @pytest.fixture
@@ -39,19 +38,18 @@ def _backend(monkeypatch, module, response) -> Mock:
     return client
 
 
-def test_building_a_project_neither_builds_a_client_nor_registers_a_context(session, monkeypatch, tmp_path) -> None:
+def test_building_a_project_neither_builds_a_client_nor_keeps_its_data(session, monkeypatch, tmp_path) -> None:
     client = Mock(wraps=session.client)
     monkeypatch.setattr(session, "client", client)
 
     entity_factory.build_entity_from_dict(_project_dict(tmp_path))
 
     client.assert_not_called()
-    with pytest.raises(ContextError):
-        session.contexts.get("demo")
+    assert session.project("demo").data is None
 
 
 @pytest.mark.parametrize("operation", ["read", "update"])
-def test_project_state_from_the_backend_registers_the_context(session, monkeypatch, tmp_path, operation) -> None:
+def test_project_state_from_the_backend_is_kept(session, monkeypatch, tmp_path, operation) -> None:
     _backend(monkeypatch, base_crud_module, _project_dict(tmp_path / "backend"))
 
     if operation == "read":
@@ -60,24 +58,23 @@ def test_project_state_from_the_backend_registers_the_context(session, monkeypat
         project: Project = entity_factory.build_entity_from_dict(_project_dict(tmp_path / "local"))
         ProjectProcessor().update_project_entity(project)
 
-    assert session.contexts.get("demo").root == tmp_path / "backend"
+    assert get_context("demo").root == tmp_path / "backend"
 
 
-def test_creating_a_project_registers_the_context_the_backend_returns(session, monkeypatch, tmp_path) -> None:
+def test_creating_a_project_keeps_the_data_the_backend_returns(session, monkeypatch, tmp_path) -> None:
     _backend(monkeypatch, base_crud_module, _project_dict(tmp_path / "backend"))
     project: Project = entity_factory.build_entity_from_dict(_project_dict(tmp_path / "local"))
 
     ProjectProcessor().create_project_entity(project)
 
-    assert session.contexts.get("demo").root == tmp_path / "backend"
+    assert get_context("demo").root == tmp_path / "backend"
 
 
-def test_listing_projects_registers_no_context(session, monkeypatch, tmp_path) -> None:
+def test_listing_projects_keeps_no_data(session, monkeypatch, tmp_path) -> None:
     _backend(monkeypatch, base_crud_module, [_project_dict(tmp_path)])
 
     assert [project.name for project in ProjectProcessor().list_project_entities("project")] == ["demo"]
-    with pytest.raises(ContextError):
-        session.contexts.get("demo")
+    assert session.project("demo").data is None
 
 
 def test_a_project_built_from_a_file_does_not_move_the_registered_root(session, monkeypatch, tmp_path) -> None:
@@ -88,16 +85,17 @@ def test_a_project_built_from_a_file_does_not_move_the_registered_root(session, 
 
     entity_factory.build_entity_from_dict(_project_dict(tmp_path / "elsewhere"))
 
-    assert session.contexts.get("demo").root == tmp_path / "backend"
+    assert get_context("demo").root == tmp_path / "backend"
 
 
-def test_unknown_project_context_is_registered_from_the_backend(session, monkeypatch, tmp_path) -> None:
-    _backend(monkeypatch, context_api, _project_dict(tmp_path / "backend"))
+def test_unknown_project_is_read_from_the_backend_when_its_data_is_needed(session, monkeypatch, tmp_path) -> None:
+    client = _backend(monkeypatch, context_module, _project_dict(tmp_path / "backend"))
 
     context = get_context("demo")
+    client.execute.assert_not_called()
 
     assert context.root == tmp_path / "backend"
-    assert session.contexts.get("demo") is context
+    assert session.project("demo").data.root == tmp_path / "backend"
 
 
 def test_import_registers_the_created_project_before_importing_its_entities(session, monkeypatch, tmp_path) -> None:
@@ -107,7 +105,7 @@ def test_import_registers_the_created_project_before_importing_its_entities(sess
     monkeypatch.setattr(
         ProjectProcessor,
         "_import_entities",
-        lambda self, project, obj, reset_id=False: roots_seen_by_import.append(session.contexts.get("demo").root),
+        lambda self, project, obj, reset_id=False: roots_seen_by_import.append(get_context("demo").root),
     )
     monkeypatch.setattr(ProjectProcessor, "refresh_project_entity", lambda self, project: project)
 

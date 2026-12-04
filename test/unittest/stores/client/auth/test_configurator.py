@@ -6,7 +6,6 @@ import threading
 from unittest.mock import Mock
 
 from digitalhub.stores.client.auth.client_configurator import ClientConfigurator
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.enums import AuthType, ConfigurationVars, CredentialsVars
 from digitalhub.stores.client.common.utils import with_bearer_token
 from digitalhub.stores.client.http.request import BackendReq
@@ -74,20 +73,17 @@ def test_get_credentials_and_config_is_a_pure_getter() -> None:
     configurator._config_manager.get_credentials_and_config.assert_called_once_with()
 
 
-def test_configurator_passes_its_configuration_to_credentials_and_refresh(monkeypatch) -> None:
-    config = ClientConfig(max_refresh_attempts=1)
+def test_configurator_refreshes_through_its_transport(monkeypatch) -> None:
     transport = Mock()
-    config_manager_factory = Mock()
     refresh_service_factory = Mock()
     module = "digitalhub.stores.client.auth.client_configurator"
-    monkeypatch.setattr(f"{module}.ConfigManager", config_manager_factory)
+    monkeypatch.setattr(f"{module}.ConfigManager", Mock())
     monkeypatch.setattr(f"{module}.AuthSession", Mock())
     monkeypatch.setattr(f"{module}.TokenRefreshService", refresh_service_factory)
 
-    ClientConfigurator(transport, config)
+    ClientConfigurator(transport)
 
-    config_manager_factory.assert_called_once_with(config)
-    assert refresh_service_factory.call_args.args[2:] == (transport, config)
+    assert refresh_service_factory.call_args.args[2] is transport
 
 
 def _configurator_with_token(token: str) -> ClientConfigurator:
@@ -118,7 +114,7 @@ def test_invalidate_does_not_refresh_credentials_replaced_after_the_request() ->
     configurator._token_refresh_service.evaluate_refresh.assert_not_called()
 
 
-def _profile(tmp_path, monkeypatch, extra: str = "") -> ClientConfig:
+def _profile(tmp_path, monkeypatch, extra: str = "") -> None:
     for variable in [*list_enum(ConfigurationVars), *list_enum(CredentialsVars)]:
         monkeypatch.delenv(variable, raising=False)
     ini = tmp_path / ".dhcore.ini"
@@ -126,18 +122,18 @@ def _profile(tmp_path, monkeypatch, extra: str = "") -> ClientConfig:
         "[DEFAULT]\ncurrent_environment = test\n\n[test]\n"
         f"dhcore_endpoint = http://core.test\ndhcore_access_token = A0\n{extra}"
     )
-    return ClientConfig(config_ini_path=ini)
+    monkeypatch.setenv(ConfigurationVars.DH_CONFIG.value, str(ini))
 
 
 def test_proxy_comes_from_dhcore_proxy(monkeypatch, tmp_path) -> None:
-    config = _profile(tmp_path, monkeypatch)
-    assert ClientConfigurator(Mock(), config).get_proxy() is None
+    _profile(tmp_path, monkeypatch)
+    assert ClientConfigurator(Mock()).get_proxy() is None
 
     monkeypatch.setenv("DHCORE_PROXY", "https://proxy.test/")
-    assert ClientConfigurator(Mock(), config).get_proxy() == "https://proxy.test"
+    assert ClientConfigurator(Mock()).get_proxy() == "https://proxy.test"
 
 
 def test_proxy_published_by_core_is_read_from_the_profile(monkeypatch, tmp_path) -> None:
-    config = _profile(tmp_path, monkeypatch, "dhcore_proxy = https://proxy.test\n")
+    _profile(tmp_path, monkeypatch, "dhcore_proxy = https://proxy.test\n")
 
-    assert ClientConfigurator(Mock(), config).get_proxy() == "https://proxy.test"
+    assert ClientConfigurator(Mock()).get_proxy() == "https://proxy.test"

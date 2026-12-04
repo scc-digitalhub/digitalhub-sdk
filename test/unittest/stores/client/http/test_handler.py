@@ -15,10 +15,13 @@ from requests.exceptions import RequestException
 from requests.exceptions import Timeout as RequestsTimeout
 
 import digitalhub.stores.client.http.transport as transport_module
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.enums import OpsType
 from digitalhub.stores.client.common.logger import MAX_LOG_BODY_LENGTH, log_request_response
 from digitalhub.stores.client.common.utils import (
+    PAGE_SIZE,
+    PAGE_SORT,
+    PAGE_START,
+    REQUEST_TIMEOUT,
     next_page,
     with_basic_auth,
     with_bearer_token,
@@ -62,22 +65,21 @@ def test_backend_request_leaves_timeout_to_the_sending_client() -> None:
     assert "timeout" not in backend_request.to_transport_kwargs()
 
 
-def test_handler_applies_its_configured_timeout_unless_the_request_sets_one() -> None:
+def test_handler_applies_the_default_timeout_unless_the_request_sets_one() -> None:
     auth = Mock()
     auth.get_endpoint.return_value = "https://example.test"
     auth.authenticate.side_effect = lambda backend_request: backend_request
     transport = Mock()
-    handler = HttpRequestHandler(auth, transport, ClientConfig(http_timeout=17))
+    handler = HttpRequestHandler(auth, transport)
     handler._response_processor = Mock()
 
     handler.execute_request(BackendReq(method="GET", api="/default"))
     handler.execute_request(BackendReq(method="GET", api="/explicit", timeout=3))
 
-    assert [call.args[0].timeout for call in transport.execute.call_args_list] == [17, 3]
+    assert [call.args[0].timeout for call in transport.execute.call_args_list] == [REQUEST_TIMEOUT, 3]
 
 
 def test_request_transformations_are_copy_on_write() -> None:
-    config = ClientConfig(default_page_start=0, default_page_size=10, default_sort="updated,DESC")
     backend_request = BackendReq(
         method="GET",
         api="/resource",
@@ -92,8 +94,7 @@ def test_request_transformations_are_copy_on_write() -> None:
                 with_basic_auth(backend_request, "user", "password"),
                 "token",
             )
-        ),
-        config,
+        )
     )
 
     assert backend_request.params == {"filter": "active"}
@@ -101,9 +102,9 @@ def test_request_transformations_are_copy_on_write() -> None:
     assert backend_request.options == {"verify": False}
     assert transformed_request.params == {
         "filter": "active",
-        "page": 0,
-        "size": 10,
-        "sort": "updated,DESC",
+        "page": PAGE_START,
+        "size": PAGE_SIZE,
+        "sort": PAGE_SORT,
     }
     assert transformed_request.headers == {
         "X-Trace": "trace",
@@ -155,7 +156,7 @@ def test_handler_executes_structured_backend_request(monkeypatch) -> None:
         params={"name": "demo"},
         headers={"X-Test": "value"},
         data="payload",
-        timeout=ClientConfig().http_timeout,
+        timeout=REQUEST_TIMEOUT,
         options={"json": {"trace": True}},
     )
 

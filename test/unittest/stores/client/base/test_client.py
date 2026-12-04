@@ -10,7 +10,6 @@ import pytest
 import digitalhub.stores.client.client as client_module
 import digitalhub.stores.client.compiler.compiler as compiler_module
 from digitalhub.stores.client.client import Client
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.constants import K8S_RESOURCE_PROFILES_KEY, WELL_KNOWN_CONFIGURATION
 from digitalhub.stores.client.common.enums import ApiType, BackendOp
 from digitalhub.stores.client.compiler.operation import ClientOp
@@ -26,27 +25,25 @@ def client_with_handler(monkeypatch):
     transport = Mock()
     http_handler = Mock()
 
-    config = ClientConfig()
     handler_factory = Mock(return_value=http_handler)
     monkeypatch.setattr(compiler_module, "ClientApiBuilder", lambda: api_builder)
     monkeypatch.setattr(client_module, "HttpRequestHandler", handler_factory)
 
-    client = Client(transport, configurator, config)
+    client = Client(transport, configurator)
     return (
         client,
         configurator,
         api_builder,
         transport,
         http_handler,
-        config,
         handler_factory,
     )
 
 
-def test_client_wires_injected_transport_auth_and_config(client_with_handler) -> None:
-    _, configurator, _, transport, _, config, handler_factory = client_with_handler
+def test_client_wires_injected_transport_and_auth(client_with_handler) -> None:
+    _, configurator, _, transport, _, handler_factory = client_with_handler
 
-    handler_factory.assert_called_once_with(configurator, transport, config)
+    handler_factory.assert_called_once_with(configurator, transport)
 
 
 def test_client_operation_contains_only_semantic_request_data() -> None:
@@ -74,7 +71,7 @@ def test_client_operation_contains_only_semantic_request_data() -> None:
 
 
 def test_execute_compiles_backend_operation_request(client_with_handler) -> None:
-    client, _, api_builder, _, http_handler, _, _ = client_with_handler
+    client, _, api_builder, _, http_handler, _ = client_with_handler
     api_builder.build_api.return_value = "/projects"
     http_handler.execute_request.return_value = {"name": "demo"}
     request = ClientOp(
@@ -106,7 +103,7 @@ def test_execute_compiles_backend_operation_request(client_with_handler) -> None
 
 
 def test_execute_compiles_delete_all_versions(client_with_handler) -> None:
-    client, _, api_builder, _, http_handler, _, _ = client_with_handler
+    client, _, api_builder, _, http_handler, _ = client_with_handler
     api_builder.build_api.return_value = "/projects"
     http_handler.execute_request.return_value = {"deleted": True}
     request = ClientOp(
@@ -130,7 +127,7 @@ def test_execute_compiles_delete_all_versions(client_with_handler) -> None:
 
 
 def test_get_k8s_resource_profiles_uses_the_http_handler(client_with_handler) -> None:
-    client, _, _, _, http_handler, _, _ = client_with_handler
+    client, _, _, _, http_handler, _ = client_with_handler
     http_handler.execute_request.return_value = {
         K8S_RESOURCE_PROFILES_KEY: ["gpu", "cpu"],
     }

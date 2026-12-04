@@ -8,12 +8,14 @@ from pathlib import Path
 
 import requests
 
-from digitalhub.stores.client.common.config import get_client_config
 from digitalhub.stores.data._base.store import Store
 from digitalhub.stores.readers.data.api import get_reader_by_engine
 from digitalhub.utils.exceptions import StoreError
 from digitalhub.utils.generic_utils import requests_chunk_download
 from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
+
+# Seconds a request waits for the server to answer.
+REQUEST_TIMEOUT = 60
 
 
 class RemoteStore(Store):
@@ -41,7 +43,7 @@ class RemoteStore(Store):
 
         self._check_overwrite(dst, overwrite)
         dst.parent.mkdir(parents=True, exist_ok=True)
-        requests_chunk_download(src, dst, timeout=get_client_config().http_timeout)
+        requests_chunk_download(src, dst, timeout=REQUEST_TIMEOUT)
         return str(dst)
 
     def get_file_info(
@@ -85,7 +87,7 @@ class RemoteStore(Store):
         if file_format is not None:
             return file_format
 
-        r = requests.head(url, timeout=get_client_config().http_timeout)
+        r = requests.head(url, timeout=REQUEST_TIMEOUT)
         r.raise_for_status()
         content_type = r.headers["content-type"]
         if "text" in content_type:

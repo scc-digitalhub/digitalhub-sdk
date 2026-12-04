@@ -8,7 +8,6 @@ import typing
 from typing import Any
 
 from digitalhub.stores.client.auth.client_configurator import ClientConfigurator
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.constants import (
     K8S_RESOURCE_PROFILES_KEY,
     PROXY_HOST_HEADER,
@@ -35,20 +34,14 @@ class Client:
     It handles API versions, pagination, token refresh and error parsing. A client is cheap to
     build and holds no global state: the transport is shared and owned by whoever builds the
     client, and is not closed by it; the auth provider decides whose credentials the requests
-    carry; ``config`` defaults to ``ClientConfig()``, not to the global configuration.
+    carry.
     """
 
-    def __init__(
-        self,
-        transport: HttpTransport,
-        auth: AuthProvider,
-        config: ClientConfig | None = None,
-    ) -> None:
+    def __init__(self, transport: HttpTransport, auth: AuthProvider) -> None:
         """Initialize the client and its internal components."""
-        self._config = config if config is not None else ClientConfig()
         self._auth = auth
-        self._http_handler = HttpRequestHandler(auth, transport, self._config)
-        self._executor = ClientOpExecutor(self._http_handler, self._config)
+        self._http_handler = HttpRequestHandler(auth, transport)
+        self._executor = ClientOpExecutor(self._http_handler)
 
     ##############################
     # CRUD methods

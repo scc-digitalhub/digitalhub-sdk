@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from digitalhub.stores.client.factory import get_client
+from digitalhub.stores.session import get_session
 
 
 def refresh_token() -> None:
@@ -33,12 +34,15 @@ def set_current_profile(profile: str) -> None:
     """
     Set the current credentials profile.
 
+    What the SDK read about projects with the previous profile, such as
+    their default store, is dropped and read again when needed.
+
     Parameters
     ----------
     profile : str
         Name of the credentials profile to set.
     """
-    get_client().set_current_profile(profile)
+    get_session().set_current_profile(profile)
 
 
 def get_current_profile() -> str:

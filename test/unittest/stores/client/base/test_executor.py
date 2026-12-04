@@ -7,8 +7,8 @@ from unittest.mock import Mock
 import pytest
 
 import digitalhub.stores.client.executor.executor as executor_module
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.enums import ApiType, BackendOp
+from digitalhub.stores.client.common.utils import PAGE_SIZE, PAGE_SORT, PAGE_START
 from digitalhub.stores.client.compiler.operation import ClientOp
 from digitalhub.stores.client.compiler.targets import ContextCollectionTarget, ContextProjectTarget
 from digitalhub.stores.client.executor.executor import ClientOpExecutor
@@ -94,20 +94,19 @@ def test_execute_list_collects_all_pages(executor) -> None:
     assert http_handler.execute_request.call_count == 2
 
 
-def test_search_pages_with_the_configured_size_and_sort(executor) -> None:
-    # Since the client refactor of September, default_page_size and default_sort were not sent.
+def test_search_pages_with_the_sdk_size_and_sort(executor) -> None:
+    # Since the client refactor of September, the page size and sort were not sent.
     client_executor, _, http_handler = executor
     http_handler.execute_request.return_value = {"content": [], "totalPages": 1}
-    config = ClientConfig()
 
     client_executor.execute_list(
         ClientOp(category=ApiType.CONTEXT, operation=BackendOp.SEARCH, target=ContextProjectTarget("demo"))
     )
 
     assert http_handler.execute_request.call_args.args[0].params == {
-        "page": config.default_page_start,
-        "size": config.default_page_size,
-        "sort": config.default_sort,
+        "page": PAGE_START,
+        "size": PAGE_SIZE,
+        "sort": PAGE_SORT,
     }
 
 
@@ -119,4 +118,4 @@ def test_list_pages_with_the_backend_size_and_sort(executor) -> None:
         ClientOp(category=ApiType.CONTEXT, operation=BackendOp.LIST, target=ContextCollectionTarget("demo", "artifact"))
     )
 
-    assert http_handler.execute_request.call_args.args[0].params == {"page": ClientConfig().default_page_start}
+    assert http_handler.execute_request.call_args.args[0].params == {"page": PAGE_START}

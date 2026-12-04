@@ -11,12 +11,12 @@ from unittest.mock import Mock
 import pytest
 
 import digitalhub.stores.session as session_module
-from digitalhub.context.api import build_context, get_context
+from digitalhub.context.api import get_context, register_project
 from digitalhub.stores.client.auth.client_configurator import ClientConfigurator
-from digitalhub.stores.client.common.config import ClientConfig, get_client_config
 from digitalhub.stores.client.common.enums import ConfigurationVars, CredentialsVars
 from digitalhub.stores.data.api import get_store
-from digitalhub.stores.session import Session, get_session
+from digitalhub.stores.session import ProjectData, Session, get_session
+from digitalhub.utils.generic_utils import list_enum
 
 # Time other callers are given to overtake a paused first use. With the lock
 # they stay blocked, so this only bounds the test; it never decides it.
@@ -81,11 +81,24 @@ def test_get_session_builds_one_session_under_concurrent_first_use(monkeypatch) 
 
     assert len(calls) == 1
     assert all(session is sessions[0] for session in sessions)
-    assert sessions[0].config is get_client_config()
+
+
+def test_dh_config_set_after_import_applies_to_the_session(monkeypatch, tmp_path) -> None:
+    # The configuration was built when digitalhub was imported, so DH_CONFIG
+    # set afterwards, for example in a notebook, was ignored, while the other
+    # variables were read at use.
+    for variable in [*list_enum(ConfigurationVars), *list_enum(CredentialsVars)]:
+        monkeypatch.delenv(variable, raising=False)
+    ini = tmp_path / "custom.ini"
+    ini.write_text("[DEFAULT]\ncurrent_environment = test\n\n[test]\ndhcore_endpoint = http://core.test\n")
+    monkeypatch.setattr(session_module, "_session", None)
+    monkeypatch.setenv(ConfigurationVars.DH_CONFIG.value, str(ini))
+
+    assert get_session().client().get_current_profile() == "test"
 
 
 def test_first_client_is_built_once_under_concurrent_use(monkeypatch) -> None:
-    factory, paused, resume, calls = _pause_first_call(lambda transport, config: _identity())
+    factory, paused, resume, calls = _pause_first_call(lambda transport: _identity())
     monkeypatch.setattr(session_module, "ClientConfigurator", factory)
     session = Session(transport=Mock())
 
@@ -95,44 +108,43 @@ def test_first_client_is_built_once_under_concurrent_use(monkeypatch) -> None:
     assert all(client is clients[0] for client in clients)
 
 
-def test_configure_rebuilds_client_and_identity_and_keeps_pool_and_contexts(monkeypatch) -> None:
-    identity_factory = Mock(side_effect=lambda transport, config: _identity())
-    monkeypatch.setattr(session_module, "ClientConfigurator", identity_factory)
-    transport = Mock()
-    session = Session(transport=transport)
-    first = session.client()
-    contexts = session.contexts
-    config = ClientConfig(http_timeout=3)
-
-    session.configure(config)
-    second = session.client()
-
-    assert second is not first
-    assert second._config is config
-    assert second._http_handler._transport is transport
-    assert session.contexts is contexts
-    assert [call.args for call in identity_factory.call_args_list] == [
-        (transport, ClientConfig()),
-        (transport, config),
-    ]
-
-
-def test_configure_keeps_a_given_identity() -> None:
+def test_set_current_profile_switches_the_identity_and_drops_project_sessions() -> None:
     identity = _identity()
     session = Session(transport=Mock(), identity=identity)
+    project = session.project("demo")
 
-    session.configure(ClientConfig(http_timeout=3))
+    session.set_current_profile("other")
 
-    assert session.client()._auth is identity
+    identity.set_current_profile.assert_called_once_with("other")
+    assert session.project("demo") is not project
 
 
-def test_contexts_live_in_the_session(session, tmp_path) -> None:
+def test_project_data_live_in_the_project_session(session, tmp_path) -> None:
     project = SimpleNamespace(name="demo", spec=SimpleNamespace(config={}, source=str(tmp_path)))
 
-    context = build_context(project)
+    register_project(project)
 
-    assert get_context("demo") is context
-    assert session.contexts.get("demo") is context
+    assert get_context("demo").root == tmp_path
+    assert session.project("demo").data == ProjectData({}, tmp_path)
+
+
+def test_a_deleted_project_loses_its_project_session(session) -> None:
+    project = session.project("demo")
+
+    session.forget_project("demo")
+
+    assert session.project("demo") is not project
+
+
+def test_project_session_is_created_once_under_concurrent_use(monkeypatch) -> None:
+    factory, paused, resume, calls = _pause_first_call(session_module.ProjectSession)
+    monkeypatch.setattr(session_module, "ProjectSession", factory)
+    session = Session(transport=Mock())
+
+    projects = _call_concurrently(lambda: session.project("demo"), paused, resume)
+
+    assert len(calls) == 1
+    assert all(project is projects[0] for project in projects)
 
 
 def test_stores_are_built_once_per_type_with_the_session_credentials(session) -> None:

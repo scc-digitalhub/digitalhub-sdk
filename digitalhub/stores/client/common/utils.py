@@ -4,15 +4,19 @@
 
 from __future__ import annotations
 
-import typing
 from dataclasses import replace
 
 from digitalhub.stores.client.http.request import BackendReq
 from digitalhub.utils.exceptions import ClientError
 from digitalhub.utils.uri_utils import has_remote_scheme
 
-if typing.TYPE_CHECKING:
-    from digitalhub.stores.client.common.config import ClientConfig
+# Seconds a request waits for an answer, unless it sets its own timeout.
+REQUEST_TIMEOUT = 60
+
+# Pagination of searches. A list sends only the page, and Core chooses size and sort.
+PAGE_START = 0
+PAGE_SIZE = 25
+PAGE_SORT = "created,DESC"
 
 
 def with_headers(request: BackendReq, **headers: str) -> BackendReq:
@@ -35,20 +39,20 @@ def with_json_content_type(request: BackendReq) -> BackendReq:
     return with_headers(request, **{"Content-Type": "application/json"})
 
 
-def with_default_timeout(request: BackendReq, timeout: float | tuple[float, float]) -> BackendReq:
-    """Return a request with ``timeout`` applied when it does not set its own."""
+def with_default_timeout(request: BackendReq) -> BackendReq:
+    """Return a request with ``REQUEST_TIMEOUT`` applied when it does not set its own."""
     if request.timeout is not None:
         return request
-    return replace(request, timeout=timeout)
+    return replace(request, timeout=REQUEST_TIMEOUT)
 
 
-def with_pagination(request: BackendReq, config: ClientConfig, partial: bool = False) -> BackendReq:
-    """Return a request with the configured pagination parameters filled in."""
+def with_pagination(request: BackendReq, partial: bool = False) -> BackendReq:
+    """Return a request with the pagination parameters filled in; ``partial`` sets only the page."""
     params = dict(request.params)
-    params.setdefault("page", config.default_page_start)
+    params.setdefault("page", PAGE_START)
     if not partial:
-        params.setdefault("size", config.default_page_size)
-        params.setdefault("sort", config.default_sort)
+        params.setdefault("size", PAGE_SIZE)
+        params.setdefault("sort", PAGE_SORT)
     return replace(request, params=params)
 
 

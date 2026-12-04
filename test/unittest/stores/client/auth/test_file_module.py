@@ -4,12 +4,14 @@
 
 import os
 import stat
+import sys
 from pathlib import Path
 
 import pytest
 from dotenv import dotenv_values
 
 from digitalhub.stores.client.auth import file_module
+from digitalhub.stores.client.common.enums import ConfigurationVars
 from digitalhub.utils.exceptions import ClientError
 
 
@@ -82,3 +84,55 @@ def test_write_file_preserves_existing_file_when_replace_fails(tmp_path, monkeyp
 
     assert ini_file.read_text() == "[default]\nrefresh_token = old\n"
     assert list(tmp_path.iterdir()) == [ini_file]
+
+
+def test_config_file_path_uses_configuration_var(monkeypatch, tmp_path) -> None:
+    config_path = tmp_path / "custom.ini"
+    monkeypatch.setenv(ConfigurationVars.DH_CONFIG.value, str(config_path))
+
+    assert file_module.find_config_file() == config_path
+
+
+@pytest.fixture
+def config_dirs(monkeypatch, tmp_path):
+    # Home, working directory, and a project folder holding the active venv.
+    home, work, project = tmp_path / "home", tmp_path / "work", tmp_path / "project"
+    for folder in (home, work, project):
+        folder.mkdir()
+    monkeypatch.delenv(ConfigurationVars.DH_CONFIG.value, raising=False)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.chdir(work)
+    monkeypatch.setattr(sys, "prefix", str(project / ".venv"))
+    monkeypatch.setattr(sys, "base_prefix", str(tmp_path / "python"))
+    return home, work, project
+
+
+def test_config_file_path_prefers_the_working_directory(config_dirs) -> None:
+    _, work, project = config_dirs
+    (work / ".dhcore.ini").touch()
+    (project / ".dhcore.ini").touch()
+
+    assert file_module.find_config_file() == work / ".dhcore.ini"
+
+
+def test_config_file_path_uses_the_folder_above_the_venv(config_dirs) -> None:
+    _, _, project = config_dirs
+    (project / ".dhcore.ini").touch()
+
+    assert file_module.find_config_file() == project / ".dhcore.ini"
+
+
+def test_config_file_path_falls_back_to_home_outside_a_venv(config_dirs, monkeypatch) -> None:
+    home, _, project = config_dirs
+    (project / ".dhcore.ini").touch()
+    monkeypatch.setattr(sys, "base_prefix", sys.prefix)
+
+    assert file_module.find_config_file() == home / ".dhcore.ini"
+
+
+def test_config_file_path_from_configuration_var_wins_and_expands_home(config_dirs, monkeypatch) -> None:
+    home, work, _ = config_dirs
+    (work / ".dhcore.ini").touch()
+    monkeypatch.setenv(ConfigurationVars.DH_CONFIG.value, "~/custom.ini")
+
+    assert file_module.find_config_file() == home / "custom.ini"

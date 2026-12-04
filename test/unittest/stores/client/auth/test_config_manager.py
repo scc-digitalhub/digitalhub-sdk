@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -10,7 +11,6 @@ import digitalhub.stores.client.auth.config_manager as config_manager_module
 import digitalhub.stores.client.auth.credential_store as credential_store_module
 from digitalhub.stores.client.auth.config_manager import ConfigManager
 from digitalhub.stores.client.auth.credential_session import CredentialSession
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.enums import (
     ConfigurationVars,
     CredentialsVars,
@@ -20,7 +20,7 @@ from digitalhub.utils.exceptions import ClientError
 
 def _manager_for_profile_switch() -> ConfigManager:
     manager = ConfigManager.__new__(ConfigManager)
-    manager._config = ClientConfig()
+    manager._ini_file = Path(".dhcore.ini")
     manager._current_profile = "current"
     manager._credential_store = Mock()
     manager._configuration = {ConfigurationVars.DHCORE_ENDPOINT.value: "https://current.example.test"}
@@ -29,10 +29,10 @@ def _manager_for_profile_switch() -> ConfigManager:
     return manager
 
 
-def test_configuration_and_credentials_use_file_precedence(monkeypatch) -> None:
+def test_configuration_and_credentials_use_file_precedence(monkeypatch, tmp_path) -> None:
     manager = ConfigManager.__new__(ConfigManager)
     manager._current_profile = "default"
-    manager._credential_store = credential_store_module.CredentialStore("default")
+    manager._credential_store = credential_store_module.CredentialStore("default", tmp_path / ".dhcore.ini")
     env_values = {
         ConfigurationVars.DHCORE_ENDPOINT.value: "https://env.example.test",
         CredentialsVars.DHCORE_ACCESS_TOKEN.value: "env-access",
@@ -124,7 +124,7 @@ def test_set_current_profile_applies_validated_configuration_and_credentials(mon
 
     manager.set_current_profile("new")
 
-    save_current_profile.assert_called_once_with("new", manager._config.config_ini_path)
+    save_current_profile.assert_called_once_with("new", manager._ini_file)
     assert manager.current_profile == "new"
     assert manager.configuration == {ConfigurationVars.DHCORE_ENDPOINT.value: "https://new.example.test"}
     assert manager.credentials == {CredentialsVars.DHCORE_ACCESS_TOKEN.value: "new-token"}

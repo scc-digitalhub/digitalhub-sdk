@@ -15,7 +15,6 @@ from digitalhub.stores.client.auth.file_module import (
     write_dotenv,
     write_file,
 )
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.enums import ConfigurationVars, CredentialsVars
 from digitalhub.utils.generic_utils import list_enum
 from digitalhub.utils.logger.logger import get_logger
@@ -24,13 +23,12 @@ logger = get_logger(__name__)
 
 
 class CredentialStore:
-    """Load configuration and credentials from the supported local sources."""
+    """Load configuration and credentials from a profile of the credentials file, its ``.env`` and the environment."""
 
-    def __init__(self, profile: str, config: ClientConfig | None = None) -> None:
-        config = config if config is not None else ClientConfig()
+    def __init__(self, profile: str, ini_file: Path) -> None:
         self._profile = profile
-        self._ini_file = config.config_ini_path
-        self._dotenv_file = Path(config.config_env_path)
+        self._ini_file = ini_file
+        self._dotenv_file = ini_file.parent / ".env"
 
     def load_configuration(self) -> dict[str, Any]:
         """Load configuration, file values over env values; ``DOTENV_WRITE`` defaults to "false"."""

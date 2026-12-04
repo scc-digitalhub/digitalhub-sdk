@@ -4,82 +4,95 @@
 
 from __future__ import annotations
 
-import itertools
 import os
 import typing
 from collections.abc import Mapping
 from contextvars import ContextVar
-from pathlib import Path
-from threading import Lock
 from types import MappingProxyType
-from typing import NamedTuple
 
 from digitalhub.entities._commons.enums import EntityTypes, Relationship
-from digitalhub.entities._commons.utils import ensure_instance
-from digitalhub.entities.run._base.entity import Run
 from digitalhub.factory.entity import entity_factory
 from digitalhub.runtimes.enums import RuntimeEnvVar
 from digitalhub.stores.client.common.enums import ApiType, BackendOp
 from digitalhub.stores.client.compiler.operation import ClientOp
-from digitalhub.stores.client.compiler.targets import ContextEntityTarget
+from digitalhub.stores.client.compiler.targets import BaseEntityTarget, ContextEntityTarget
 from digitalhub.stores.client.factory import resolve_client
+from digitalhub.stores.session import RunState
 from digitalhub.utils.exceptions import BackendError, ContextError, EntityNotExistsError
 from digitalhub.utils.logger.logger import get_logger
 
 if typing.TYPE_CHECKING:
+    from pathlib import Path
+
     from digitalhub.entities._base.context.entity import ContextEntity
-    from digitalhub.entities.project._base.entity import Project
+    from digitalhub.entities.run._base.entity import Run
     from digitalhub.stores.client.client import Client
+    from digitalhub.stores.session import ProjectData, ProjectSession
 
 logger = get_logger(__name__)
 
 
-class _RunContextState(NamedTuple):
-    run: Run | None
-    logged: dict[str, str]
-
-
-# Run state local to the current execution context, for every Context, keyed by
-# Context._state_key. One module-level variable instead of one per Context:
-# contextvars.Context objects keep strong references to their variables, so
-# per-instance variables accumulated as contexts were rebuilt. The mapping is
-# replaced, never mutated, because copied execution contexts share it.
-_LOCAL_RUN_STATE: ContextVar[Mapping[int, _RunContextState]] = ContextVar(
+# Run state local to the current execution context, by project name. One
+# module-level variable instead of one per Context: contextvars.Context objects
+# keep strong references to their variables. The mapping is replaced, never
+# mutated, because copied execution contexts share it.
+_LOCAL_RUN_STATE: ContextVar[Mapping[str, RunState]] = ContextVar(
     "digitalhub_local_run_state",
     default=MappingProxyType({}),
 )
-_STATE_KEYS = itertools.count()
 
 
 class Context:
     """
-    Context of a project: its name, client, configuration, local root and current run.
+    Context of a project: a view on its project session, with the run of the current execution.
 
-    ``client`` is resolved on every access. ``run`` is the active run of the execution
-    context or, as a fallback, the run of the container.
+    Creating one calls nobody. ``client`` is resolved on every access; ``config``
+    and ``root`` read the project from Core the first time one is needed. ``run``
+    is the active run of the execution context or, as a fallback, the run of the
+    container.
     """
 
-    def __init__(self, project: Project) -> None:
+    def __init__(self, project: ProjectSession) -> None:
         self.name: str = project.name
-        self.config: dict = project.spec.config
-        self.root: Path = Path(project.spec.source)
-
-        self._run_ctx_searched = False
-        self._run_ctx_lock = Lock()
-        self._fallback_state = _RunContextState(None, {})
-        # Per instance, not per project: a rebuilt context starts without local
-        # state, and contexts with the same project name stay independent.
-        self._state_key = next(_STATE_KEYS)
+        self._project = project
 
     @property
     def client(self) -> Client:
         """Resolve the project's client now."""
         return resolve_client(self.name)
 
+    @property
+    def config(self) -> dict:
+        return self._data().config
+
+    @property
+    def root(self) -> Path:
+        return self._data().root
+
     def ensure_root(self) -> Path:
         """Create and return the local context root."""
-        self.root.mkdir(parents=True, exist_ok=True)
-        return self.root
+        root = self.root
+        root.mkdir(parents=True, exist_ok=True)
+        return root
+
+    def _data(self) -> ProjectData:
+        """Return the project data, reading the project from Core the first time."""
+        data = self._project.data
+        if data is not None:
+            return data
+        try:
+            obj = self.client.execute(
+                ClientOp(
+                    category=ApiType.BASE,
+                    operation=BackendOp.READ,
+                    target=BaseEntityTarget(EntityTypes.PROJECT.value, self.name),
+                )
+            )
+        except EntityNotExistsError:
+            raise ContextError(f"Project '{self.name}' not found.")
+        # The project entity imports this module through its processor: the class is only promised.
+        project = entity_factory.build_entity_from_dict(obj)
+        return self._project.remember(project.spec.config, project.spec.source)  # ty: ignore[missing-attribute]
 
     @property
     def is_running(self) -> bool:
@@ -94,20 +107,20 @@ class Context:
     def logged(self) -> dict[str, str]:
         return self._get_run_context_state().logged
 
-    def _get_local_state(self) -> _RunContextState | None:
-        return _LOCAL_RUN_STATE.get().get(self._state_key)
+    def _get_local_state(self) -> RunState | None:
+        return _LOCAL_RUN_STATE.get().get(self.name)
 
-    def _set_local_state(self, state: _RunContextState | None) -> None:
+    def _set_local_state(self, state: RunState | None) -> None:
         states = dict(_LOCAL_RUN_STATE.get())
         if state is None:
-            states.pop(self._state_key, None)
+            states.pop(self.name, None)
         else:
-            states[self._state_key] = state
+            states[self.name] = state
         _LOCAL_RUN_STATE.set(MappingProxyType(states))
 
-    def _get_run_context_state(self) -> _RunContextState:
+    def _get_run_context_state(self) -> RunState:
         state = self._get_local_state()
-        return state if state is not None else self._fallback_state
+        return state if state is not None else self._project.fallback_run
 
     def _search_run_ctx(self) -> None:
         """
@@ -118,10 +131,11 @@ class Context:
         error does not lose the run, and the produced_by relationships, for
         the whole process.
         """
-        if self._get_local_state() is not None or self._run_ctx_searched:
+        project = self._project
+        if self._get_local_state() is not None or project.fallback_searched:
             return
-        with self._run_ctx_lock:
-            if self._run_ctx_searched:
+        with project.fallback_lock:
+            if project.fallback_searched:
                 return
 
             run_id = os.getenv(RuntimeEnvVar.RUN_ID.value)
@@ -134,21 +148,21 @@ class Context:
                     logger.debug(f"Run '{run_id}' set in environment could not be read; retrying later.", exc_info=True)
                     return
                 else:
-                    self._fallback_state = self._fallback_state._replace(run=run)
-            self._run_ctx_searched = True
+                    project.fallback_run = project.fallback_run._replace(run=run)
+            project.fallback_searched = True
 
     def set_run(self, run: Run) -> None:
         """
         Set the current run.
         """
-        self._run_ctx_searched = True
-        self._set_local_state(_RunContextState(run, {}))
+        self._project.fallback_searched = True
+        self._set_local_state(RunState(run, {}))
 
     def unset_run(self) -> None:
         """
         Clear the current run and its logged items.
         """
-        self._run_ctx_searched = True
+        self._project.fallback_searched = True
         state = self._get_local_state()
         if state is not None:
             state.logged.clear()
@@ -178,10 +192,5 @@ class Context:
                 target=ContextEntityTarget(self.name, EntityTypes.RUN.value, run_id),
             )
         )
-        return ensure_instance(
-            entity_factory.build_entity_from_dict(
-                obj=run_dict,
-                entity_type=EntityTypes.RUN.value,
-            ),
-            Run,
-        )
+        # The run entity imports this module through ContextEntity: the class is only promised.
+        return entity_factory.build_entity_from_dict(obj=run_dict, entity_type=EntityTypes.RUN.value)  # ty: ignore[invalid-explicit-return]

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 from collections.abc import Callable
 from configparser import ConfigParser
 from configparser import Error as ConfigParserError
@@ -14,8 +15,26 @@ from tempfile import NamedTemporaryFile
 
 from dotenv import set_key
 
-from digitalhub.stores.client.common.enums import SetCreds
+from digitalhub.stores.client.common.enums import ConfigurationVars, SetCreds
 from digitalhub.utils.exceptions import ClientError
+
+
+def find_config_file() -> Path:
+    """
+    Return the credentials file: ``DH_CONFIG``, else the first existing ``.dhcore.ini``
+    in the working directory or above the active virtual environment, else ``~/.dhcore.ini``.
+    """
+    if dh_config := os.getenv(ConfigurationVars.DH_CONFIG.value):
+        return Path(dh_config).expanduser().resolve()
+
+    candidates = [Path.cwd() / ".dhcore.ini"]
+    if sys.prefix != sys.base_prefix:
+        candidates.append(Path(sys.prefix).parent / ".dhcore.ini")
+    for path in candidates:
+        if path.is_file():
+            return path
+
+    return Path.home() / ".dhcore.ini"
 
 
 def _atomic_write_text_secure(target_path: Path, write_fn: Callable[[Path], None]) -> None:

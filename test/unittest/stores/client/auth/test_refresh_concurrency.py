@@ -9,7 +9,6 @@ from requests import Response
 
 from digitalhub.stores.client.auth.client_configurator import ClientConfigurator
 from digitalhub.stores.client.client import Client
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.enums import (
     ApiType,
     BackendOp,
@@ -100,10 +99,10 @@ def test_threads_rejected_together_refresh_the_credentials_once(monkeypatch, tmp
         "oauth2_token_endpoint = http://core.test/auth/token\n"
         "dhcore_access_token = A0\ndhcore_refresh_token = R0\n"
     )
+    monkeypatch.setenv(ConfigurationVars.DH_CONFIG.value, str(ini))
     core = SingleUseRefreshCore()
-    config = ClientConfig(config_ini_path=ini)
-    identity = ClientConfigurator(core, config)
-    client = Client(core, identity, config)
+    identity = ClientConfigurator(core)
+    client = Client(core, identity)
     results: list = []
 
     def read() -> None:

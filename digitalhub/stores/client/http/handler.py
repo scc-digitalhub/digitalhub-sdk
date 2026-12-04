@@ -8,7 +8,6 @@ import typing
 from dataclasses import replace
 from typing import Any
 
-from digitalhub.stores.client.common.config import ClientConfig
 from digitalhub.stores.client.common.utils import with_default_timeout
 from digitalhub.stores.client.http.response import ResponseProcessor
 from digitalhub.utils.exceptions import UnauthorizedError
@@ -33,11 +32,9 @@ class HttpRequestHandler:
         self,
         auth: AuthProvider,
         transport: HttpTransport,
-        config: ClientConfig | None = None,
     ) -> None:
         self._auth = auth
         self._transport = transport
-        self._config = config if config is not None else ClientConfig()
         self._response_processor = ResponseProcessor()
 
     def execute_request(self, backend_request: BackendReq) -> Any:
@@ -79,4 +76,4 @@ class HttpRequestHandler:
             backend_request = self._auth.authenticate(backend_request)
         api = backend_request.api
         api = api if has_remote_scheme(api) else f"{self._auth.get_endpoint()}{api}"
-        return with_default_timeout(replace(backend_request, api=api), self._config.http_timeout)
+        return with_default_timeout(replace(backend_request, api=api))

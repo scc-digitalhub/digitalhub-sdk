@@ -1,26 +1,52 @@
 import contextvars
-from types import SimpleNamespace
+from pathlib import Path
+from types import MappingProxyType, SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
 import digitalhub.context.api as context_api
-from digitalhub.context.builder import ContextBuilder
+import digitalhub.context.context as context_module
+import digitalhub.stores.session as session_module
+from digitalhub.context.api import get_context, register_project
 from digitalhub.context.context import Context
 from digitalhub.entities._commons.enums import Relationship
 from digitalhub.entities.project._base.entity import Project
 from digitalhub.entities.project._base.processor import ProjectProcessor
 from digitalhub.entities.run._base.entity import Run
 from digitalhub.runtimes.enums import RuntimeEnvVar
+from digitalhub.stores.session import ProjectSession, Session
 from digitalhub.utils.exceptions import BackendError, ContextError, EntityNotExistsError
 
 
+@pytest.fixture(autouse=True)
+def no_local_run():
+    """Start every test without a local run: the run state is kept by project name."""
+    token = context_module._LOCAL_RUN_STATE.set(MappingProxyType({}))
+    yield
+    context_module._LOCAL_RUN_STATE.reset(token)
+
+
+@pytest.fixture
+def session(monkeypatch) -> Session:
+    """Replace the process session with an empty one."""
+    current = Session(transport=Mock(), identity=Mock())
+    monkeypatch.setattr(session_module, "_session", current)
+    return current
+
+
 def _context() -> Context:
-    project = SimpleNamespace(
+    return Context(ProjectSession("project"))
+
+
+def _project(root: Path, config: dict | None = None) -> Project:
+    return Project(
         name="project",
-        spec=SimpleNamespace(config={}, source="."),
+        kind="project",
+        metadata=SimpleNamespace(),
+        spec=SimpleNamespace(source=str(root), config=config or {}),
+        status=SimpleNamespace(),
     )
-    return Context(project)
 
 
 def test_get_default_store_uses_project_configuration(monkeypatch) -> None:
@@ -36,10 +62,9 @@ def test_get_default_store_uses_project_configuration(monkeypatch) -> None:
     get_default_store_uri.assert_called_once_with(config)
 
 
-def test_project_context_io_is_lazy(monkeypatch, tmp_path) -> None:
+def test_project_context_io_is_lazy(session, monkeypatch, tmp_path) -> None:
     root = tmp_path / "non-existent-dir-xyz"
     client = Mock()
-    builder = ContextBuilder()
     run = Mock(spec=Run, key="run-key", id="run-id")
 
     monkeypatch.setattr("digitalhub.context.context.resolve_client", Mock(return_value=client))
@@ -49,14 +74,9 @@ def test_project_context_io_is_lazy(monkeypatch, tmp_path) -> None:
     )
     monkeypatch.setenv(RuntimeEnvVar.RUN_ID.value, "run-123")
 
-    project = Project(
-        name="project",
-        kind="project",
-        metadata=SimpleNamespace(),
-        spec=SimpleNamespace(source=str(root), config={}),
-        status=SimpleNamespace(),
-    )
-    context = builder.build(project)
+    project = _project(root)
+    register_project(project)
+    context = get_context("project")
 
     assert not root.exists()
     client.execute.assert_not_called()
@@ -72,6 +92,46 @@ def test_project_context_io_is_lazy(monkeypatch, tmp_path) -> None:
 
     assert root.is_dir()
     assert (root / "projects-project.yaml").is_file()
+
+
+def test_registering_a_project_again_updates_its_data_and_keeps_the_run(session, tmp_path) -> None:
+    register_project(_project(tmp_path / "old", {"profile": "old"}))
+    context = get_context("project")
+    run = SimpleNamespace(key="run-key", id="run-id")
+    context.set_run(run)
+    context.logged["artifact"] = "artifact-key"
+
+    register_project(_project(tmp_path / "updated", {"profile": "new"}))
+
+    assert context.config == {"profile": "new"}
+    assert context.root == tmp_path / "updated"
+    assert context.run is run
+    assert context.logged == {"artifact": "artifact-key"}
+    assert not (tmp_path / "updated").exists()
+
+
+def test_missing_project_data_is_read_once_from_the_backend(session, monkeypatch, tmp_path) -> None:
+    client = Mock()
+    client.execute.return_value = {"name": "project", "kind": "project", "spec": {"source": str(tmp_path)}}
+    monkeypatch.setattr(context_module, "resolve_client", Mock(return_value=client))
+
+    context = get_context("project")
+    client.execute.assert_not_called()
+
+    assert context.root == tmp_path
+    assert get_context("project").config == {}
+    client.execute.assert_called_once()
+
+
+def test_missing_project_raises_when_its_data_is_needed(session, monkeypatch) -> None:
+    client = Mock()
+    client.execute.side_effect = EntityNotExistsError("No such project.")
+    monkeypatch.setattr(context_module, "resolve_client", Mock(return_value=client))
+
+    context = get_context("project")
+
+    with pytest.raises(ContextError, match="Project 'project' not found"):
+        context.root  # noqa: B018
 
 
 def test_register_entity_requires_an_active_run() -> None:
@@ -245,14 +305,11 @@ def test_run_state_uses_one_context_variable_for_all_contexts(monkeypatch) -> No
     assert contextvars.Context().run(exercise) <= 1
 
 
-def test_rebuilt_context_does_not_inherit_local_run(monkeypatch) -> None:
+def test_contexts_of_a_project_share_its_local_run(session, monkeypatch) -> None:
     monkeypatch.delenv(RuntimeEnvVar.RUN_ID.value, raising=False)
     run = SimpleNamespace(key="run-key", id="run-id")
 
-    def exercise() -> tuple:
-        previous = _context()
-        previous.set_run(run)
-        rebuilt = _context()
-        return previous.run, rebuilt.run, rebuilt.is_running
+    get_context("project").set_run(run)
 
-    assert contextvars.Context().run(exercise) == (run, None, False)
+    assert get_context("project").run is run
+    assert get_context("other").run is None
