@@ -23,6 +23,18 @@ def test_validate_croissant_source_accepts_metadata_file(monkeypatch, tmp_path) 
     assert croissant_utils.validate_croissant_source(str(metadata_file)) == str(metadata_file.resolve())
 
 
+def test_build_croissant_kwargs_names_the_path_with_the_given_uuid(monkeypatch) -> None:
+    build_path = Mock(return_value="s3://bucket/project/dataitem/catalog/given-id/")
+    monkeypatch.setattr(croissant_utils, "build_log_path_as_partition", build_path)
+
+    result = croissant_utils.build_croissant_kwargs(
+        "project", "dataitem", "catalog", default_store="s3://bucket", uuid="given-id"
+    )
+
+    assert result["uuid"] == "given-id"
+    assert build_path.call_args.args[3] == "given-id"
+
+
 def test_build_croissant_kwargs_uses_explicit_default_store(monkeypatch) -> None:
     monkeypatch.setattr(croissant_utils, "build_uuid", Mock(return_value="entity-id"))
     build_path = Mock(return_value="s3://bucket/project/dataitem/catalog/entity-id/")

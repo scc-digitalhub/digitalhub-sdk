@@ -56,3 +56,16 @@ def test_build_log_kwargs_generates_partition_path(monkeypatch) -> None:
         "./data.csv",
         default_store="s3://bucket",
     )
+
+
+def test_build_log_kwargs_names_the_path_with_the_given_uuid(monkeypatch) -> None:
+    build_path = Mock(return_value="s3://bucket/project/dataitem/data/given-id/data.csv")
+    monkeypatch.setattr(material_module, "get_default_store", Mock(return_value="s3://bucket"))
+    monkeypatch.setattr(material_module, "build_log_path_from_source", build_path)
+
+    result = ContextEntityMaterialProcessor(Mock()).build_log_kwargs(
+        "project", "data", "dataitem", "./data.csv", uuid="given-id"
+    )
+
+    assert result["uuid"] == "given-id"
+    assert build_path.call_args.args[3] == "given-id"

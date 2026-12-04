@@ -157,7 +157,7 @@ def build_croissant_kwargs(
         store = default_store if default_store is None or isinstance(default_store, str) else default_store()
         if store is None:
             raise ValueError("A default store is required when no output path is provided.")
-        uuid = build_uuid()
+        uuid = build_uuid(kwargs.get("uuid"))
         kwargs["uuid"] = uuid
         kwargs["path"] = build_log_path_as_partition(
             project,

@@ -9,23 +9,21 @@ import digitalhub.entities._processors.context.control as control_module
 from digitalhub.entities._processors.context.control import ContextEntityControlProcessor
 
 
-def test_stop_entity_posts_to_stop_with_the_reason(monkeypatch) -> None:
+def test_stop_entity_posts_to_stop(monkeypatch) -> None:
     client = Mock()
     monkeypatch.setattr(control_module, "get_context", Mock(return_value=SimpleNamespace(client=client)))
 
-    result = ContextEntityControlProcessor().stop_entity("project", "trigger", "trigger-id", reason="cancelled")
+    result = ContextEntityControlProcessor().stop_entity("project", "trigger", "trigger-id")
 
     assert result is None
-    client.post.assert_called_once_with(
-        "/api/v1/-/project/triggers/trigger-id/stop", payload={}, params={"reason": "cancelled"}
-    )
+    client.post.assert_called_once_with("/api/v1/-/project/triggers/trigger-id/stop", payload={})
 
 
-def test_resume_entity_posts_to_resume_with_the_reason(monkeypatch) -> None:
+def test_resume_entity_posts_to_resume(monkeypatch) -> None:
     client = Mock()
     monkeypatch.setattr(control_module, "get_context", Mock(return_value=SimpleNamespace(client=client)))
 
-    result = ContextEntityControlProcessor().resume_entity("project", "run", "run-id", reason="retry")
+    result = ContextEntityControlProcessor().resume_entity("project", "run", "run-id")
 
     assert result is None
-    client.post.assert_called_once_with("/api/v1/-/project/runs/run-id/resume", payload={}, params={"reason": "retry"})
+    client.post.assert_called_once_with("/api/v1/-/project/runs/run-id/resume", payload={})

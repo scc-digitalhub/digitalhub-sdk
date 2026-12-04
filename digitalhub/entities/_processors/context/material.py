@@ -48,7 +48,7 @@ class ContextEntityMaterialProcessor:
         """Build storage parameters for a material log operation."""
         if path is None:
             default_store = get_default_store(project)
-            uuid = build_uuid()
+            uuid = build_uuid(kwargs.get("uuid"))
             kwargs["uuid"] = uuid
             kwargs["path"] = build_log_path_from_source(
                 project,

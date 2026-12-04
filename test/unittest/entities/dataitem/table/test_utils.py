@@ -66,6 +66,26 @@ def test_process_data_kwargs_builds_path_from_explicit_default_store(monkeypatch
     )
 
 
+def test_process_data_kwargs_names_the_path_with_the_given_uuid(monkeypatch) -> None:
+    reader = Mock()
+    reader.get_schema.return_value = {"fields": []}
+    monkeypatch.setattr(reader_api, "get_reader_by_object", Mock(return_value=reader))
+    build_path = Mock(return_value="s3://bucket/project/dataitem/table/given-id/table.parquet")
+    monkeypatch.setattr(table_utils, "build_log_path_from_filename", build_path)
+
+    result = table_utils.process_data_kwargs(
+        "project",
+        "table",
+        object(),
+        default_store="s3://bucket",
+        filename="table.parquet",
+        uuid="given-id",
+    )
+
+    assert result["uuid"] == "given-id"
+    assert build_path.call_args.args[3] == "given-id"
+
+
 def test_process_data_kwargs_preserves_positional_path_argument(monkeypatch) -> None:
     data = object()
     reader = Mock()
