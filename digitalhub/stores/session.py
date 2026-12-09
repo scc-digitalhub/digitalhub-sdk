@@ -39,16 +39,15 @@ class ProjectSession:
     Session of one project, created from its name without calling Core.
 
     It keeps what the process learned about the project: its data, read
-    from Core when first needed, and the run named by ``RUN_ID``, searched
-    once. The process session drops it when the profile changes, so both are
-    read again from the new Core.
+    from Core when first needed, and the run named by ``RUN_ID``, None until
+    searched. The process session drops it when the profile changes, so both
+    are read again from the new Core.
     """
 
     def __init__(self, name: str) -> None:
         self.name = name
         self.data: ProjectData | None = None
-        self.fallback_run = RunState(None, {})
-        self.fallback_searched = False
+        self.fallback_run: RunState | None = None
         self.fallback_lock = threading.Lock()
 
     def remember(self, config: dict, source: str) -> ProjectData:

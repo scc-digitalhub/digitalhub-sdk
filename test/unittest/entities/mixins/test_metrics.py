@@ -19,7 +19,7 @@ def _backend(monkeypatch, metrics: dict) -> None:
     client = Mock()
     client.get.side_effect = lambda path: metrics.copy()
     client.put.side_effect = lambda path, payload: metrics.__setitem__(path.rsplit("/", 1)[1], payload)
-    monkeypatch.setattr(metrics_module, "get_context", Mock(return_value=SimpleNamespace(client=client)))
+    monkeypatch.setattr(metrics_module, "resolve_client", Mock(return_value=client))
 
 
 def test_metrics_rechecks_backend_after_negative_lookup(monkeypatch) -> None:

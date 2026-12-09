@@ -79,10 +79,11 @@ def test_delete_project_entity_sends_cascade(monkeypatch) -> None:
     client = Mock()
     client.delete.return_value = {"deleted": True}
     monkeypatch.setattr(processor_module, "resolve_client", Mock(return_value=client))
-    monkeypatch.setattr(processor_module, "delete_context", Mock())
+    session = Mock()
+    monkeypatch.setattr(processor_module, "get_session", Mock(return_value=session))
 
     result = ProjectProcessor(Mock()).delete_project_entity("demo", cascade=True)
 
     assert result == {"deleted": True}
     client.delete.assert_called_once_with("/api/v1/projects/demo", params={"cascade": "true"})
-    processor_module.delete_context.assert_called_once_with("demo")
+    session.forget_project.assert_called_once_with("demo")

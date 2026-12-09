@@ -91,7 +91,7 @@ def _network(monkeypatch, answers: bool) -> SimpleNamespace:
     context = Mock()
     monkeypatch.setattr(serve_module.requests, "options", options)
     monkeypatch.setattr(serve_module.requests, "request", request)
-    monkeypatch.setattr(serve_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(serve_module, "resolve_client", Mock(return_value=context.client))
     return SimpleNamespace(options=options, request=request, proxy=context.client.proxy_request)
 
 

@@ -34,6 +34,7 @@ def _context(monkeypatch, files_info: list[dict] | None = None) -> SimpleNamespa
     context = SimpleNamespace(name="my-project", root=Path("/context"), client=Mock())
     context.client.list.return_value = files_info
     monkeypatch.setattr(context_material, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(context_material, "resolve_client", Mock(return_value=context.client))
     return context
 
 

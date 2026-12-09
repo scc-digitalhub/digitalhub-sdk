@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.context.api import get_context
 from digitalhub.entities._commons.keys import EntityKey, is_valid_key
 from digitalhub.entities._mixin.unversioned.mixin import UnversionedMixin
 from digitalhub.entities._mixin.versioned.mixin import VersionedMixin
@@ -14,7 +13,6 @@ from digitalhub.factory.entity import entity_factory
 from digitalhub.utils.exceptions import BuilderError, EntityError
 
 if typing.TYPE_CHECKING:
-    from digitalhub.context.context import Context
     from digitalhub.entities._base.context.entity import ContextEntity
     from digitalhub.entities._mixin.executable.protocol import ExecutableProtocol
 
@@ -24,17 +22,17 @@ def resolve_identifier(
     project: str | None = None,
     entity_type: str | None = None,
     entity_id: str | None = None,
-) -> tuple[Context, str, str | None, str | None]:
-    """Context, type, name and id of an entity given by key, or by name or id with project and type."""
+) -> tuple[str, str, str | None, str | None]:
+    """Project, type, name and id of an entity given by key, or by name or id with project and type."""
     if is_valid_key(identifier):
         key = EntityKey.parse(identifier)
         _check_key(key, project, entity_type)
-        return get_context(key.project), key.entity_type, key.name, key.id
+        return key.project, key.entity_type, key.name, key.id
     if project is None:
         raise EntityError("Specify project if you do not specify entity key.")
     if entity_type is None:
         raise ValueError("Project and entity type must be specified.")
-    return get_context(project), entity_type, identifier, entity_id
+    return project, entity_type, identifier, entity_id
 
 
 def _check_key(key: EntityKey, project: str | None, entity_type: str | None = None) -> None:

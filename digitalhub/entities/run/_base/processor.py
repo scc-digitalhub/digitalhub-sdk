@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.context.api import get_context
 from digitalhub.entities._commons.enums import EntityKinds, EntityTypes, State
 from digitalhub.entities._commons.keys import EntityRef
 from digitalhub.entities._commons.utils import ensure_instance
@@ -16,6 +15,7 @@ from digitalhub.entities.run._base.polling import finished, wait_until
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
 from digitalhub.factory.entity import entity_factory
 from digitalhub.factory.registry import registry
+from digitalhub.stores.api import resolve_client
 from digitalhub.stores.client.paths import context_path
 from digitalhub.utils.exceptions import EntityError
 
@@ -144,7 +144,7 @@ class RunProcessor:
         state: str | None = None,
     ) -> list[Log] | list[str | None]:
         """Read and build logs associated with a run. A log without content has ``None`` as text."""
-        objects: list[dict] = get_context(run.project).client.get(
+        objects: list[dict] = resolve_client(run.project).get(
             f"{context_path(run.project, run.ENTITY_TYPE, run.id)}/logs",
             params={} if state is None else {"state": state},
         )

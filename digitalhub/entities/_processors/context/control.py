@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.context.api import get_context
+from digitalhub.stores.api import resolve_client
 from digitalhub.stores.client.paths import context_path
 
 if typing.TYPE_CHECKING:
@@ -17,7 +17,7 @@ class ContextEntityControlProcessor:
     """Stop and resume of the entities that Core executes."""
 
     def stop_entity(self, obj: ContextEntity) -> None:
-        get_context(obj.project).client.post(f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/stop", payload={})
+        resolve_client(obj.project).post(f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/stop", payload={})
 
     def resume_entity(self, obj: ContextEntity) -> None:
-        get_context(obj.project).client.post(f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/resume", payload={})
+        resolve_client(obj.project).post(f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/resume", payload={})

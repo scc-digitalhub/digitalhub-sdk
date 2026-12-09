@@ -6,17 +6,14 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import digitalhub.entities._processors.context.crud as context_crud_module
-import digitalhub.entities._processors.utils as processor_utils
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 
 
 def _context(monkeypatch) -> Mock:
-    """Fake project context returned to the processor and to ``resolve_identifier``."""
+    """Fake project context, whose client the processor resolves."""
     context = Mock(name="context")
     context.name = "demo"
-    get_context = Mock(return_value=context)
-    monkeypatch.setattr(context_crud_module, "get_context", get_context)
-    monkeypatch.setattr(processor_utils, "get_context", get_context)
+    monkeypatch.setattr(context_crud_module, "resolve_client", Mock(return_value=context.client))
     monkeypatch.setattr(context_crud_module.entity_factory, "build_entity_from_dict", Mock(return_value="entity"))
     return context
 

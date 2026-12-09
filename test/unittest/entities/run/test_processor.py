@@ -416,7 +416,7 @@ def test_read_logs_builds_logs_and_decodes_content(monkeypatch) -> None:
         },
     ]
     client.get.return_value = logs
-    monkeypatch.setattr(run_processor_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(run_processor_module, "resolve_client", Mock(return_value=context.client))
     run = SimpleNamespace(project="project", ENTITY_TYPE="run", id="run-id")
 
     processor = RunProcessor(Mock())

@@ -16,6 +16,7 @@ from digitalhub.entities._mixin.material.files import MaterialFile
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.utils import check_kind_type
 from digitalhub.factory.entity import entity_factory
+from digitalhub.stores.api import resolve_client
 from digitalhub.stores.client.paths import context_path
 from digitalhub.stores.data.api import get_store
 from digitalhub.utils.exceptions import BackendError, EntityError, EntityErrorFileNotFound
@@ -37,9 +38,7 @@ class ContextEntityMaterialProcessor:
         """Create a material entity in the backend, without uploading anything."""
         check_kind_type(kwargs["kind"], entity_type)
         obj: MaterialProtocol = entity_factory.build_entity_from_params(**kwargs)
-        context = get_context(obj.project)
-        if context.is_running:
-            obj = context.register_entity(obj)
+        get_context(obj.project).register_entity(obj)
 
         if drop_existing:
             self.crud_processor.delete_context_entity(
@@ -115,8 +114,9 @@ class ContextEntityMaterialProcessor:
             return []
 
         try:
-            context = get_context(obj.project)
-            files_info = context.client.list(f"{context_path(context.name, obj.ENTITY_TYPE, obj.id)}/files/info")
+            files_info = resolve_client(obj.project).list(
+                f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/files/info"
+            )
         except BackendError:
             logger.debug(
                 f"Could not retrieve files info for entity '{obj.id}' from backend.",
@@ -159,8 +159,9 @@ class ContextEntityMaterialProcessor:
 
         obj.status.files = []
         self.crud_processor.update_context_entity(obj)
-        context = get_context(obj.project)
-        context.client.put(f"{context_path(context.name, obj.ENTITY_TYPE, obj.id)}/files/info", payload=files_info)
+        resolve_client(obj.project).put(
+            f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/files/info", payload=files_info
+        )
 
     def _upload_files(
         self,

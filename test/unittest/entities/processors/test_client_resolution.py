@@ -8,14 +8,11 @@ from unittest.mock import Mock
 import pytest
 from requests import Response
 
-import digitalhub.context.context as context_module
 import digitalhub.stores.session as session_module
-from digitalhub.context.api import register_project
-from digitalhub.context.context import Context
 from digitalhub.entities._processors.context.control import ContextEntityControlProcessor
 from digitalhub.entities.project._base.entity import Project
 from digitalhub.entities.project._base.processor import ProjectProcessor
-from digitalhub.stores.session import ProjectSession, Session
+from digitalhub.stores.session import Session
 
 
 def _response() -> Response:
@@ -57,12 +54,8 @@ def _project(tmp_path) -> Project:
 def _registered_project(tmp_path) -> Project:
     """A project whose data are kept, as after reading it from the backend."""
     project = _project(tmp_path)
-    register_project(project)
+    session_module.get_session().project(project.name).remember(project.spec.config, project.spec.source)
     return project
-
-
-def _context() -> Context:
-    return Context(ProjectSession("demo"))
 
 
 def test_project_construction_does_not_build_a_client(session, monkeypatch, tmp_path) -> None:
@@ -90,12 +83,3 @@ def test_operations_use_the_client_of_the_current_session(session, monkeypatch, 
 
     assert session._transport.send.call_count == 2
     assert current._transport.send.call_count == 2
-
-
-def test_context_resolves_the_client_for_its_project(monkeypatch, tmp_path) -> None:
-    client = Mock()
-    resolve_client = Mock(return_value=client)
-    monkeypatch.setattr(context_module, "resolve_client", resolve_client)
-
-    assert _context().client is client
-    resolve_client.assert_called_once_with("demo")

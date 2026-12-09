@@ -6,9 +6,7 @@ from __future__ import annotations
 
 import os
 import typing
-from collections.abc import Mapping
 from contextvars import ContextVar
-from types import MappingProxyType
 
 from digitalhub.entities._commons.enums import EntityTypes, Relationship
 from digitalhub.factory.entity import entity_factory
@@ -22,42 +20,32 @@ from digitalhub.utils.logger.logger import get_logger
 if typing.TYPE_CHECKING:
     from pathlib import Path
 
-    from digitalhub.entities._base.context.entity import ContextEntity
+    from digitalhub.entities._base.context.protocol import ContextEntityProtocol
     from digitalhub.entities.run._base.entity import Run
-    from digitalhub.stores.client.client import Client
     from digitalhub.stores.session import ProjectData, ProjectSession
 
 logger = get_logger(__name__)
 
 
-# Run state local to the current execution context, by project name. One
+# Runs executing in the current execution context, by project name. One
 # module-level variable instead of one per Context: contextvars.Context objects
-# keep strong references to their variables. The mapping is replaced, never
+# keep strong references to their variables. The dict is replaced, never
 # mutated, because copied execution contexts share it.
-_LOCAL_RUN_STATE: ContextVar[Mapping[str, RunState]] = ContextVar(
-    "digitalhub_local_run_state",
-    default=MappingProxyType({}),
-)
+_LOCAL_RUNS: ContextVar[dict[str, RunState]] = ContextVar("digitalhub_local_runs")
 
 
 class Context:
     """
     Context of a project: a view on its project session, with the run of the current execution.
 
-    Creating one calls nobody. ``client`` is resolved on every access; ``config``
-    and ``root`` read the project from Core the first time one is needed. ``run``
-    is the active run of the execution context or, as a fallback, the run of the
-    container.
+    Creating one calls nobody. ``config`` and ``root`` read the project from Core
+    the first time one is needed. ``run`` is the run executing in the execution
+    context or, as a fallback, the run of the container.
     """
 
     def __init__(self, project: ProjectSession) -> None:
         self.name: str = project.name
         self._project = project
-
-    @property
-    def client(self) -> Client:
-        """Resolve the project's client now."""
-        return resolve_client(self.name)
 
     @property
     def config(self) -> dict:
@@ -79,7 +67,7 @@ class Context:
         if data is not None:
             return data
         try:
-            obj = self.client.get(base_path(EntityTypes.PROJECT.value, self.name))
+            obj = resolve_client(self.name).get(base_path(EntityTypes.PROJECT.value, self.name))
         except EntityNotExistsError:
             raise ContextError(f"Project '{self.name}' not found.")
         # The project entity imports this module through its processor: the class is only promised.
@@ -87,50 +75,31 @@ class Context:
         return self._project.remember(project.spec.config, project.spec.source)  # ty: ignore[missing-attribute]
 
     @property
-    def is_running(self) -> bool:
-        return self.run is not None
-
-    @property
     def run(self) -> Run | None:
-        self._search_run_ctx()
-        return self._get_run_context_state().run
+        return self._state().run
 
     @property
     def logged(self) -> dict[str, str]:
-        return self._get_run_context_state().logged
+        return self._state().logged
 
-    def _get_local_state(self) -> RunState | None:
-        return _LOCAL_RUN_STATE.get().get(self.name)
-
-    def _set_local_state(self, state: RunState | None) -> None:
-        states = dict(_LOCAL_RUN_STATE.get())
-        if state is None:
-            states.pop(self.name, None)
-        else:
-            states[self.name] = state
-        _LOCAL_RUN_STATE.set(MappingProxyType(states))
-
-    def _get_run_context_state(self) -> RunState:
-        state = self._get_local_state()
-        return state if state is not None else self._project.fallback_run
-
-    def _search_run_ctx(self) -> None:
+    def _state(self) -> RunState:
         """
-        Search for the run whose id is in the environment, unless a run was set here or the search ended.
+        Return the state of the run executing here or, failing that, of the run whose id is in the environment.
 
-        The search ends when the run is found or does not exist. After any
-        other error it is repeated at the next access, so a transient backend
-        error does not lose the run, and the produced_by relationships, for
-        the whole process.
+        The run of the environment is searched once. The search ends when the
+        run is found or does not exist. After any other error it is repeated at
+        the next access, so a transient backend error does not lose the run,
+        and the produced_by relationships, for the whole process.
         """
+        state = _LOCAL_RUNS.get({}).get(self.name)
+        if state is not None:
+            return state
         project = self._project
-        if self._get_local_state() is not None or project.fallback_searched:
-            return
         with project.fallback_lock:
-            if project.fallback_searched:
-                return
-
+            if project.fallback_run is not None:
+                return project.fallback_run
             run_id = os.getenv(RuntimeEnvVar.RUN_ID.value)
+            run = None
             if run_id is not None:
                 try:
                     run = self._get_run(run_id)
@@ -138,45 +107,40 @@ class Context:
                     logger.debug(f"Run '{run_id}' set in environment but not found in backend.")
                 except BackendError:
                     logger.debug(f"Run '{run_id}' set in environment could not be read; retrying later.", exc_info=True)
-                    return
-                else:
-                    project.fallback_run = project.fallback_run._replace(run=run)
-            project.fallback_searched = True
+                    return RunState(None, {})
+            project.fallback_run = RunState(run, {})
+            return project.fallback_run
 
     def set_run(self, run: Run) -> None:
         """
-        Set the current run.
+        Set the run executing in this execution context.
         """
-        self._project.fallback_searched = True
-        self._set_local_state(RunState(run, {}))
+        _LOCAL_RUNS.set({**_LOCAL_RUNS.get({}), self.name: RunState(run, {})})
 
     def unset_run(self) -> None:
         """
-        Clear the current run and its logged items.
+        Clear the run executing in this execution context, and its logged items.
         """
-        self._project.fallback_searched = True
-        state = self._get_local_state()
+        runs = dict(_LOCAL_RUNS.get({}))
+        state = runs.pop(self.name, None)
         if state is not None:
             state.logged.clear()
-        self._set_local_state(None)
+        _LOCAL_RUNS.set(runs)
 
-    def register_entity(self, obj: ContextEntity) -> ContextEntity:
+    def register_entity(self, obj: ContextEntityProtocol) -> None:
         """
-        Add a logged item to the context. Sets the PRODUCEDBY
-        relationship from the current run.
+        Add a logged item to the current run, with the PRODUCEDBY relationship. Without a run, do nothing.
         """
-        run = self.run
-        if run is None:
-            raise ContextError("Cannot register entity without an active run.")
-
-        obj.add_relationship(Relationship.PRODUCEDBY.value, f"{run.key}:{run.id}")
-        self.logged[obj.name] = obj.key
-        return obj
+        state = self._state()
+        if state.run is None:
+            return
+        obj.add_relationship(Relationship.PRODUCEDBY.value, f"{state.run.key}:{state.run.id}")
+        state.logged[obj.name] = obj.key
 
     def _get_run(self, run_id: str) -> Run:
         """
         Read a run of the project from the backend.
         """
-        run_dict = self.client.get(context_path(self.name, EntityTypes.RUN.value, run_id))
+        run_dict = resolve_client(self.name).get(context_path(self.name, EntityTypes.RUN.value, run_id))
         # The run entity imports this module through ContextEntity: the class is only promised.
         return entity_factory.build_entity_from_dict(obj=run_dict, entity_type=EntityTypes.RUN.value)  # ty: ignore[invalid-explicit-return]

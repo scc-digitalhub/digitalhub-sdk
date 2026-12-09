@@ -7,11 +7,11 @@ from __future__ import annotations
 import typing
 from typing import Any, Protocol, TypeVar
 
-from digitalhub.context.api import get_context
 from digitalhub.entities._commons.keys import EntityKey
 from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._processors.utils import check_kind_type, resolve_identifier, update_entity_identity
 from digitalhub.factory.entity import entity_factory
+from digitalhub.stores.api import resolve_client
 from digitalhub.stores.client.paths import context_path, list_params
 from digitalhub.utils.exceptions import BuilderError, EntityAlreadyExistsError, EntityError, EntityNotExistsError
 from digitalhub.utils.io_utils import read_yaml, write_yaml
@@ -47,8 +47,7 @@ StoredEntityT = TypeVar("StoredEntityT", bound=_StoredEntity)
 class ContextEntityCRUDProcessor:
     def create_context_entity(self, obj: StoredEntityT) -> StoredEntityT:
         """Create ``obj`` in the backend and update it with the stored state."""
-        context = get_context(obj.project)
-        stored = context.client.post(context_path(context.name, obj.ENTITY_TYPE), payload=obj.to_dict())
+        stored = resolve_client(obj.project).post(context_path(obj.project, obj.ENTITY_TYPE), payload=obj.to_dict())
         obj._update_attributes(entity_factory.build_entity_from_dict(stored, entity_type=obj.ENTITY_TYPE))
         return obj
 
@@ -80,11 +79,12 @@ class ContextEntityCRUDProcessor:
     ) -> ContextEntity:
         # The type comes from the key when only the key is given, so that
         # kinds of runtimes that are not installed still read as generic.
-        context, entity_type, entity_name, entity_id = resolve_identifier(identifier, project, entity_type, entity_id)
+        project, entity_type, entity_name, entity_id = resolve_identifier(identifier, project, entity_type, entity_id)
+        client = resolve_client(project)
         if entity_id is None:
-            obj = context.client.first(context_path(context.name, entity_type), params={"name": entity_name})
+            obj = client.first(context_path(project, entity_type), params={"name": entity_name})
         else:
-            obj = context.client.get(context_path(context.name, entity_type, entity_id))
+            obj = client.get(context_path(project, entity_type, entity_id))
         return entity_factory.build_entity_from_dict(obj, entity_type=entity_type)
 
     def read_context_entity_versions(
@@ -93,11 +93,11 @@ class ContextEntityCRUDProcessor:
         entity_type: str | None = None,
         project: str | None = None,
     ) -> list[ContextEntity]:
-        context, entity_type, entity_name, _ = resolve_identifier(identifier, project, entity_type)
+        project, entity_type, entity_name, _ = resolve_identifier(identifier, project, entity_type)
         if entity_name is None:
             raise ValueError(f"Entity '{identifier}' has no name, so it has no versions.")
-        objs = context.client.list(
-            context_path(context.name, entity_type), params={"versions": "all", "name": entity_name}
+        objs = resolve_client(project).list(
+            context_path(project, entity_type), params={"versions": "all", "name": entity_name}
         )
         return [
             entity_factory.build_entity_from_dict(o, entity_type=EntityKey.parse(o["key"]).entity_type) for o in objs
@@ -149,14 +149,14 @@ class ContextEntityCRUDProcessor:
         entity_type: str,
         **kwargs,
     ) -> list[ContextEntity]:
-        context = get_context(project)
-        objs = context.client.list(context_path(context.name, entity_type), params=list_params(**kwargs))
+        objs = resolve_client(project).list(context_path(project, entity_type), params=list_params(**kwargs))
         return [entity_factory.build_entity_from_dict(o, entity_type=entity_type) for o in objs]
 
     def update_context_entity(self, obj: StoredEntityT) -> StoredEntityT:
         """Update ``obj`` in the backend and update it with the stored state."""
-        context = get_context(obj.project)
-        stored = context.client.put(context_path(context.name, obj.ENTITY_TYPE, obj.id), payload=obj.to_dict())
+        stored = resolve_client(obj.project).put(
+            context_path(obj.project, obj.ENTITY_TYPE, obj.id), payload=obj.to_dict()
+        )
         obj._update_attributes(entity_factory.build_entity_from_dict(stored, entity_type=obj.ENTITY_TYPE))
         return obj
 
@@ -175,17 +175,17 @@ class ContextEntityCRUDProcessor:
         delete_all_versions: bool = False,
         cascade: bool | None = None,
     ) -> dict:
-        context, entity_type, entity_name, entity_id = resolve_identifier(identifier, project, entity_type, entity_id)
+        project, entity_type, entity_name, entity_id = resolve_identifier(identifier, project, entity_type, entity_id)
         params = {} if cascade is None else {"cascade": str(cascade).lower()}
         if unversioned:
-            path = context_path(context.name, entity_type, entity_id if entity_id is not None else identifier)
+            path = context_path(project, entity_type, entity_id if entity_id is not None else identifier)
         elif delete_all_versions:
             if entity_name is None:
                 raise ValueError(f"Entity '{identifier}' has no name, so it has no versions to delete.")
-            path = context_path(context.name, entity_type)
+            path = context_path(project, entity_type)
             params = {**params, "name": entity_name}
         else:
             if entity_id is None:
                 raise ValueError("If `delete_all_versions` is False, `entity_id` must be provided.")
-            path = context_path(context.name, entity_type, entity_id)
-        return context.client.delete(path, params=params)
+            path = context_path(project, entity_type, entity_id)
+        return resolve_client(project).delete(path, params=params)

@@ -18,7 +18,7 @@ def _context() -> tuple[SimpleNamespace, Mock, object]:
 def test_read_secret_value_gets_the_secret_data(monkeypatch) -> None:
     context, client, _ = _context()
     client.get.return_value = {"token": "secret"}
-    monkeypatch.setattr(secret_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(secret_module, "resolve_client", Mock(return_value=context.client))
     entity = SimpleNamespace(
         project="project",
         ENTITY_TYPE="secret",
@@ -33,7 +33,7 @@ def test_read_secret_value_gets_the_secret_data(monkeypatch) -> None:
 
 def test_set_secret_value_puts_the_secret_data(monkeypatch) -> None:
     context, client, _ = _context()
-    monkeypatch.setattr(secret_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(secret_module, "resolve_client", Mock(return_value=context.client))
     entity = SimpleNamespace(
         project="project",
         ENTITY_TYPE="secret",

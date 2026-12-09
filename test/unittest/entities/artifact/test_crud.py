@@ -399,7 +399,7 @@ def test_update_artifact_updates_the_passed_entity(monkeypatch) -> None:
     payload = entity.to_dict()
     context = Mock()
     context.client.put.return_value = {**obj, "metadata": {**obj["metadata"], "description": "stored"}}
-    monkeypatch.setattr(crud_processor_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(crud_processor_module, "resolve_client", Mock(return_value=context.client))
 
     assert context_crud.update_artifact(entity) is entity
     assert entity.metadata.description == "stored"

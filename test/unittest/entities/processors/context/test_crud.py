@@ -56,7 +56,7 @@ def test_import_context_entity_updates_project_and_identity(monkeypatch, reset_i
     context.client.post.return_value = saved_entity.to_dict()
     build_entity = Mock(side_effect=[entity, saved_entity])
     monkeypatch.setattr(crud_module, "read_yaml", Mock(return_value=_entity_dict()))
-    monkeypatch.setattr(crud_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(crud_module, "resolve_client", Mock(return_value=context.client))
     monkeypatch.setattr(crud_module, "build_uuid", Mock(return_value="new-id"))
     monkeypatch.setattr(crud_module.entity_factory, "build_entity_from_dict", build_entity)
 
@@ -89,7 +89,7 @@ def test_load_context_entity_returns_backend_entity(monkeypatch, missing: bool) 
         context.client.put.side_effect = EntityNotExistsError("missing")
     build_entity = Mock(side_effect=[source_entity, backend_entity])
     monkeypatch.setattr(crud_module, "read_yaml", Mock(return_value=_entity_dict()))
-    monkeypatch.setattr(crud_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(crud_module, "resolve_client", Mock(return_value=context.client))
     monkeypatch.setattr(crud_module.entity_factory, "build_entity_from_dict", build_entity)
 
     result = processor.load_context_entity("entity.yaml")
@@ -144,14 +144,14 @@ def test_create_context_entity_posts_the_entity_and_updates_it_with_the_stored_o
     processor = ContextEntityCRUDProcessor()
     context = _fake_context()
     context.client.post.return_value = {"id": "stored"}
-    monkeypatch.setattr(crud_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(crud_module, "resolve_client", Mock(return_value=context.client))
     build_from_dict = Mock(return_value="stored-entity")
     monkeypatch.setattr(crud_module.entity_factory, "build_entity_from_dict", build_from_dict)
     entity = _stored_entity_double()
 
     assert processor.create_context_entity(entity) is entity
 
-    crud_module.get_context.assert_called_once_with("project")
+    crud_module.resolve_client.assert_called_once_with("project")
     assert _requests(context) == [("post", {"id": "local"})]
     build_from_dict.assert_called_once_with({"id": "stored"}, entity_type="artifact")
     entity._update_attributes.assert_called_once_with("stored-entity")
@@ -161,14 +161,14 @@ def test_update_context_entity_puts_the_entity_and_updates_it_with_the_stored_on
     processor = ContextEntityCRUDProcessor()
     context = _fake_context()
     context.client.put.return_value = {"id": "stored"}
-    monkeypatch.setattr(crud_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(crud_module, "resolve_client", Mock(return_value=context.client))
     build_from_dict = Mock(return_value="stored-entity")
     monkeypatch.setattr(crud_module.entity_factory, "build_entity_from_dict", build_from_dict)
     entity = _stored_entity_double()
 
     assert processor.update_context_entity(entity) is entity
 
-    crud_module.get_context.assert_called_once_with("project")
+    crud_module.resolve_client.assert_called_once_with("project")
     assert _requests(context) == [("put", {"id": "local"})]
     build_from_dict.assert_called_once_with({"id": "stored"}, entity_type="artifact")
     entity._update_attributes.assert_called_once_with("stored-entity")

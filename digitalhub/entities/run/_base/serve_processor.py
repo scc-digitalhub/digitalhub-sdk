@@ -9,12 +9,12 @@ from typing import Protocol
 
 import requests
 
-from digitalhub.context.api import get_context
 from digitalhub.entities._commons.keys import EntityRef
 from digitalhub.entities._mixin.executable.enums import ExecutableActions
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities.run._base.polling import finished, wait_until
 from digitalhub.factory.entity import entity_factory
+from digitalhub.stores.api import resolve_client
 from digitalhub.utils.exceptions import BuilderError, EntityError
 
 if typing.TYPE_CHECKING:
@@ -106,7 +106,7 @@ class RunServeProcessor:
         url = f"http://{host}{path}"
         if self._answers_directly(run, host, url):
             return requests.request(method, url, **kwargs)
-        return get_context(run.project).client.proxy_request(host, method, path, **kwargs)
+        return resolve_client(run.project).proxy_request(host, method, path, **kwargs)
 
     @staticmethod
     def _answers_directly(run: InvokableRun, host: str, url: str) -> bool:

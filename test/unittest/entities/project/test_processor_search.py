@@ -28,7 +28,7 @@ def _entity(*, include_spec: bool = True) -> dict:
 def _processor(monkeypatch, entity: dict) -> tuple[ProjectProcessor, Mock, Mock]:
     context = SimpleNamespace(name="demo", client=Mock())
     context.client.list.return_value = [entity]
-    monkeypatch.setattr(search_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(search_module, "resolve_client", Mock(return_value=context.client))
     crud_processor = Mock()
     return ProjectProcessor(crud_processor), context.client, crud_processor
 

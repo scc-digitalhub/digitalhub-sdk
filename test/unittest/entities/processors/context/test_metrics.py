@@ -28,7 +28,7 @@ def _run() -> SimpleNamespace:
 def test_get_metrics_reads_the_metrics_of_the_entity(monkeypatch) -> None:
     context, client, _ = _context()
     client.get.return_value = {"accuracy": 0.9}
-    monkeypatch.setattr(metrics_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(metrics_module, "resolve_client", Mock(return_value=context.client))
 
     result = ContextEntityMetricsProcessor().get_metrics(_run())
 
@@ -39,7 +39,7 @@ def test_get_metrics_reads_the_metrics_of_the_entity(monkeypatch) -> None:
 def test_log_metric_puts_one_metric(monkeypatch) -> None:
     context, client, _ = _context()
     client.get.return_value = {"accuracy": [0.8]}
-    monkeypatch.setattr(metrics_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(metrics_module, "resolve_client", Mock(return_value=context.client))
 
     result = ContextEntityMetricsProcessor(Mock()).log_metric(_run(), "accuracy", 0.9)
 
@@ -50,7 +50,7 @@ def test_log_metric_puts_one_metric(monkeypatch) -> None:
 def test_log_metrics_reads_the_stored_metrics_once(monkeypatch) -> None:
     context, client, _ = _context()
     client.get.return_value = {"loss": [0.5]}
-    monkeypatch.setattr(metrics_module, "get_context", Mock(return_value=context))
+    monkeypatch.setattr(metrics_module, "resolve_client", Mock(return_value=context.client))
     model = SimpleNamespace(
         project="project",
         ENTITY_TYPE="model",

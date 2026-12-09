@@ -33,7 +33,7 @@ Every entity except the project lives inside a project, and knows it only by nam
 
 Entities and processors never keep a client. They ask for it at every operation (`resolve_client()`), so a new profile or refreshed credentials take effect everywhere at once. The functions that work on the session, like this one and the public ones on credentials and profiles, are in `stores/api.py`, next to the session: the client package does not know the session.
 
-**The current run gives lineage for free.** Inside a run's container, the SDK finds the run through the `RUN_ID` environment variable. While a run is active, every entity logged in the project gets a `produced_by` relationship to it, without any work from the user.
+**The current run gives lineage for free.** Inside a run's container, the SDK finds the run through the `RUN_ID` environment variable. A run executing in the process through `run.run()` comes first; the run of `RUN_ID` applies whenever there is none. While a run is active, every entity logged in the project gets a `produced_by` relationship to it, without any work from the user.
 
 ## Entities
 

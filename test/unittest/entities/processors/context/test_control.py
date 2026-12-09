@@ -11,7 +11,7 @@ from digitalhub.entities._processors.context.control import ContextEntityControl
 
 def test_stop_entity_posts_to_stop(monkeypatch) -> None:
     client = Mock()
-    monkeypatch.setattr(control_module, "get_context", Mock(return_value=SimpleNamespace(client=client)))
+    monkeypatch.setattr(control_module, "resolve_client", Mock(return_value=client))
 
     result = ContextEntityControlProcessor().stop_entity(
         SimpleNamespace(project="project", ENTITY_TYPE="trigger", id="trigger-id")
@@ -23,7 +23,7 @@ def test_stop_entity_posts_to_stop(monkeypatch) -> None:
 
 def test_resume_entity_posts_to_resume(monkeypatch) -> None:
     client = Mock()
-    monkeypatch.setattr(control_module, "get_context", Mock(return_value=SimpleNamespace(client=client)))
+    monkeypatch.setattr(control_module, "resolve_client", Mock(return_value=client))
 
     result = ContextEntityControlProcessor().resume_entity(
         SimpleNamespace(project="project", ENTITY_TYPE="run", id="run-id")

@@ -5,13 +5,12 @@
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, wait
-from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
 import digitalhub.stores.session as session_module
-from digitalhub.context.api import get_context, register_project
+from digitalhub.context.api import get_context
 from digitalhub.stores.client.common.enums import ConfigurationVars, CredentialsVars
 from digitalhub.stores.client.identity import Identity
 from digitalhub.stores.data.api import get_store
@@ -120,9 +119,7 @@ def test_set_current_profile_switches_the_identity_and_drops_project_sessions() 
 
 
 def test_project_data_live_in_the_project_session(session, tmp_path) -> None:
-    project = SimpleNamespace(name="demo", spec=SimpleNamespace(config={}, source=str(tmp_path)))
-
-    register_project(project)
+    session.project("demo").remember({}, str(tmp_path))
 
     assert get_context("demo").root == tmp_path
     assert session.project("demo").data == ProjectData({}, tmp_path)

@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 from warnings import warn
 
-from digitalhub.context.api import delete_context, get_context, register_project
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._commons.keys import EntityKey
 from digitalhub.entities._commons.utils import ensure_instance
@@ -20,6 +19,7 @@ from digitalhub.entities.workflow._base.entity import Workflow
 from digitalhub.factory.entity import entity_factory
 from digitalhub.stores.api import resolve_client
 from digitalhub.stores.client.paths import base_path, search_params, search_path
+from digitalhub.stores.session import get_session
 from digitalhub.utils.exceptions import BackendError, EntityAlreadyExistsError, EntityError, EntityNotExistsError
 from digitalhub.utils.io_utils import read_yaml, write_yaml
 from digitalhub.utils.logger.logger import get_logger
@@ -74,7 +74,7 @@ class ProjectProcessor:
         leaves them alone.
         """
         project = _as_project(entity_factory.build_entity_from_dict(obj))
-        register_project(project)
+        get_session().project(project.name).remember(project.spec.config, project.spec.source)
         return project
 
     def create_project_entity(self, project: Project) -> Project:
@@ -231,7 +231,7 @@ class ProjectProcessor:
             base_path(EntityTypes.PROJECT.value, name), params={"cascade": str(cascade).lower()}
         )
         if clean_context:
-            delete_context(name)
+            get_session().forget_project(name)
         return response
 
     def get_project_workflow(self, project: str, workflow: str | None = None) -> Workflow:
@@ -256,8 +256,7 @@ class ProjectProcessor:
 
     def search_entity(self, project: str, **filters) -> tuple[list[ContextEntity], list[dict]]:
         """Search the entities of ``project`` with the filters of ``search_params()``; also returns the dead ones."""
-        context = get_context(project)
-        entities = context.client.list(search_path(context.name), params=search_params(**filters))
+        entities = resolve_client(project).list(search_path(project), params=search_params(**filters))
         living_entities = []
         dead_entities = []
         for entity in entities:

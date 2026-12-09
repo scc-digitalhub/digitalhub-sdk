@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.context.api import get_context
+from digitalhub.stores.api import resolve_client
 from digitalhub.stores.client.paths import context_path
 
 if typing.TYPE_CHECKING:
@@ -15,12 +15,10 @@ if typing.TYPE_CHECKING:
 
 class SecretProcessor:
     def read_secret_value(self, obj: Secret) -> str:
-        data = get_context(obj.project).client.get(
+        data = resolve_client(obj.project).get(
             f"{context_path(obj.project, obj.ENTITY_TYPE)}/data", params={"keys": obj.name}
         )
         return data[obj.name]
 
     def set_secret_value(self, obj: Secret, value: str) -> None:
-        get_context(obj.project).client.put(
-            f"{context_path(obj.project, obj.ENTITY_TYPE)}/data", payload={obj.name: value}
-        )
+        resolve_client(obj.project).put(f"{context_path(obj.project, obj.ENTITY_TYPE)}/data", payload={obj.name: value})

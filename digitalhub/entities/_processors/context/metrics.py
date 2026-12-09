@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.context.api import get_context
 from digitalhub.entities._mixin.metrics.metrics import MetricType, update_metrics, validate_metric_value
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
+from digitalhub.stores.api import resolve_client
 from digitalhub.stores.client.paths import context_path
 
 if typing.TYPE_CHECKING:
@@ -68,11 +68,11 @@ class ContextEntityMetricsProcessor:
             obj.status.metrics = {}
             self.crud_processor.update_context_entity(obj)
         metrics = update_metrics(metrics, key, value, overwrite, single_value)
-        get_context(obj.project).client.put(
+        resolve_client(obj.project).put(
             f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/metrics/{key}", payload=metrics[key]
         )
         obj._entity_has_metrics = True
 
     def _read_metrics(self, obj: MetricsEntityProtocol) -> dict[str, MetricType]:
         """Metrics stored in the backend for ``obj``."""
-        return get_context(obj.project).client.get(f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/metrics")
+        return resolve_client(obj.project).get(f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/metrics")

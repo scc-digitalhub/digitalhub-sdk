@@ -1,6 +1,6 @@
 import contextvars
 from pathlib import Path
-from types import MappingProxyType, SimpleNamespace
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -8,7 +8,7 @@ import pytest
 import digitalhub.context.api as context_api
 import digitalhub.context.context as context_module
 import digitalhub.stores.session as session_module
-from digitalhub.context.api import get_context, register_project
+from digitalhub.context.api import get_context
 from digitalhub.context.context import Context
 from digitalhub.entities._commons.enums import Relationship
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
@@ -22,9 +22,9 @@ from digitalhub.utils.exceptions import BackendError, ContextError, EntityNotExi
 @pytest.fixture(autouse=True)
 def no_local_run():
     """Start every test without a local run: the run state is kept by project name."""
-    token = context_module._LOCAL_RUN_STATE.set(MappingProxyType({}))
+    token = context_module._LOCAL_RUNS.set({})
     yield
-    context_module._LOCAL_RUN_STATE.reset(token)
+    context_module._LOCAL_RUNS.reset(token)
 
 
 @pytest.fixture
@@ -47,6 +47,11 @@ def _project(root: Path, config: dict | None = None) -> Project:
         spec=SimpleNamespace(source=str(root), config=config or {}),
         status=SimpleNamespace(),
     )
+
+
+def _register(session: Session, project: Project) -> None:
+    """Keep the project data, as the project processor does after reading it from Core."""
+    session.project(project.name).remember(project.spec.config, project.spec.source)
 
 
 def test_get_default_store_uses_project_configuration(monkeypatch) -> None:
@@ -75,13 +80,13 @@ def test_project_context_io_is_lazy(session, monkeypatch, tmp_path) -> None:
     monkeypatch.setenv(RuntimeEnvVar.RUN_ID.value, "run-123")
 
     project = _project(root)
-    register_project(project)
+    _register(session, project)
     context = get_context("project")
 
     assert not root.exists()
     client.get.assert_not_called()
 
-    assert context.is_running
+    assert context.run is run
     client.get.assert_called_once()
     assert context.run is run
     client.get.assert_called_once()
@@ -95,13 +100,13 @@ def test_project_context_io_is_lazy(session, monkeypatch, tmp_path) -> None:
 
 
 def test_registering_a_project_again_updates_its_data_and_keeps_the_run(session, tmp_path) -> None:
-    register_project(_project(tmp_path / "old", {"profile": "old"}))
+    _register(session, _project(tmp_path / "old", {"profile": "old"}))
     context = get_context("project")
     run = SimpleNamespace(key="run-key", id="run-id")
     context.set_run(run)
     context.logged["artifact"] = "artifact-key"
 
-    register_project(_project(tmp_path / "updated", {"profile": "new"}))
+    _register(session, _project(tmp_path / "updated", {"profile": "new"}))
 
     assert context.config == {"profile": "new"}
     assert context.root == tmp_path / "updated"
@@ -134,13 +139,12 @@ def test_missing_project_raises_when_its_data_is_needed(session, monkeypatch) ->
         context.root  # noqa: B018
 
 
-def test_register_entity_requires_an_active_run() -> None:
+def test_register_entity_does_nothing_without_a_run(monkeypatch) -> None:
+    monkeypatch.delenv(RuntimeEnvVar.RUN_ID.value, raising=False)
     context = _context()
-    context.unset_run()
     entity = Mock()
 
-    with pytest.raises(ContextError, match="active run"):
-        context.register_entity(entity)
+    context.register_entity(entity)
 
     entity.add_relationship.assert_not_called()
     assert context.logged == {}
@@ -153,7 +157,7 @@ def test_register_entity_records_producer_relationship() -> None:
     entity.name = "artifact"
     entity.key = "artifact-key"
 
-    assert context.register_entity(entity) is entity
+    context.register_entity(entity)
 
     entity.add_relationship.assert_called_once_with(Relationship.PRODUCEDBY.value, "run-key:run-id")
     assert context.logged == {"artifact": "artifact-key"}
@@ -177,22 +181,19 @@ def test_active_run_and_logged_entities_are_isolated_by_contextvars_context(monk
     first_context.run(register, first_run, "first")
     second_context.run(register, second_run, "second")
 
-    assert first_context.run(lambda: (context.run, context.is_running, dict(context.logged))) == (
+    assert first_context.run(lambda: (context.run, dict(context.logged))) == (
         first_run,
-        True,
         {"first": "first-key"},
     )
-    assert second_context.run(lambda: (context.run, context.is_running, dict(context.logged))) == (
+    assert second_context.run(lambda: (context.run, dict(context.logged))) == (
         second_run,
-        True,
         {"second": "second-key"},
     )
 
     first_context.run(context.unset_run)
 
-    assert first_context.run(lambda: (context.run, context.is_running, dict(context.logged))) == (
+    assert first_context.run(lambda: (context.run, dict(context.logged))) == (
         None,
-        False,
         {},
     )
     assert second_context.run(lambda: context.run) is second_run
@@ -207,7 +208,6 @@ def test_context_run_id_fallback_is_restored_after_local_run(monkeypatch) -> Non
     monkeypatch.setenv(RuntimeEnvVar.RUN_ID.value, "backend-run")
 
     assert context.run is backend_run
-    assert context.is_running
     context.logged["fallback-entry"] = "value"
 
     context.set_run(local_run)
@@ -216,7 +216,6 @@ def test_context_run_id_fallback_is_restored_after_local_run(monkeypatch) -> Non
 
     context.unset_run()
     assert context.run is backend_run
-    assert context.is_running
     assert context.logged == {"fallback-entry": "value"}
     get_run.assert_called_once_with("backend-run")
 
@@ -257,36 +256,22 @@ def test_run_id_lookup_ends_when_the_run_does_not_exist(monkeypatch) -> None:
     monkeypatch.setenv(RuntimeEnvVar.RUN_ID.value, "missing-run")
 
     assert context.run is None
-    assert not context.is_running
     get_run.assert_called_once_with("missing-run")
 
 
-def test_local_run_before_fallback_read_disables_late_run_id_lookup(monkeypatch) -> None:
-    context = _context()
+def test_run_id_is_searched_after_a_local_run_too(monkeypatch) -> None:
+    # A local run used to end the search: a run started and ended inside the
+    # container's run, before anything read it, lost its produced_by for good.
+    backend_run = SimpleNamespace(key="run-key", id="backend-run")
     local_run = SimpleNamespace(key="run-key", id="local-run")
-    get_run = Mock()
-    monkeypatch.setattr(context, "_get_run", get_run)
-    monkeypatch.setenv(RuntimeEnvVar.RUN_ID.value, "backend-run")
+    context, get_run = _context_with_run_id(monkeypatch, backend_run)
 
     context.set_run(local_run)
+    assert context.run is local_run
     context.unset_run()
 
-    assert context.run is None
-    assert not context.is_running
-    get_run.assert_not_called()
-
-
-def test_unset_before_fallback_read_disables_late_run_id_lookup(monkeypatch) -> None:
-    context = _context()
-    get_run = Mock()
-    monkeypatch.setattr(context, "_get_run", get_run)
-    monkeypatch.setenv(RuntimeEnvVar.RUN_ID.value, "backend-run")
-
-    context.unset_run()
-
-    assert context.run is None
-    assert not context.is_running
-    get_run.assert_not_called()
+    assert context.run is backend_run
+    get_run.assert_called_once_with("backend-run")
 
 
 def test_run_state_uses_one_context_variable_for_all_contexts(monkeypatch) -> None:
