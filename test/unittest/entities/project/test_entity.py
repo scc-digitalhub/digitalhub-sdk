@@ -112,6 +112,7 @@ def test_search_entity_delegates_to_search_processor(monkeypatch) -> None:
 
 def test_run_runs_the_workflow_the_processor_finds(monkeypatch) -> None:
     project = object.__new__(Project)
+    project.name = "demo"
     workflow = Mock()
     workflow.run.return_value = "run"
     get_workflow = Mock(return_value=workflow)
@@ -119,7 +120,7 @@ def test_run_runs_the_workflow_the_processor_finds(monkeypatch) -> None:
 
     assert project.run(workflow="main", action="pipeline", parameter="value") == "run"
 
-    get_workflow.assert_called_once_with(project, "main")
+    get_workflow.assert_called_once_with("demo", "main")
     workflow.run.assert_called_once_with(action="pipeline", parameter="value")
 
 

@@ -21,7 +21,6 @@ class CrudPlugin:
     """
 
     function: Callable[..., Any]
-    refresh_project: bool = True
     validate_entity_project: bool = False
     inject_context: bool = False
 

@@ -53,7 +53,6 @@ def render() -> str:
         bound = bind_project_shortcut(
             plugin.function,
             None,
-            refresh_project=plugin.refresh_project,
             validate_entity_project=plugin.validate_entity_project,
             inject_context=plugin.inject_context,
         )

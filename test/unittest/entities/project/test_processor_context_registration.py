@@ -107,7 +107,6 @@ def test_import_registers_the_created_project_before_importing_its_entities(sess
         "_import_entities",
         lambda self, project, obj, reset_id=False: roots_seen_by_import.append(get_context("demo").root),
     )
-    monkeypatch.setattr(ProjectProcessor, "refresh_project_entity", lambda self, project: project)
 
     ProjectProcessor().import_project_entity("project.yaml")
 

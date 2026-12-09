@@ -11,8 +11,8 @@ import digitalhub.stores.session as session_module
 from digitalhub.context.api import get_context, register_project
 from digitalhub.context.context import Context
 from digitalhub.entities._commons.enums import Relationship
+from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities.project._base.entity import Project
-from digitalhub.entities.project._base.processor import ProjectProcessor
 from digitalhub.entities.run._base.entity import Run
 from digitalhub.runtimes.enums import RuntimeEnvVar
 from digitalhub.stores.session import ProjectSession, Session
@@ -86,7 +86,7 @@ def test_project_context_io_is_lazy(session, monkeypatch, tmp_path) -> None:
     assert context.run is run
     client.get.assert_called_once()
 
-    monkeypatch.setattr(ProjectProcessor, "refresh_project_entity", Mock())
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "list_context_entities", Mock(return_value=[]))
     monkeypatch.setattr(project, "to_dict", Mock(return_value={"spec": {}}))
     project.export()
 

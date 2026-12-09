@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import typing
 from pathlib import Path
 from typing import Any
@@ -43,6 +42,8 @@ SECTIONS = {
 }
 # Executables are imported and loaded with their tasks.
 EXECUTABLE_TYPES = (EntityTypes.FUNCTION.value, EntityTypes.WORKFLOW.value)
+# Metadata kept by the reference to an entity that is not embedded, as Core does.
+BASE_METADATA = ("project", "name", "description", "created", "updated", "labels")
 
 
 def _as_project(entity: BaseEntity) -> Project:
@@ -110,15 +111,15 @@ class ProjectProcessor:
             self.create_project_entity(ent)
         except EntityAlreadyExistsError:
             msg = f"Entity {ent.name} already exists."
-            if reset_id:
-                self.read_project_entity(ent.name)
-                self._import_entities(ent.name, obj, reset_id=reset_id)
-                warn(f"{msg} Other entities ids have been imported.")
-                return self.refresh_project_entity(ent)
-            raise EntityError(f"{msg} If you want to update it, use load instead.")
+            if not reset_id:
+                raise EntityError(f"{msg} If you want to update it, use load instead.")
+            ent = self.read_project_entity(ent.name)
+            self._import_entities(ent.name, obj, reset_id=reset_id)
+            warn(f"{msg} Other entities ids have been imported.")
+            return ent
 
         self._import_entities(ent.name, obj, reset_id=reset_id)
-        return self.refresh_project_entity(ent)
+        return ent
 
     def load_project_entity(self, file: str) -> Project:
         obj: dict = read_yaml(file)
@@ -130,34 +131,39 @@ class ProjectProcessor:
             self.create_project_entity(ent)
 
         self._load_entities(obj)
-        return self.refresh_project_entity(ent)
+        return ent
 
     def export_project_entity(self, project: Project) -> str:
         """
-        Write the project as YAML in its source folder.
+        Write the project as YAML in its source folder, with the latest version of its entities.
 
-        Entities that are not embedded in the project are exported to their own
-        files, and the project keeps a reference to each file.
+        Embedded entities are written whole in the project file. The others are
+        exported to their own files, and the project file keeps a reference to each file.
         """
-        with contextlib.suppress(BackendError):
-            self.refresh_project_entity(project)
-        obj = self._export_not_embedded(project.to_dict())
+        obj = project.to_dict()
+        for section, entity_type in SECTIONS.items():
+            obj["spec"][section] = [
+                self._export_entry(entity)
+                for entity in self.crud_processor.list_context_entities(project.name, entity_type)
+            ]
         root = Path(project.spec.source)
         root.mkdir(parents=True, exist_ok=True)
         pth = root / f"{project.ENTITY_TYPE}s-{project.name}.yaml"
         write_yaml(pth, obj)
         return str(pth)
 
-    def _export_not_embedded(self, obj: dict) -> dict:
-        """Export the entities that are not embedded and store a reference to their file."""
-        for section in SECTIONS:
-            for idx, entity in enumerate(obj.get("spec", {}).get(section, [])):
-                if not self._is_embedded(entity):
-                    ent = self.crud_processor.read_context_entity(entity["key"])
-                    # export() of the entity, not of the CRUD processor:
-                    # executables write their source file too.
-                    obj["spec"][section][idx]["metadata"]["ref"] = ent.export()
-        return obj
+    @staticmethod
+    def _export_entry(entity: ContextEntity) -> dict:
+        """The entity if it is embedded; otherwise a reference to the file the entity is exported to."""
+        obj = entity.to_dict()
+        if entity.metadata.embedded:
+            return obj
+        reference = {key: value for key, value in obj.items() if key not in ("spec", "status")}
+        metadata = {key: value for key, value in obj["metadata"].items() if key in BASE_METADATA}
+        # export() of the entity, not of the CRUD processor:
+        # executables write their source file too.
+        reference["metadata"] = {**metadata, "ref": entity.export()}
+        return reference
 
     def _import_entities(self, project: str, obj: dict, reset_id: bool = False) -> None:
         """Create in ``project`` the entities listed in a project file."""
@@ -228,19 +234,13 @@ class ProjectProcessor:
             delete_context(name)
         return response
 
-    def get_project_workflow(self, project: Project, workflow: str | None = None) -> Workflow:
-        """Refresh ``project`` and return its workflow with this name or key, ``main`` by default."""
-        self.refresh_project_entity(project)
-        workflow = "main" if workflow is None else workflow
-        for entry in project.spec.workflows:
-            if workflow in (entry["name"], entry["key"]):
-                return ensure_instance(
-                    self.crud_processor.read_context_entity(
-                        entry["key"], entity_type=EntityTypes.WORKFLOW.value, project=project.name
-                    ),
-                    Workflow,
-                )
-        raise EntityError(f"Workflow {workflow} not found.")
+    def get_project_workflow(self, project: str, workflow: str | None = None) -> Workflow:
+        """Return the workflow of ``project`` with this name or key, ``main`` by default."""
+        identifier = "main" if workflow is None else workflow
+        entity = self.crud_processor.read_context_entity(
+            identifier, entity_type=EntityTypes.WORKFLOW.value, project=project
+        )
+        return ensure_instance(entity, Workflow)
 
     def share_project_entity(self, name: str, user: str, unshare: bool = False, role: str | None = None) -> None:
         client = resolve_client()

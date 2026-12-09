@@ -17,7 +17,6 @@ if typing.TYPE_CHECKING:
 def bind_project_shortcut(
     shortcut: Callable[..., Any],
     project: Project,
-    refresh_project: bool,
     validate_entity_project: bool = False,
     inject_context: bool = False,
 ) -> Callable[..., Any]:
@@ -49,10 +48,7 @@ def bind_project_shortcut(
             arguments.update(arguments.pop(var_keyword, {}))
         if injected is not None:
             arguments[injected] = project.name
-        result = shortcut(**arguments)
-        if refresh_project:
-            project.refresh()
-        return result
+        return shortcut(**arguments)
 
     bound_shortcut.__signature__ = project_signature
     bound_shortcut.__annotations__ = {

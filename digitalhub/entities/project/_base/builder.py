@@ -10,6 +10,7 @@ from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
 from digitalhub.entities._constructors.metadata import build_metadata
 from digitalhub.entities._constructors.name import build_name
 from digitalhub.entities.project._base.entity import Project
+from digitalhub.entities.project._base.processor import SECTIONS
 from digitalhub.entities.project._base.spec import ProjectSpec
 
 
@@ -61,10 +62,12 @@ class ProjectProjectBuilder(EntityBuilder[Project]):
 
     def _parse_dict(self, obj: dict) -> dict:
         """
-        Add the name and the extensions to the common fields.
+        Add the name and the extensions to the common fields. The entities
+        that Core lists in the spec are left out: the project does not keep them.
         """
+        spec = {key: value for key, value in obj.get("spec", {}).items() if key not in SECTIONS}
         return {
-            **super()._parse_dict(obj),
+            **super()._parse_dict({**obj, "spec": spec}),
             "name": build_name(obj["name"]),
             "extensions": obj.get("extensions", []),
         }

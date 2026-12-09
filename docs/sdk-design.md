@@ -58,6 +58,8 @@ Most types are **versioned**: every save under the same name adds a version, and
 
 **An entity is a local copy of an object in Core.** The user changes it locally, then calls `save()` or `update()`, or rereads it with `refresh()`. Entities can also be exported to YAML (`export()`) and created again from it (`import_*`, `load_*`). Entity classes stay small: every method delegates to a processor.
 
+**A project does not hold its entities.** Core sends the latest version of the project's artifacts, dataitems, models, functions and workflows inside its spec. The SDK drops them, so those lists in the spec are always empty. `project.functions` and the other properties ask Core at every access, with no cache, and a project's shortcuts, such as `project.log_artifact()`, do not read the project again. Only the project's `export()` reads its entities, listing each type: embedded entities go whole in the project file, the others in their own files, which the project file references. `import_project` and `load_project` create them from those files.
+
 **Sections mirror Core.** Spec and status are Pydantic models whose fields follow Core's Java classes, not only its JSON schemas (some fields, like those a run inherits from its function, are hidden from the schemas). Two rules keep the SDK and Core compatible:
 
 - reading is lenient: unknown fields coming from Core are kept and sent back on save, so an older SDK does not drop fields added by a newer Core;

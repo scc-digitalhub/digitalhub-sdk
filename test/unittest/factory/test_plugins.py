@@ -124,19 +124,19 @@ def test_project_shortcut_injects_project_and_preserves_signature() -> None:
         return project, name, image
 
     project = SimpleNamespace(name="demo", refresh=lambda: calls.append("refresh"))
-    bound = bind_project_shortcut(shortcut, project, refresh_project=True)
+    bound = bind_project_shortcut(shortcut, project)
 
     assert str(inspect.signature(bound)) == "(name: str, image: str | None = None) -> tuple[str, str, str | None]"
     assert bound("hello", image="python:3.12") == ("demo", "hello", "python:3.12")
-    assert calls == [("demo", "hello", "python:3.12"), "refresh"]
+    assert calls == [("demo", "hello", "python:3.12")]
 
 
 def test_project_shortcut_forwards_variadic_keyword_arguments() -> None:
     def shortcut(project: str, name: str, **kwargs: object) -> tuple[str, str, dict[str, object]]:
         return project, name, kwargs
 
-    project = SimpleNamespace(name="demo", refresh=lambda: None)
-    bound = bind_project_shortcut(shortcut, project, refresh_project=False)
+    project = SimpleNamespace(name="demo")
+    bound = bind_project_shortcut(shortcut, project)
 
     assert bound("hello", handler="main") == ("demo", "hello", {"handler": "main"})
     assert bound("hello") == ("demo", "hello", {})
@@ -146,8 +146,8 @@ def test_project_shortcut_rejects_project_parameter() -> None:
     def shortcut(project: str, name: str) -> tuple[str, str]:
         return project, name
 
-    project = SimpleNamespace(name="demo", refresh=lambda: None)
-    bound = bind_project_shortcut(shortcut, project, refresh_project=False)
+    project = SimpleNamespace(name="demo")
+    bound = bind_project_shortcut(shortcut, project)
 
     with pytest.raises(TypeError):
         bound(project="other", name="hello")
@@ -157,8 +157,8 @@ def test_project_shortcut_injects_context() -> None:
     def shortcut(context: str, file: str) -> tuple[str, str]:
         return context, file
 
-    project = SimpleNamespace(name="demo", refresh=lambda: None)
-    bound = bind_project_shortcut(shortcut, project, refresh_project=False, inject_context=True)
+    project = SimpleNamespace(name="demo")
+    bound = bind_project_shortcut(shortcut, project, inject_context=True)
 
     assert str(inspect.signature(bound)) == "(file: str) -> tuple[str, str]"
     assert "context" not in bound.__annotations__
@@ -169,8 +169,8 @@ def test_project_shortcut_keeps_context_without_injection() -> None:
     def shortcut(file: str, context: str | None = None) -> tuple[str, str | None]:
         return file, context
 
-    project = SimpleNamespace(name="demo", refresh=lambda: None)
-    bound = bind_project_shortcut(shortcut, project, refresh_project=False)
+    project = SimpleNamespace(name="demo")
+    bound = bind_project_shortcut(shortcut, project)
 
     assert str(inspect.signature(bound)) == "(file: str, context: str | None = None) -> tuple[str, str | None]"
     assert bound("entity.yaml", context="other") == ("entity.yaml", "other")
@@ -183,11 +183,10 @@ def test_project_update_shortcut_rejects_entities_from_other_projects() -> None:
         calls.append(entity)
         return entity
 
-    project = SimpleNamespace(name="demo", refresh=lambda: None)
+    project = SimpleNamespace(name="demo")
     bound = bind_project_shortcut(
         update_function,
         project,
-        refresh_project=False,
         validate_entity_project=True,
     )
 
@@ -235,7 +234,7 @@ def test_project_resolves_shortcut_and_lists_project_shortcuts(monkeypatch) -> N
 
     assert str(inspect.signature(bound)) == "(name: str, image: str | None = None) -> tuple[str, str, str | None]"
     assert bound("hello", image="python:3.12") == ("demo", "hello", "python:3.12")
-    assert refreshes == ["refresh"]
+    assert refreshes == []
     assert "new_function_stub" in dir(project)
 
 
@@ -275,17 +274,6 @@ def test_core_entity_crud_plugins_are_discovered(monkeypatch) -> None:
         "new_task",
         "new_run",
     }.issubset(registry.get_shortcut_names())
-
-
-def test_core_read_shortcuts_do_not_refresh_project() -> None:
-    entities_module = importlib.import_module("digitalhub.entities")
-    read_plugins = [plugin for plugin in entities_module.crud_plugins if plugin.name.startswith(("get_", "list_"))]
-    write_plugins = [plugin for plugin in entities_module.crud_plugins if plugin not in read_plugins]
-
-    assert read_plugins
-    assert all(not plugin.refresh_project for plugin in read_plugins)
-    assert write_plugins
-    assert all(plugin.refresh_project for plugin in write_plugins)
 
 
 def test_hasattr_on_the_package_survives_a_broken_runtime(monkeypatch) -> None:

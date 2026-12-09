@@ -68,7 +68,6 @@ class Project(PersistedEntity[ProjectSpec, Status], ProjectShortcuts, Extensions
         shortcut = bind_project_shortcut(
             registry.get_shortcut(name),
             self,
-            refresh_project=shortcut_spec.refresh_project,
             validate_entity_project=shortcut_spec.validate_entity_project,
             inject_context=shortcut_spec.inject_context,
         )
@@ -247,7 +246,7 @@ class Project(PersistedEntity[ProjectSpec, Status], ProjectShortcuts, Extensions
             Run instance.
         """
         # run() of the workflow entity, not of a processor: runtimes can override it.
-        return ProjectProcessor().get_project_workflow(self, workflow).run(**kwargs)
+        return ProjectProcessor().get_project_workflow(self.name, workflow).run(**kwargs)
 
     def share(self, user: str) -> None:
         """

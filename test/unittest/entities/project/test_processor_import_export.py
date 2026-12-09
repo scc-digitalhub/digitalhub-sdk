@@ -8,7 +8,6 @@ from unittest.mock import Mock
 import digitalhub.entities.project._base.processor as processor_module
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
 from digitalhub.entities.project._base.processor import ProjectProcessor
-from digitalhub.utils.exceptions import BackendError
 
 
 def _processor_with_reordered_sections(monkeypatch) -> ProjectProcessor:
@@ -90,12 +89,30 @@ def _project(tmp_path, obj: dict) -> SimpleNamespace:
     )
 
 
-def test_export_writes_references_for_non_embedded_entities(monkeypatch, tmp_path) -> None:
+def _entity(embedded: bool, obj: dict) -> SimpleNamespace:
+    return SimpleNamespace(
+        metadata=SimpleNamespace(embedded=embedded),
+        to_dict=Mock(return_value=obj),
+        export=Mock(return_value="artifact.yaml"),
+    )
+
+
+def test_export_lists_every_section_and_writes_references_for_non_embedded_entities(monkeypatch, tmp_path) -> None:
     processor = ProjectProcessor(Mock())
-    processor.refresh_project_entity = Mock()
-    project = _project(tmp_path, {"spec": {"artifacts": [{"key": "artifact-key", "metadata": {}}]}})
-    artifact = SimpleNamespace(export=Mock(return_value="artifact.yaml"))
-    processor.crud_processor.read_context_entity.return_value = artifact
+    processor.read_project_entity = Mock()
+    artifact = _entity(
+        False,
+        {
+            "key": "artifact-key",
+            "metadata": {"project": "project", "name": "a", "version": "v1", "embedded": False},
+            "spec": {"path": "a.bin"},
+            "status": {},
+        },
+    )
+    processor.crud_processor.list_context_entities.side_effect = lambda project, entity_type: (
+        [artifact] if entity_type == "artifact" else []
+    )
+    project = _project(tmp_path, {"spec": {"source": str(tmp_path)}})
     write_yaml = Mock()
     monkeypatch.setattr(processor_module, "write_yaml", write_yaml)
 
@@ -103,47 +120,81 @@ def test_export_writes_references_for_non_embedded_entities(monkeypatch, tmp_pat
 
     expected_path = tmp_path / "projects-project.yaml"
     assert result == str(expected_path)
-    processor.refresh_project_entity.assert_called_once_with(project)
-    processor.crud_processor.read_context_entity.assert_called_once_with("artifact-key")
+    assert [call.args for call in processor.crud_processor.list_context_entities.call_args_list] == [
+        ("project", entity_type) for entity_type in processor_module.SECTIONS.values()
+    ]
+    processor.read_project_entity.assert_not_called()
+    processor.crud_processor.read_context_entity.assert_not_called()
     artifact.export.assert_called_once_with()
     write_yaml.assert_called_once_with(
         expected_path,
-        {"spec": {"artifacts": [{"key": "artifact-key", "metadata": {"ref": "artifact.yaml"}}]}},
+        {
+            "spec": {
+                "source": str(tmp_path),
+                "artifacts": [
+                    {"key": "artifact-key", "metadata": {"project": "project", "name": "a", "ref": "artifact.yaml"}}
+                ],
+                "dataitems": [],
+                "models": [],
+                "functions": [],
+                "workflows": [],
+            }
+        },
     )
 
 
-def test_export_skips_embedded_entities(monkeypatch, tmp_path) -> None:
+def test_export_writes_embedded_entities_whole(monkeypatch, tmp_path) -> None:
     processor = ProjectProcessor(Mock())
-    processor.refresh_project_entity = Mock()
-    embedded = {
-        "spec": {
-            "artifacts": [
-                {
-                    "key": "artifact-key",
-                    "metadata": {"embedded": True},
-                    "spec": {"path": "artifact.bin"},
-                }
-            ]
-        }
+    entity = {"key": "artifact-key", "metadata": {"embedded": True}, "spec": {"path": "artifact.bin"}}
+    artifact = _entity(True, entity)
+    processor.crud_processor.list_context_entities.side_effect = lambda project, entity_type: (
+        [artifact] if entity_type == "artifact" else []
+    )
+    project = _project(tmp_path, {"spec": {}})
+    write_yaml = Mock()
+    monkeypatch.setattr(processor_module, "write_yaml", write_yaml)
+
+    processor.export_project_entity(project)
+
+    artifact.export.assert_not_called()
+    assert write_yaml.call_args.args[1]["spec"]["artifacts"] == [entity]
+
+
+def _project_file() -> dict:
+    return {
+        "name": "demo",
+        "kind": "project",
+        "spec": {"source": "./", "artifacts": [{"metadata": {"ref": "local://artifact.yaml"}}]},
     }
-    project = _project(tmp_path, embedded)
-    write_yaml = Mock()
-    monkeypatch.setattr(processor_module, "write_yaml", write_yaml)
-
-    processor.export_project_entity(project)
-
-    processor.crud_processor.read_context_entity.assert_not_called()
-    write_yaml.assert_called_once_with(tmp_path / "projects-project.yaml", embedded)
 
 
-def test_export_keeps_the_local_project_when_the_backend_fails(monkeypatch, tmp_path) -> None:
+def test_import_creates_the_project_without_its_entities_and_imports_them_from_the_file(monkeypatch) -> None:
+    obj = _project_file()
+    monkeypatch.setattr(processor_module, "read_yaml", Mock(return_value=obj))
     processor = ProjectProcessor(Mock())
-    processor.refresh_project_entity = Mock(side_effect=BackendError("unreachable"))
-    project = _project(tmp_path, {"name": "project"})
-    write_yaml = Mock()
-    monkeypatch.setattr(processor_module, "write_yaml", write_yaml)
+    processor.create_project_entity = Mock()
+    processor.read_project_entity = Mock()
+    processor._import_entities = Mock()
 
-    processor.export_project_entity(project)
+    project = processor.import_project_entity("project.yaml")
 
-    processor.refresh_project_entity.assert_called_once_with(project)
-    write_yaml.assert_called_once_with(tmp_path / "projects-project.yaml", {"name": "project"})
+    assert project.spec.artifacts == []
+    processor.create_project_entity.assert_called_once_with(project)
+    processor._import_entities.assert_called_once_with("demo", obj, reset_id=False)
+    processor.read_project_entity.assert_not_called()
+
+
+def test_load_updates_the_project_without_its_entities_and_loads_them_from_the_file(monkeypatch) -> None:
+    obj = _project_file()
+    monkeypatch.setattr(processor_module, "read_yaml", Mock(return_value=obj))
+    processor = ProjectProcessor(Mock())
+    processor.update_project_entity = Mock()
+    processor.read_project_entity = Mock()
+    processor._load_entities = Mock()
+
+    project = processor.load_project_entity("project.yaml")
+
+    assert project.spec.artifacts == []
+    processor.update_project_entity.assert_called_once_with(project)
+    processor._load_entities.assert_called_once_with(obj)
+    processor.read_project_entity.assert_not_called()

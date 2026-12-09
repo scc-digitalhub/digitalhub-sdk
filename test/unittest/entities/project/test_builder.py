@@ -83,3 +83,22 @@ def test_project_builder_from_dict_preserves_forward_compatible_spec_fields(monk
 
     assert result is project
     assert build_entity.call_args.kwargs["spec"].future_backend_field == "value"
+
+
+def test_project_builder_from_dict_leaves_the_entity_lists_empty(monkeypatch) -> None:
+    builder = ProjectProjectBuilder()
+    project = Mock(_obj_attr=())
+    build_entity = Mock(return_value=project)
+    monkeypatch.setattr(builder, "build_entity", build_entity)
+    obj = {
+        "name": "project",
+        "kind": "project/project",
+        "spec": {"source": "./src", "artifacts": [{"key": "artifact-key"}], "functions": [{"key": "function-key"}]},
+    }
+
+    builder.from_dict(obj)
+
+    spec = build_entity.call_args.kwargs["spec"]
+    assert spec.source == "./src"
+    assert (spec.artifacts, spec.dataitems, spec.models, spec.functions, spec.workflows) == ([], [], [], [], [])
+    assert obj["spec"]["artifacts"] == [{"key": "artifact-key"}]
