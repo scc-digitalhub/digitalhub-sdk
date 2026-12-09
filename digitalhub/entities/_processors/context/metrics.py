@@ -5,11 +5,10 @@
 from __future__ import annotations
 
 import typing
-from typing import Any
 
+from digitalhub.context.api import get_context
 from digitalhub.entities._mixin.metrics.metrics import MetricType, update_metrics, validate_metric_value
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
-from digitalhub.entities._processors.utils import get_context
 from digitalhub.stores.client.paths import context_path
 
 if typing.TYPE_CHECKING:
@@ -24,16 +23,9 @@ class ContextEntityMetricsProcessor:
         """Return backend metrics when available, otherwise status metrics."""
         if obj._entity_has_metrics is True and obj.status.metrics:
             return obj.status.metrics
-        backend_metrics = self.read_metrics_for_entity(obj)
+        backend_metrics = self._read_metrics(obj)
         obj._entity_has_metrics = bool(backend_metrics) or bool(obj.status.metrics)
         return obj.status.metrics or backend_metrics or {}
-
-    def read_metrics_for_entity(self, obj: MetricsEntityProtocol) -> dict[str, MetricType]:
-        return self.read_metrics(
-            project=obj.project,
-            entity_type=obj.ENTITY_TYPE,
-            entity_id=obj.id,
-        )
 
     def log_metric(
         self,
@@ -44,7 +36,7 @@ class ContextEntityMetricsProcessor:
         single_value: bool = False,
     ) -> None:
         """Validate, aggregate, and persist one metric for an entity."""
-        self._log_metric(obj, self.read_metrics_for_entity(obj), key, value, overwrite, single_value)
+        self._log_metric(obj, self._read_metrics(obj), key, value, overwrite, single_value)
 
     def log_metrics(
         self,
@@ -54,7 +46,7 @@ class ContextEntityMetricsProcessor:
     ) -> None:
         """Persist multiple metrics while preserving append and overwrite semantics."""
         # Read once: each key is aggregated with its own stored value only.
-        stored_metrics = self.read_metrics_for_entity(obj)
+        stored_metrics = self._read_metrics(obj)
         has_metrics = bool(stored_metrics) or bool(obj.status.metrics)
         obj._entity_has_metrics = obj._entity_has_metrics or has_metrics
         for key, value in metrics.items():
@@ -76,20 +68,11 @@ class ContextEntityMetricsProcessor:
             obj.status.metrics = {}
             self.crud_processor.update_context_entity(obj)
         metrics = update_metrics(metrics, key, value, overwrite, single_value)
-        self.update_metric(obj.project, obj.ENTITY_TYPE, obj.id, key, metrics[key])
+        get_context(obj.project).client.put(
+            f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/metrics/{key}", payload=metrics[key]
+        )
         obj._entity_has_metrics = True
 
-    def read_metrics(self, project: str, entity_type: str, entity_id: str) -> dict:
-        return get_context(project).client.get(f"{context_path(project, entity_type, entity_id)}/metrics")
-
-    def update_metric(
-        self,
-        project: str,
-        entity_type: str,
-        entity_id: str,
-        metric_name: str,
-        metric_value: Any,
-    ) -> None:
-        get_context(project).client.put(
-            f"{context_path(project, entity_type, entity_id)}/metrics/{metric_name}", payload=metric_value
-        )
+    def _read_metrics(self, obj: MetricsEntityProtocol) -> dict[str, MetricType]:
+        """Metrics stored in the backend for ``obj``."""
+        return get_context(obj.project).client.get(f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/metrics")

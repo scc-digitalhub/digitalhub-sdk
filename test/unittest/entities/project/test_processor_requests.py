@@ -41,7 +41,7 @@ def test_read_project_entity_gets_the_project(monkeypatch) -> None:
     monkeypatch.setattr(processor_module, "resolve_client", Mock(return_value=client))
     processor = _processor()
 
-    assert processor.read_project_entity("project", "demo") == "registered"
+    assert processor.read_project_entity("demo") == "registered"
 
     client.get.assert_called_once_with("/api/v1/projects/demo")
     processor._registered.assert_called_once_with({"name": "demo"})
@@ -55,7 +55,7 @@ def test_list_project_entities_reads_every_page(monkeypatch) -> None:
     build_entity = Mock(return_value=project)
     monkeypatch.setattr(processor_module.entity_factory, "build_entity_from_dict", build_entity)
 
-    assert ProjectProcessor(Mock()).list_project_entities("project") == [project]
+    assert ProjectProcessor(Mock()).list_project_entities() == [project]
 
     client.list.assert_called_once_with("/api/v1/projects")
     build_entity.assert_called_once_with({"name": "demo"})
@@ -81,7 +81,7 @@ def test_delete_project_entity_sends_cascade(monkeypatch) -> None:
     monkeypatch.setattr(processor_module, "resolve_client", Mock(return_value=client))
     monkeypatch.setattr(processor_module, "delete_context", Mock())
 
-    result = ProjectProcessor(Mock()).delete_project_entity("project", "demo", cascade=True)
+    result = ProjectProcessor(Mock()).delete_project_entity("demo", cascade=True)
 
     assert result == {"deleted": True}
     client.delete.assert_called_once_with("/api/v1/projects/demo", params={"cascade": "true"})

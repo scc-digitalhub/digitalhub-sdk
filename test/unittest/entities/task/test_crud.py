@@ -47,12 +47,13 @@ def test_new_task_delegates_to_context_processor(monkeypatch) -> None:
     [
         (
             "get_task",
-            "read_unversioned_entity",
+            "read_context_entity",
             {"identifier": "task-id", "project": "my-project"},
             {
                 "identifier": "task-id",
                 "entity_type": EntityTypes.TASK.value,
                 "project": "my-project",
+                "entity_id": "task-id",
             },
         ),
         (

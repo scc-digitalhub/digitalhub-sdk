@@ -86,8 +86,8 @@ def test_project_context_io_is_lazy(session, monkeypatch, tmp_path) -> None:
     assert context.run is run
     client.get.assert_called_once()
 
-    monkeypatch.setattr(ProjectProcessor, "_refresh_to_dict", Mock(return_value={"spec": {}}))
-    monkeypatch.setattr(ProjectProcessor, "_get_entity_types", Mock(return_value=[]))
+    monkeypatch.setattr(ProjectProcessor, "refresh_project_entity", Mock())
+    monkeypatch.setattr(project, "to_dict", Mock(return_value={"spec": {}}))
     project.export()
 
     assert root.is_dir()

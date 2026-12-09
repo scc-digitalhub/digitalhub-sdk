@@ -105,7 +105,7 @@ def test_run_of_a_kind_without_runtime_keeps_the_backend_operations(monkeypatch)
     assert run.wait() is run
     assert run.logs() == ["line"]
     run.stop()
-    stop.assert_called_once_with("project", EntityTypes.RUN.value, "run-id")
+    stop.assert_called_once_with(run)
 
 
 def _unknown_function() -> Function:

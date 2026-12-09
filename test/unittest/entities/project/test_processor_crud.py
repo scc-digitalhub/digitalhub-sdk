@@ -22,7 +22,7 @@ def test_delete_project_preserves_context_when_backend_delete_fails(monkeypatch)
     monkeypatch.setattr(base_crud_module, "resolve_client", Mock(return_value=client))
 
     with pytest.raises(RuntimeError, match="delete failed"):
-        processor.delete_project_entity("project", "example")
+        processor.delete_project_entity("example")
 
     delete_context.assert_not_called()
 
@@ -35,7 +35,7 @@ def test_refresh_reads_the_project_and_updates_the_same_object() -> None:
 
     assert processor.refresh_project_entity(project) is project
 
-    processor.read_project_entity.assert_called_once_with("project", "demo")
+    processor.read_project_entity.assert_called_once_with("demo")
     project._update_attributes.assert_called_once_with("fresh")
     project.refresh.assert_not_called()
 

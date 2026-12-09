@@ -297,13 +297,13 @@ class Run(ContextEntity[RunSpecT_co, RunStatusT_co], UnversionedMixin, MetricsMi
         """
         Stop run.
         """
-        return ContextEntityControlProcessor().stop_entity(self.project, self.ENTITY_TYPE, self.id)
+        return ContextEntityControlProcessor().stop_entity(self)
 
     def resume(self) -> None:
         """
         Resume run.
         """
-        return ContextEntityControlProcessor().resume_entity(self.project, self.ENTITY_TYPE, self.id)
+        return ContextEntityControlProcessor().resume_entity(self)
 
     ##############################
     #  Helpers

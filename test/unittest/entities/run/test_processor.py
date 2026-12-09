@@ -125,21 +125,22 @@ def test_get_executable_reads_reference_through_crud(monkeypatch) -> None:
     )
 
 
-def test_get_task_reads_unversioned_reference_through_crud() -> None:
+def test_get_task_reads_the_task_by_id_through_crud() -> None:
     task = Mock()
     task.to_dict.return_value = {"kind": "python-task"}
     crud_processor = Mock()
-    crud_processor.read_unversioned_entity.return_value = task
+    crud_processor.read_context_entity.return_value = task
     processor = RunProcessor(crud_processor)
     run = SimpleNamespace(project="project", spec=SimpleNamespace(task="task://project/task-id"))
 
     result = processor.get_task(run)
 
     assert result == {"kind": "python-task"}
-    crud_processor.read_unversioned_entity.assert_called_once_with(
+    crud_processor.read_context_entity.assert_called_once_with(
         "task-id",
         entity_type="task",
         project="project",
+        entity_id="task-id",
     )
 
 

@@ -156,17 +156,19 @@ def log_table(
             filename=filename,
             **kwargs,
         )
-        obj = ContextEntityMaterialProcessor().log_material_entity(
-            source=source,
+        keep_dir_structure = kwargs.pop("keep_dir_structure", False)
+        processor = ContextEntityMaterialProcessor()
+        obj = processor.create_material_entity(
+            EntityTypes.DATAITEM.value,
+            drop_existing,
             project=project,
             name=name,
             kind=EntityKinds.DATAITEM_TABLE.value,
-            entity_type=EntityTypes.DATAITEM.value,
-            drop_existing=drop_existing,
             description=description,
             labels=labels,
             **kwargs,
         )
+        obj = processor.upload_material(obj, source, keep_dir_structure)
         return post_process(typing.cast("DataitemTable", obj), data)
 
     if data is not None:
@@ -183,20 +185,19 @@ def log_table(
             filename=filename,
             **kwargs,
         )
-        obj = ContextEntityMaterialProcessor().log_entity_with_upload(
-            lambda entity: DataitemTableProcessor().write_df(
-                entity,
-                data,
-                extension=FileExtensions.PARQUET.value,
-            ),
+        processor = ContextEntityMaterialProcessor()
+        obj = processor.create_material_entity(
+            EntityTypes.DATAITEM.value,
+            drop_existing,
             project=project,
             name=name,
             kind=EntityKinds.DATAITEM_TABLE.value,
-            entity_type=EntityTypes.DATAITEM.value,
-            drop_existing=drop_existing,
             description=description,
             labels=labels,
             **kwargs,
+        )
+        obj = processor.track_upload(
+            obj, lambda: DataitemTableProcessor().write_df(obj, data, extension=FileExtensions.PARQUET.value)
         )
         return post_process(typing.cast("DataitemTable", obj), data)
 
@@ -211,12 +212,12 @@ def log_table(
             **kwargs,
         )
         obj = ContextEntityMaterialProcessor().create_material_entity(
+            EntityTypes.DATAITEM.value,
+            drop_existing,
             sql=sql,
             project=project,
             name=name,
             kind=EntityKinds.DATAITEM_TABLE.value,
-            entity_type=EntityTypes.DATAITEM.value,
-            drop_existing=drop_existing,
             description=description,
             labels=labels,
             **kwargs,

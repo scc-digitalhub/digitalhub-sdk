@@ -9,15 +9,12 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
 
-from digitalhub.context.api import get_default_store
+from digitalhub.context.api import get_context
 from digitalhub.entities._commons.enums import State
-from digitalhub.entities._commons.utils import build_log_path_from_source
-from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._mixin.material.files import MaterialFile
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
-from digitalhub.entities._processors.utils import check_kind_type, get_context
+from digitalhub.entities._processors.utils import check_kind_type
 from digitalhub.factory.entity import entity_factory
 from digitalhub.stores.client.paths import context_path
 from digitalhub.stores.data.api import get_store
@@ -36,43 +33,23 @@ class ContextEntityMaterialProcessor:
     def __init__(self, crud_processor: ContextEntityCRUDProcessor | None = None) -> None:
         self.crud_processor = ContextEntityCRUDProcessor() if crud_processor is None else crud_processor
 
-    def build_log_kwargs(
-        self,
-        project: str,
-        name: str,
-        entity_type: str,
-        source: SourcesOrListOfSources,
-        path: str | None = None,
-        **kwargs: Any,
-    ) -> dict[str, Any]:
-        """Build storage parameters for a material log operation."""
-        if path is None:
-            default_store = get_default_store(project)
-            uuid = build_uuid(kwargs.get("uuid"))
-            kwargs["uuid"] = uuid
-            kwargs["path"] = build_log_path_from_source(
-                project,
-                entity_type,
-                name,
-                uuid,
-                source,
-                default_store=default_store,
-            )
-        else:
-            kwargs["path"] = path
-        return kwargs
+    def create_material_entity(self, entity_type: str, drop_existing: bool = False, **kwargs) -> MaterialProtocol:
+        """Create a material entity in the backend, without uploading anything."""
+        check_kind_type(kwargs["kind"], entity_type)
+        obj: MaterialProtocol = entity_factory.build_entity_from_params(**kwargs)
+        context = get_context(obj.project)
+        if context.is_running:
+            obj = context.register_entity(obj)
 
-    def log_material_entity(self, **kwargs) -> MaterialProtocol:
-        source: SourcesOrListOfSources = kwargs.pop("source")
-        keep_dir_structure = kwargs.pop("keep_dir_structure", False)
-        return self.log_entity_with_upload(
-            **kwargs,
-            upload_fn=lambda obj: self._upload_material_files(
-                obj,
-                source,
-                keep_dir_structure,
-            ),
-        )
+        if drop_existing:
+            self.crud_processor.delete_context_entity(
+                obj.name,
+                project=obj.project,
+                entity_type=obj.ENTITY_TYPE,
+                delete_all_versions=True,
+            )
+        self.crud_processor.create_context_entity(obj)
+        return obj
 
     def upload_material(
         self,
@@ -80,14 +57,37 @@ class ContextEntityMaterialProcessor:
         source: SourcesOrListOfSources,
         keep_dir_structure: bool = False,
     ) -> MaterialProtocol:
-        return self._upload_material_entity(
-            obj,
-            lambda entity: self._upload_material_files(
-                entity,
-                source,
-                keep_dir_structure,
-            ),
-        )
+        """Upload ``source`` to the entity path and record its files, tracking the upload state."""
+        return self.track_upload(obj, lambda: self._upload_files(obj, source, keep_dir_structure))
+
+    def track_upload(self, obj: MaterialProtocol, upload: Callable[[], object]) -> MaterialProtocol:
+        """Run ``upload`` with the entity UPLOADING, then READY, or ERROR if it fails."""
+        try:
+            obj.status.state = State.UPLOADING.value
+            self.crud_processor.update_context_entity(obj)
+            upload()
+            obj.status.message = None
+            obj.status.state = State.READY.value
+            self.crud_processor.update_context_entity(obj)
+            return obj
+        except Exception as error:
+            if isinstance(error, (FileNotFoundError, EntityErrorFileNotFound)):
+                msg = f"Upload failed: {error}. Please verify that the specified source files are correct and exist."
+                error_type = EntityErrorFileNotFound
+            else:
+                msg = f"Upload failed: {error}"
+                error_type = EntityError
+
+            obj.status.message = msg
+            obj.status.state = State.ERROR.value
+            try:
+                self.crud_processor.update_context_entity(obj)
+            except Exception as status_error:
+                msg = f"{msg}; failed to persist ERROR status: {status_error}"
+                obj.status.message = msg
+                raise error_type(msg) from status_error
+
+            raise error_type(msg) from error
 
     @contextmanager
     def as_file(self, obj: MaterialProtocol) -> Generator[str, None, None]:
@@ -115,11 +115,8 @@ class ContextEntityMaterialProcessor:
             return []
 
         try:
-            files_info = self.read_files_info(
-                project=obj.project,
-                entity_type=obj.ENTITY_TYPE,
-                entity_id=obj.id,
-            )
+            context = get_context(obj.project)
+            files_info = context.client.list(f"{context_path(context.name, obj.ENTITY_TYPE, obj.id)}/files/info")
         except BackendError:
             logger.debug(
                 f"Could not retrieve files info for entity '{obj.id}' from backend.",
@@ -162,98 +159,10 @@ class ContextEntityMaterialProcessor:
 
         obj.status.files = []
         self.crud_processor.update_context_entity(obj)
-        self.update_files_info(
-            obj.project,
-            obj.ENTITY_TYPE,
-            obj.id,
-            files_info,
-        )
-
-    def read_files_info(
-        self,
-        project: str,
-        entity_type: str,
-        entity_id: str,
-    ) -> list[dict]:
-        """Read information about files associated with a specific entity."""
-        context = get_context(project)
-        return context.client.list(f"{context_path(context.name, entity_type, entity_id)}/files/info")
-
-    def update_files_info(
-        self,
-        project: str,
-        entity_type: str,
-        entity_id: str,
-        entity_list: list[dict],
-    ) -> None:
-        """Update information about files associated with a specific entity."""
-        context = get_context(project)
-        context.client.put(f"{context_path(context.name, entity_type, entity_id)}/files/info", payload=entity_list)
-
-    def log_entity_with_upload(
-        self,
-        upload_fn: typing.Callable[[MaterialProtocol], object],
-        **kwargs,
-    ) -> MaterialProtocol:
-        """Create a material entity, then fill its path with ``upload_fn`` while tracking the upload state."""
-        new_obj: MaterialProtocol = self.create_material_entity(**kwargs)
-        return self._upload_material_entity(new_obj, upload_fn)
-
-    def create_material_entity(
-        self,
-        **kwargs,
-    ) -> MaterialProtocol:
-        """Create a material entity in the backend, without uploading anything."""
-        drop_existing = kwargs.pop("drop_existing", False)
-        check_kind_type(kwargs["kind"], kwargs.pop("entity_type"))
-        obj: MaterialProtocol = entity_factory.build_entity_from_params(**kwargs)
         context = get_context(obj.project)
-        if context.is_running:
-            obj = context.register_entity(obj)
+        context.client.put(f"{context_path(context.name, obj.ENTITY_TYPE, obj.id)}/files/info", payload=files_info)
 
-        if drop_existing:
-            self.crud_processor.delete_context_entity(
-                obj.name,
-                project=obj.project,
-                entity_type=obj.ENTITY_TYPE,
-                delete_all_versions=True,
-            )
-        self.crud_processor.create_context_entity(obj)
-        return obj
-
-    def _upload_material_entity(
-        self,
-        obj: MaterialProtocol,
-        upload_fn: Callable[[MaterialProtocol], object],
-    ) -> MaterialProtocol:
-        try:
-            obj.status.state = State.UPLOADING.value
-            self.crud_processor.update_context_entity(obj)
-            upload_fn(obj)
-            obj.status.message = None
-            obj.status.state = State.READY.value
-            self.crud_processor.update_context_entity(obj)
-            return obj
-        except Exception as error:
-            if isinstance(error, (FileNotFoundError, EntityErrorFileNotFound)):
-                msg = f"Upload failed: {error}. Please verify that the specified source files are correct and exist."
-                error_type = EntityErrorFileNotFound
-            else:
-                msg = f"Upload failed: {error}"
-                error_type = EntityError
-
-            obj.status.message = msg
-            obj.status.state = State.ERROR.value
-            try:
-                self.crud_processor.update_context_entity(obj)
-            except Exception as status_error:
-                msg = f"{msg}; failed to persist ERROR status: {status_error}"
-                obj.status.message = msg
-                raise error_type(msg) from status_error
-
-            raise error_type(msg) from error
-
-    def _upload_material_files(
+    def _upload_files(
         self,
         obj: MaterialProtocol,
         source: SourcesOrListOfSources,

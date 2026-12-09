@@ -4,19 +4,20 @@
 
 from __future__ import annotations
 
-from digitalhub.entities._processors.utils import get_context
+import typing
+
+from digitalhub.context.api import get_context
 from digitalhub.stores.client.paths import context_path
+
+if typing.TYPE_CHECKING:
+    from digitalhub.entities._base.context.entity import ContextEntity
 
 
 class ContextEntityControlProcessor:
-    """Processor for shared context entity lifecycle controls."""
+    """Stop and resume of the entities that Core executes."""
 
-    def stop_entity(self, project: str, entity_type: str, entity_id: str) -> None:
-        self._change_entity_state("stop", project, entity_type, entity_id)
+    def stop_entity(self, obj: ContextEntity) -> None:
+        get_context(obj.project).client.post(f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/stop", payload={})
 
-    def resume_entity(self, project: str, entity_type: str, entity_id: str) -> None:
-        self._change_entity_state("resume", project, entity_type, entity_id)
-
-    @staticmethod
-    def _change_entity_state(action: str, project: str, entity_type: str, entity_id: str) -> None:
-        get_context(project).client.post(f"{context_path(project, entity_type, entity_id)}/{action}", payload={})
+    def resume_entity(self, obj: ContextEntity) -> None:
+        get_context(obj.project).client.post(f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/resume", payload={})

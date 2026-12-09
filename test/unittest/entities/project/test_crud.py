@@ -44,10 +44,7 @@ def test_get_project_reads_and_configures_project(monkeypatch) -> None:
     result = project_crud.get_project("my-project", setup_kwargs={"context": "./context"})
 
     assert result == "configured-project"
-    read_project.assert_called_once_with(
-        entity_type=project_crud.ENTITY_TYPE,
-        entity_name="my-project",
-    )
+    read_project.assert_called_once_with("my-project")
     setup_project.assert_called_once_with("project", {"context": "./context"})
 
 
@@ -89,7 +86,7 @@ def test_list_projects_returns_processor_result(monkeypatch) -> None:
     result = project_crud.list_projects()
 
     assert result is projects
-    list_projects.assert_called_once_with(project_crud.ENTITY_TYPE)
+    list_projects.assert_called_once_with()
 
 
 def _get_or_create(monkeypatch, read: Mock, setup: Mock | None = None) -> tuple[object, Mock]:
@@ -157,7 +154,7 @@ def test_get_or_create_project_does_not_create_on_other_errors(monkeypatch, read
 
 def test_update_project_passes_entity_payload(monkeypatch) -> None:
     entity = SimpleNamespace(
-        ENTITY_TYPE=project_crud.ENTITY_TYPE,
+        ENTITY_TYPE="project",
         name="my-project",
         to_dict=Mock(return_value={"metadata": {"name": "my-project"}}),
     )
@@ -177,12 +174,7 @@ def test_delete_project_passes_cascade_and_context_options(monkeypatch) -> None:
     result = project_crud.delete_project("my-project", cascade=False, clean_context=False)
 
     assert result == {"deleted": True}
-    delete_project.assert_called_once_with(
-        entity_type=project_crud.ENTITY_TYPE,
-        entity_name="my-project",
-        cascade=False,
-        clean_context=False,
-    )
+    delete_project.assert_called_once_with("my-project", cascade=False, clean_context=False)
 
 
 def test_search_entity_forwards_filters(monkeypatch) -> None:

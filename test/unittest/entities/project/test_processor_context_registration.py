@@ -53,7 +53,7 @@ def test_project_state_from_the_backend_is_kept(session, monkeypatch, tmp_path, 
     _backend(monkeypatch, base_crud_module, _project_dict(tmp_path / "backend"))
 
     if operation == "read":
-        ProjectProcessor().read_project_entity("project", "demo")
+        ProjectProcessor().read_project_entity("demo")
     else:
         project: Project = entity_factory.build_entity_from_dict(_project_dict(tmp_path / "local"))
         ProjectProcessor().update_project_entity(project)
@@ -73,7 +73,7 @@ def test_creating_a_project_keeps_the_data_the_backend_returns(session, monkeypa
 def test_listing_projects_keeps_no_data(session, monkeypatch, tmp_path) -> None:
     _backend(monkeypatch, base_crud_module, [_project_dict(tmp_path)])
 
-    assert [project.name for project in ProjectProcessor().list_project_entities("project")] == ["demo"]
+    assert [project.name for project in ProjectProcessor().list_project_entities()] == ["demo"]
     assert session.project("demo").data is None
 
 
@@ -81,7 +81,7 @@ def test_a_project_built_from_a_file_does_not_move_the_registered_root(session, 
     # Building a project registered its context, so a listing or a YAML file
     # with another source changed where every entity of the project exported.
     _backend(monkeypatch, base_crud_module, _project_dict(tmp_path / "backend"))
-    ProjectProcessor().read_project_entity("project", "demo")
+    ProjectProcessor().read_project_entity("demo")
 
     entity_factory.build_entity_from_dict(_project_dict(tmp_path / "elsewhere"))
 

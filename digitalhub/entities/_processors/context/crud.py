@@ -7,15 +7,10 @@ from __future__ import annotations
 import typing
 from typing import Any, Protocol, TypeVar
 
-from digitalhub.entities._commons.keys import EntityKey, is_valid_key
+from digitalhub.context.api import get_context
+from digitalhub.entities._commons.keys import EntityKey
 from digitalhub.entities._constructors.uuid import build_uuid
-from digitalhub.entities._processors.utils import (
-    check_kind_type,
-    get_context,
-    get_context_from_identifier,
-    parse_identifier,
-    update_entity_identity,
-)
+from digitalhub.entities._processors.utils import check_kind_type, resolve_identifier, update_entity_identity
 from digitalhub.factory.entity import entity_factory
 from digitalhub.stores.client.paths import context_path, list_params
 from digitalhub.utils.exceptions import BuilderError, EntityAlreadyExistsError, EntityError, EntityNotExistsError
@@ -23,7 +18,6 @@ from digitalhub.utils.io_utils import read_yaml, write_yaml
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.context.entity import ContextEntity
-    from digitalhub.entities._base.context.protocol import ContextEntityProtocol
 
 
 class _StoredEntity(Protocol):
@@ -84,50 +78,22 @@ class ContextEntityCRUDProcessor:
         project: str | None = None,
         entity_id: str | None = None,
     ) -> ContextEntity:
-        context = get_context_from_identifier(identifier, project)
         # The type comes from the key when only the key is given, so that
         # kinds of runtimes that are not installed still read as generic.
-        _, entity_type, _, entity_name, entity_id = parse_identifier(
-            identifier,
-            project=project,
-            entity_type=entity_type,
-            entity_id=entity_id,
-        )
+        context, entity_type, entity_name, entity_id = resolve_identifier(identifier, project, entity_type, entity_id)
         if entity_id is None:
             obj = context.client.first(context_path(context.name, entity_type), params={"name": entity_name})
         else:
             obj = context.client.get(context_path(context.name, entity_type, entity_id))
         return entity_factory.build_entity_from_dict(obj, entity_type=entity_type)
 
-    def read_unversioned_entity(
-        self,
-        identifier: str,
-        entity_type: str | None = None,
-        project: str | None = None,
-        entity_id: str | None = None,
-    ) -> ContextEntityProtocol:
-        if not is_valid_key(identifier):
-            entity_id = identifier
-        return self.read_context_entity(
-            identifier,
-            entity_type=entity_type,
-            project=project,
-            entity_id=entity_id,
-        )
-
     def read_context_entity_versions(
         self,
         identifier: str,
         entity_type: str | None = None,
         project: str | None = None,
-        **kwargs,
     ) -> list[ContextEntity]:
-        context = get_context_from_identifier(identifier, project)
-        _, entity_type, _, entity_name, _ = parse_identifier(
-            identifier,
-            project=project,
-            entity_type=entity_type,
-        )
+        context, entity_type, entity_name, _ = resolve_identifier(identifier, project, entity_type)
         if entity_name is None:
             raise ValueError(f"Entity '{identifier}' has no name, so it has no versions.")
         objs = context.client.list(
@@ -209,13 +175,7 @@ class ContextEntityCRUDProcessor:
         delete_all_versions: bool = False,
         cascade: bool | None = None,
     ) -> dict:
-        context = get_context_from_identifier(identifier, project)
-        _, entity_type, _, entity_name, entity_id = parse_identifier(
-            identifier,
-            project=context.name,
-            entity_type=entity_type,
-            entity_id=entity_id,
-        )
+        context, entity_type, entity_name, entity_id = resolve_identifier(identifier, project, entity_type, entity_id)
         params = {} if cascade is None else {"cascade": str(cascade).lower()}
         if unversioned:
             path = context_path(context.name, entity_type, entity_id if entity_id is not None else identifier)

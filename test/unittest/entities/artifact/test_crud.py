@@ -201,16 +201,16 @@ def test_new_artifact_delegates_to_context_processor(monkeypatch) -> None:
     )
 
 
-def test_log_base_artifact_validates_source_and_builds_storage_kwargs(monkeypatch) -> None:
+def test_log_base_artifact_validates_source_creates_and_uploads(monkeypatch) -> None:
     eval_source = Mock()
     build_name = Mock(return_value="inferred-artifact")
-    build_kwargs = Mock(return_value={"path": "s3://bucket/artifact.bin", "format": "bin"})
     entity = Mock(spec=Artifact)
-    log_entity = Mock(return_value=entity)
+    create_entity = Mock(return_value=entity)
+    upload = Mock(return_value=entity)
     monkeypatch.setattr(crud_factory, "eval_local_source", eval_source)
     monkeypatch.setattr(crud_factory, "build_log_name_from_source", build_name)
-    monkeypatch.setattr(ContextEntityMaterialProcessor, "build_log_kwargs", build_kwargs)
-    monkeypatch.setattr(ContextEntityMaterialProcessor, "log_material_entity", log_entity)
+    monkeypatch.setattr(ContextEntityMaterialProcessor, "create_material_entity", create_entity)
+    monkeypatch.setattr(ContextEntityMaterialProcessor, "upload_material", upload)
 
     source = ["./artifact.bin"]
     result = artifact_base_crud.log_base_artifact(
@@ -228,27 +228,19 @@ def test_log_base_artifact_validates_source_and_builds_storage_kwargs(monkeypatc
     assert result is entity
     eval_source.assert_called_once_with(source)
     build_name.assert_called_once_with(source)
-    build_kwargs.assert_called_once_with(
-        "my-project",
-        "inferred-artifact",
-        entity_type=EntityTypes.ARTIFACT.value,
-        source=source,
-        path="s3://bucket/artifact.bin",
-        format="bin",
-    )
-    log_entity.assert_called_once_with(
-        source=source,
+    create_entity.assert_called_once_with(
+        EntityTypes.ARTIFACT.value,
+        True,
         project="my-project",
         name="inferred-artifact",
         kind="custom-artifact",
-        drop_existing=True,
-        entity_type=EntityTypes.ARTIFACT.value,
+        path="s3://bucket/artifact.bin",
         version="1",
         description="An artifact",
         labels=["production"],
-        path="s3://bucket/artifact.bin",
         format="bin",
     )
+    upload.assert_called_once_with(entity, source, False)
 
 
 def test_log_artifact_warns_and_delegates_to_base(monkeypatch) -> None:

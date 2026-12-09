@@ -10,13 +10,14 @@ from digitalhub.entities.dataitem.table.processor import DataitemTableProcessor
 def test_log_table_writes_the_dataframe_as_parquet_through_the_table_processor(monkeypatch) -> None:
     entity = Mock()
 
-    def log_entity_with_upload(upload_fn, **kwargs):
-        upload_fn(entity)
-        return entity
+    def track_upload(obj, upload):
+        upload()
+        return obj
 
     monkeypatch.setattr(table_crud, "process_data_kwargs", Mock(return_value={}))
     monkeypatch.setattr(table_crud, "post_process", lambda obj, data: obj)
-    monkeypatch.setattr(ContextEntityMaterialProcessor, "log_entity_with_upload", staticmethod(log_entity_with_upload))
+    monkeypatch.setattr(ContextEntityMaterialProcessor, "create_material_entity", Mock(return_value=entity))
+    monkeypatch.setattr(ContextEntityMaterialProcessor, "track_upload", staticmethod(track_upload))
     write_df = Mock()
     monkeypatch.setattr(DataitemTableProcessor, "write_df", write_df)
 

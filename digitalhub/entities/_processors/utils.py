@@ -19,35 +19,22 @@ if typing.TYPE_CHECKING:
     from digitalhub.entities._mixin.executable.protocol import ExecutableProtocol
 
 
-def parse_identifier(
+def resolve_identifier(
     identifier: str,
     project: str | None = None,
     entity_type: str | None = None,
-    entity_kind: str | None = None,
     entity_id: str | None = None,
-) -> tuple[str, str, str | None, str | None, str | None]:
-    if not is_valid_key(identifier):
-        if project is None or entity_type is None:
-            raise ValueError("Project and entity type must be specified.")
-        return project, entity_type, entity_kind, identifier, entity_id
-    key = EntityKey.parse(identifier)
-    _check_key(key, project, entity_type)
-    return key.project, key.entity_type, key.kind, key.name, key.id
-
-
-def get_context_from_identifier(
-    identifier: str,
-    project: str | None = None,
-) -> Context:
-    if not is_valid_key(identifier):
-        if project is None:
-            raise EntityError("Specify project if you do not specify entity key.")
-    else:
+) -> tuple[Context, str, str | None, str | None]:
+    """Context, type, name and id of an entity given by key, or by name or id with project and type."""
+    if is_valid_key(identifier):
         key = EntityKey.parse(identifier)
-        _check_key(key, project)
-        project = key.project
-
-    return get_context(project)
+        _check_key(key, project, entity_type)
+        return get_context(key.project), key.entity_type, key.name, key.id
+    if project is None:
+        raise EntityError("Specify project if you do not specify entity key.")
+    if entity_type is None:
+        raise ValueError("Project and entity type must be specified.")
+    return get_context(project), entity_type, identifier, entity_id
 
 
 def _check_key(key: EntityKey, project: str | None, entity_type: str | None = None) -> None:

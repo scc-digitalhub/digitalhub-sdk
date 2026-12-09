@@ -261,12 +261,7 @@ class Project(PersistedEntity[ProjectSpec, Status], ProjectShortcuts, Extensions
         -------
         None
         """
-        return ProjectProcessor().share_project_entity(
-            entity_type=self.ENTITY_TYPE,
-            entity_name=self.name,
-            user=user,
-            unshare=False,
-        )
+        return ProjectProcessor().share_project_entity(self.name, user)
 
     def unshare(self, user: str) -> None:
         """
@@ -280,9 +275,4 @@ class Project(PersistedEntity[ProjectSpec, Status], ProjectShortcuts, Extensions
         -------
         None
         """
-        return ProjectProcessor().share_project_entity(
-            entity_type=self.ENTITY_TYPE,
-            entity_name=self.name,
-            user=user,
-            unshare=True,
-        )
+        return ProjectProcessor().share_project_entity(self.name, user, unshare=True)

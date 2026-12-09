@@ -11,9 +11,9 @@ from digitalhub.entities.project._base.processor import ProjectProcessor
 from digitalhub.utils.exceptions import BackendError
 
 
-def _processor_with_reordered_entity_types() -> ProjectProcessor:
+def _processor_with_reordered_sections(monkeypatch) -> ProjectProcessor:
+    monkeypatch.setattr(processor_module, "SECTIONS", {"functions": "function", "artifacts": "artifact"})
     processor = ProjectProcessor(Mock())
-    processor._get_entity_types = Mock(return_value=["functions", "artifacts"])
     processor._is_embedded = Mock(return_value=False)
     return processor
 
@@ -28,7 +28,7 @@ def _project_entities() -> dict:
 
 
 def test_import_entities_selects_processor_independently_of_entity_type_order(monkeypatch) -> None:
-    processor = _processor_with_reordered_entity_types()
+    processor = _processor_with_reordered_sections(monkeypatch)
     monkeypatch.setattr(processor_module, "has_local_scheme", Mock(return_value=True))
     executable_import = Mock()
     monkeypatch.setattr(ContextEntityExecutableProcessor, "import_executable_entity", executable_import)
@@ -70,7 +70,7 @@ def test_import_embedded_entities_creates_them_with_singular_entity_types(monkey
 
 
 def test_load_entities_selects_processor_independently_of_entity_type_order(monkeypatch) -> None:
-    processor = _processor_with_reordered_entity_types()
+    processor = _processor_with_reordered_sections(monkeypatch)
     monkeypatch.setattr(processor_module, "has_local_scheme", Mock(return_value=True))
     executable_load = Mock()
     monkeypatch.setattr(ContextEntityExecutableProcessor, "load_executable_entity", executable_load)
@@ -81,14 +81,19 @@ def test_load_entities_selects_processor_independently_of_entity_type_order(monk
     executable_load.assert_called_once_with("local://function.yaml")
 
 
-def _project(tmp_path) -> SimpleNamespace:
-    return SimpleNamespace(name="project", ENTITY_TYPE="project", spec=SimpleNamespace(source=str(tmp_path)))
+def _project(tmp_path, obj: dict) -> SimpleNamespace:
+    return SimpleNamespace(
+        name="project",
+        ENTITY_TYPE="project",
+        spec=SimpleNamespace(source=str(tmp_path)),
+        to_dict=Mock(return_value=obj),
+    )
 
 
 def test_export_writes_references_for_non_embedded_entities(monkeypatch, tmp_path) -> None:
     processor = ProjectProcessor(Mock())
-    project = _project(tmp_path)
-    processor._refresh_to_dict = Mock(return_value={"spec": {"artifacts": [{"key": "artifact-key", "metadata": {}}]}})
+    processor.refresh_project_entity = Mock()
+    project = _project(tmp_path, {"spec": {"artifacts": [{"key": "artifact-key", "metadata": {}}]}})
     artifact = SimpleNamespace(export=Mock(return_value="artifact.yaml"))
     processor.crud_processor.read_context_entity.return_value = artifact
     write_yaml = Mock()
@@ -98,7 +103,7 @@ def test_export_writes_references_for_non_embedded_entities(monkeypatch, tmp_pat
 
     expected_path = tmp_path / "projects-project.yaml"
     assert result == str(expected_path)
-    processor._refresh_to_dict.assert_called_once_with(project)
+    processor.refresh_project_entity.assert_called_once_with(project)
     processor.crud_processor.read_context_entity.assert_called_once_with("artifact-key")
     artifact.export.assert_called_once_with()
     write_yaml.assert_called_once_with(
@@ -109,7 +114,7 @@ def test_export_writes_references_for_non_embedded_entities(monkeypatch, tmp_pat
 
 def test_export_skips_embedded_entities(monkeypatch, tmp_path) -> None:
     processor = ProjectProcessor(Mock())
-    project = _project(tmp_path)
+    processor.refresh_project_entity = Mock()
     embedded = {
         "spec": {
             "artifacts": [
@@ -121,7 +126,7 @@ def test_export_skips_embedded_entities(monkeypatch, tmp_path) -> None:
             ]
         }
     }
-    processor._refresh_to_dict = Mock(return_value=embedded)
+    project = _project(tmp_path, embedded)
     write_yaml = Mock()
     monkeypatch.setattr(processor_module, "write_yaml", write_yaml)
 
@@ -131,12 +136,14 @@ def test_export_skips_embedded_entities(monkeypatch, tmp_path) -> None:
     write_yaml.assert_called_once_with(tmp_path / "projects-project.yaml", embedded)
 
 
-def test_refresh_to_dict_keeps_the_local_project_when_the_backend_fails() -> None:
+def test_export_keeps_the_local_project_when_the_backend_fails(monkeypatch, tmp_path) -> None:
     processor = ProjectProcessor(Mock())
     processor.refresh_project_entity = Mock(side_effect=BackendError("unreachable"))
-    project = Mock()
-    project.to_dict.return_value = {"name": "project"}
+    project = _project(tmp_path, {"name": "project"})
+    write_yaml = Mock()
+    monkeypatch.setattr(processor_module, "write_yaml", write_yaml)
 
-    assert processor._refresh_to_dict(project) == {"name": "project"}
+    processor.export_project_entity(project)
 
     processor.refresh_project_entity.assert_called_once_with(project)
+    write_yaml.assert_called_once_with(tmp_path / "projects-project.yaml", {"name": "project"})

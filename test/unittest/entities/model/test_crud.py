@@ -131,14 +131,11 @@ def test_new_model_delegates_to_context_processor(monkeypatch) -> None:
 def test_log_base_model_builds_payload_for_local_source(monkeypatch, tmp_path) -> None:
     source = tmp_path / "model.bin"
     source.write_bytes(b"model")
-    captured = {}
     model = Mock(spec=Model)
-
-    def log_material_entity(**kwargs):
-        captured.update(kwargs)
-        return model
-
-    monkeypatch.setattr(ContextEntityMaterialProcessor, "log_material_entity", staticmethod(log_material_entity))
+    create_entity = Mock(return_value=model)
+    upload = Mock(return_value=model)
+    monkeypatch.setattr(ContextEntityMaterialProcessor, "create_material_entity", create_entity)
+    monkeypatch.setattr(ContextEntityMaterialProcessor, "upload_material", upload)
 
     result = base_crud.log_base_model(
         project="my-project",
@@ -151,20 +148,20 @@ def test_log_base_model_builds_payload_for_local_source(monkeypatch, tmp_path) -
     )
 
     assert result is model
-    assert captured == {
-        "source": str(source),
-        "project": "my-project",
-        "name": "model",
-        "kind": "custom-model",
-        "drop_existing": False,
-        "entity_type": EntityTypes.MODEL.value,
-        "version": None,
-        "description": None,
-        "labels": None,
-        "algorithm": "resnet",
-        "format": "bin",
-        "path": "s3://bucket/model.bin",
-    }
+    create_entity.assert_called_once_with(
+        EntityTypes.MODEL.value,
+        False,
+        project="my-project",
+        name="model",
+        kind="custom-model",
+        path="s3://bucket/model.bin",
+        version=None,
+        description=None,
+        labels=None,
+        algorithm="resnet",
+        format="bin",
+    )
+    upload.assert_called_once_with(model, str(source), False)
 
 
 @pytest.mark.parametrize(

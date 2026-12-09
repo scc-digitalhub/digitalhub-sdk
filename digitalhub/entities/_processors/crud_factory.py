@@ -8,8 +8,11 @@ import builtins
 import typing
 from typing import Any, Generic, TypeVar
 
+from digitalhub.context.api import get_default_store
 from digitalhub.entities._commons.enums import State
-from digitalhub.entities._commons.utils import build_log_name_from_source, ensure_instance
+from digitalhub.entities._commons.keys import is_valid_key
+from digitalhub.entities._commons.utils import build_log_name_from_source, build_log_path_from_source, ensure_instance
+from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._mixin.material.utils import build_register_name, build_sql_path, kind_warning
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
@@ -57,16 +60,15 @@ class ContextEntityCRUD(Generic[EntityT]):
         project: str | None = None,
         entity_id: str | None = None,
     ) -> EntityT:
-        processor = ContextEntityCRUDProcessor()
-        reader = processor.read_unversioned_entity if self.unversioned else processor.read_context_entity
-        read_kwargs = {
-            "identifier": identifier,
-            "entity_type": self.entity_type,
-            "project": project,
-        }
-        if not self.unversioned or entity_id is not None:
-            read_kwargs["entity_id"] = entity_id
-        return ensure_instance(reader(**read_kwargs), self.entity_class)
+        if self.unversioned and not is_valid_key(identifier):
+            entity_id = identifier
+        entity = ContextEntityCRUDProcessor().read_context_entity(
+            identifier=identifier,
+            entity_type=self.entity_type,
+            project=project,
+            entity_id=entity_id,
+        )
+        return ensure_instance(entity, self.entity_class)
 
     # In the class body ``list`` is the method below: annotations use the builtin.
     def get_versions(self, identifier: str, project: str | None = None) -> builtins.list[EntityT]:
@@ -142,33 +144,30 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
         **kwargs: Any,
     ) -> EntityT:
         kwargs = {key: value for key, value in kwargs.items() if value is not None}
+        keep_dir_structure = kwargs.pop("keep_dir_structure", False)
         eval_local_source(source)
         if name is None:
             name = build_log_name_from_source(source)
+        if path is None:
+            default_store = get_default_store(project)
+            kwargs["uuid"] = build_uuid(kwargs.get("uuid"))
+            path = build_log_path_from_source(
+                project, self.entity_type, name, kwargs["uuid"], source, default_store=default_store
+            )
         processor = ContextEntityMaterialProcessor()
-        kwargs = processor.build_log_kwargs(
-            project,
-            name,
-            entity_type=self.entity_type,
-            source=source,
+        entity = processor.create_material_entity(
+            self.entity_type,
+            drop_existing,
+            project=project,
+            name=name,
+            kind=kind,
             path=path,
+            version=version,
+            description=description,
+            labels=labels,
             **kwargs,
         )
-        return ensure_instance(
-            processor.log_material_entity(
-                source=source,
-                project=project,
-                name=name,
-                kind=kind,
-                drop_existing=drop_existing,
-                entity_type=self.entity_type,
-                version=version,
-                description=description,
-                labels=labels,
-                **kwargs,
-            ),
-            self.entity_class,
-        )
+        return ensure_instance(processor.upload_material(entity, source, keep_dir_structure), self.entity_class)
 
     def register(
         self,

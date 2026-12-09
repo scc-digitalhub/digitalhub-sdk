@@ -18,12 +18,7 @@ def test_unshare_finds_user_after_first_acl_entry(monkeypatch) -> None:
     ]
     monkeypatch.setattr(special_ops_module, "resolve_client", Mock(return_value=client))
 
-    ProjectProcessor().share_project_entity(
-        entity_type="project",
-        entity_name="example",
-        user="bob",
-        unshare=True,
-    )
+    ProjectProcessor().share_project_entity("example", "bob", unshare=True)
 
     client.get.assert_called_once_with("/api/v1/projects/example/share")
     client.delete.assert_called_once_with("/api/v1/projects/example/share", params={"user": "bob", "id": "bob-id"})
@@ -33,12 +28,7 @@ def test_share_creates_access_with_built_parameters(monkeypatch) -> None:
     client = Mock()
     monkeypatch.setattr(special_ops_module, "resolve_client", Mock(return_value=client))
 
-    result = ProjectProcessor().share_project_entity(
-        entity_type="project",
-        entity_name="example",
-        user="alice",
-        role="reader",
-    )
+    result = ProjectProcessor().share_project_entity("example", "alice", role="reader")
 
     assert result is None
     client.post.assert_called_once_with(
@@ -52,9 +42,4 @@ def test_unshare_raises_when_user_has_no_access(monkeypatch) -> None:
     monkeypatch.setattr(special_ops_module, "resolve_client", Mock(return_value=client))
 
     with pytest.raises(ValueError, match="User 'bob' does not have access to project"):
-        ProjectProcessor().share_project_entity(
-            entity_type="project",
-            entity_name="example",
-            user="bob",
-            unshare=True,
-        )
+        ProjectProcessor().share_project_entity("example", "bob", unshare=True)

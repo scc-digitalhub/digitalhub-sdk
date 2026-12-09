@@ -45,12 +45,13 @@ def test_new_run_delegates_to_context_processor(monkeypatch) -> None:
     [
         (
             "get_run",
-            "read_unversioned_entity",
+            "read_context_entity",
             {"identifier": "run-id", "project": "my-project"},
             {
                 "identifier": "run-id",
                 "entity_type": EntityTypes.RUN.value,
                 "project": "my-project",
+                "entity_id": "run-id",
             },
         ),
         (

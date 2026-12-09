@@ -7,17 +7,16 @@ from __future__ import annotations
 import contextlib
 import typing
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 from warnings import warn
 
-from digitalhub.context.api import delete_context, register_project
+from digitalhub.context.api import delete_context, get_context, register_project
 from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._commons.keys import EntityKey
 from digitalhub.entities._commons.utils import ensure_instance
 from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
-from digitalhub.entities._processors.utils import get_context
 from digitalhub.entities.workflow._base.entity import Workflow
 from digitalhub.factory.entity import entity_factory
 from digitalhub.stores.api import resolve_client
@@ -34,6 +33,17 @@ if typing.TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+# Sections of the project spec that list entities, and the type of each.
+SECTIONS = {
+    "artifacts": EntityTypes.ARTIFACT.value,
+    "dataitems": EntityTypes.DATAITEM.value,
+    "models": EntityTypes.MODEL.value,
+    "functions": EntityTypes.FUNCTION.value,
+    "workflows": EntityTypes.WORKFLOW.value,
+}
+# Executables are imported and loaded with their tasks.
+EXECUTABLE_TYPES = (EntityTypes.FUNCTION.value, EntityTypes.WORKFLOW.value)
+
 
 def _as_project(entity: BaseEntity) -> Project:
     """
@@ -49,24 +59,6 @@ def _as_project(entity: BaseEntity) -> Project:
 
 class ProjectProcessor:
     """Backend operations of projects: CRUD, import/export, sharing and search of their entities."""
-
-    # Sections of the project spec that list entities, and the type of each.
-    _CONTEXT_ENTITY_SECTIONS = (
-        f"{EntityTypes.ARTIFACT.value}s",
-        f"{EntityTypes.DATAITEM.value}s",
-        f"{EntityTypes.MODEL.value}s",
-    )
-    _EXECUTABLE_ENTITY_SECTIONS = (
-        f"{EntityTypes.FUNCTION.value}s",
-        f"{EntityTypes.WORKFLOW.value}s",
-    )
-    _ENTITY_SECTION_TO_TYPE: ClassVar[dict[str, str]] = {
-        "artifacts": EntityTypes.ARTIFACT.value,
-        "dataitems": EntityTypes.DATAITEM.value,
-        "models": EntityTypes.MODEL.value,
-        "functions": EntityTypes.FUNCTION.value,
-        "workflows": EntityTypes.WORKFLOW.value,
-    }
 
     def __init__(self, crud_processor: ContextEntityCRUDProcessor | None = None) -> None:
         self.crud_processor = ContextEntityCRUDProcessor() if crud_processor is None else crud_processor
@@ -94,33 +86,32 @@ class ProjectProcessor:
         """Build a project from parameters, then create it."""
         return self.create_project_entity(_as_project(entity_factory.build_entity_from_params(**kwargs)))
 
-    def read_project_entity(self, entity_type: str, entity_name: str) -> Project:
+    def read_project_entity(self, name: str) -> Project:
         """Read a project from the backend and register its context."""
-        stored = resolve_client().get(base_path(entity_type, entity_name))
+        stored = resolve_client().get(base_path(EntityTypes.PROJECT.value, name))
         return self._registered(stored)
 
     def refresh_project_entity(self, project: Project) -> Project:
         """Update ``project`` with the backend state."""
-        project._update_attributes(self.read_project_entity(project.ENTITY_TYPE, project.name))
+        project._update_attributes(self.read_project_entity(project.name))
         return project
 
-    def list_project_entities(self, entity_type: str) -> list[Project]:
+    def list_project_entities(self) -> list[Project]:
         """List the projects; listing registers no context."""
-        stored = resolve_client().list(base_path(entity_type))
+        stored = resolve_client().list(base_path(EntityTypes.PROJECT.value))
         return [_as_project(entity_factory.build_entity_from_dict(obj)) for obj in stored]
 
-    def import_project_entity(self, file: str, **kwargs) -> Project:
+    def import_project_entity(self, file: str, reset_id: bool = False) -> Project:
         obj: dict = read_yaml(file)
         obj["status"] = {}
         ent = _as_project(entity_factory.build_entity_from_dict(obj))
-        reset_id = kwargs.pop("reset_id", False)
 
         try:
             self.create_project_entity(ent)
         except EntityAlreadyExistsError:
             msg = f"Entity {ent.name} already exists."
             if reset_id:
-                self.read_project_entity(ent.ENTITY_TYPE, ent.name)
+                self.read_project_entity(ent.name)
                 self._import_entities(ent.name, obj, reset_id=reset_id)
                 warn(f"{msg} Other entities ids have been imported.")
                 return self.refresh_project_entity(ent)
@@ -148,52 +139,32 @@ class ProjectProcessor:
         Entities that are not embedded in the project are exported to their own
         files, and the project keeps a reference to each file.
         """
-        obj = self._export_not_embedded(self._refresh_to_dict(project))
+        with contextlib.suppress(BackendError):
+            self.refresh_project_entity(project)
+        obj = self._export_not_embedded(project.to_dict())
         root = Path(project.spec.source)
         root.mkdir(parents=True, exist_ok=True)
         pth = root / f"{project.ENTITY_TYPE}s-{project.name}.yaml"
         write_yaml(pth, obj)
         return str(pth)
 
-    def _refresh_to_dict(self, project: Project) -> dict:
-        """Return the project with the entities the backend lists, or as it is if the backend cannot be read."""
-        with contextlib.suppress(BackendError):
-            self.refresh_project_entity(project)
-        return project.to_dict()
-
     def _export_not_embedded(self, obj: dict) -> dict:
         """Export the entities that are not embedded and store a reference to their file."""
-        for entity_type in self._get_entity_types():
-            for idx, entity in enumerate(obj.get("spec", {}).get(entity_type, [])):
+        for section in SECTIONS:
+            for idx, entity in enumerate(obj.get("spec", {}).get(section, [])):
                 if not self._is_embedded(entity):
                     ent = self.crud_processor.read_context_entity(entity["key"])
                     # export() of the entity, not of the CRUD processor:
                     # executables write their source file too.
-                    obj["spec"][entity_type][idx]["metadata"]["ref"] = ent.export()
+                    obj["spec"][section][idx]["metadata"]["ref"] = ent.export()
         return obj
 
     def _import_entities(self, project: str, obj: dict, reset_id: bool = False) -> None:
         """Create in ``project`` the entities listed in a project file."""
-        for entity_type in self._get_entity_types():
-            for entity in obj.get("spec", {}).get(entity_type, []):
-                embedded = self._is_embedded(entity)
+        for section, entity_type in SECTIONS.items():
+            for entity in obj.get("spec", {}).get(section, []):
                 ref = entity["metadata"].get("ref")
-
-                # Not embedded: import the entity from its own file.
-                if not embedded and ref is not None:
-                    if has_local_scheme(ref):
-                        try:
-                            if entity_type in self._CONTEXT_ENTITY_SECTIONS:
-                                self.crud_processor.import_context_entity(file=ref, reset_id=reset_id, context=project)
-                            elif entity_type in self._EXECUTABLE_ENTITY_SECTIONS:
-                                ContextEntityExecutableProcessor(self.crud_processor).import_executable_entity(
-                                    file=ref, reset_id=reset_id, context=project
-                                )
-                        except FileNotFoundError:
-                            raise EntityError(f"File not found: {ref}.")
-
-                # Embedded: create it from the project file.
-                elif embedded:
+                if self._is_embedded(entity):
                     # The embedded field may be missing from the metadata.
                     if entity["metadata"].get("embedded") is None:
                         entity["metadata"]["embedded"] = True
@@ -204,24 +175,33 @@ class ProjectProcessor:
                         entity["metadata"]["version"] = new_id
 
                     try:
-                        entity_type_name = self._ENTITY_SECTION_TO_TYPE[entity_type]
                         self.crud_processor.create_context_entity(
-                            entity_factory.build_entity_from_dict(entity, entity_type=entity_type_name)
+                            entity_factory.build_entity_from_dict(entity, entity_type=entity_type)
                         )
                     except EntityAlreadyExistsError:
                         pass
+                elif ref is not None and has_local_scheme(ref):
+                    try:
+                        if entity_type in EXECUTABLE_TYPES:
+                            ContextEntityExecutableProcessor(self.crud_processor).import_executable_entity(
+                                file=ref, reset_id=reset_id, context=project
+                            )
+                        else:
+                            self.crud_processor.import_context_entity(file=ref, reset_id=reset_id, context=project)
+                    except FileNotFoundError:
+                        raise EntityError(f"File not found: {ref}.")
 
     def _load_entities(self, obj: dict) -> None:
         """Create or update the entities that a project file references by file."""
-        for entity_type in self._get_entity_types():
-            for entity in obj.get("spec", {}).get(entity_type, []):
+        for section, entity_type in SECTIONS.items():
+            for entity in obj.get("spec", {}).get(section, []):
                 ref = entity["metadata"].get("ref")
                 if not self._is_embedded(entity) and ref is not None and has_local_scheme(ref):
                     try:
-                        if entity_type in self._CONTEXT_ENTITY_SECTIONS:
-                            self.crud_processor.load_context_entity(ref)
-                        elif entity_type in self._EXECUTABLE_ENTITY_SECTIONS:
+                        if entity_type in EXECUTABLE_TYPES:
                             ContextEntityExecutableProcessor(self.crud_processor).load_executable_entity(ref)
+                        else:
+                            self.crud_processor.load_context_entity(ref)
                     except FileNotFoundError:
                         raise EntityError(f"File not found: {ref}.")
 
@@ -233,29 +213,19 @@ class ProjectProcessor:
         no_spec = entity.get("spec", None) is None
         return metadata_embedded or not (no_status and no_spec)
 
-    def _get_entity_types(self) -> list[str]:
-        """Sections of the project spec that list entities."""
-        return [*self._CONTEXT_ENTITY_SECTIONS, *self._EXECUTABLE_ENTITY_SECTIONS]
-
     def update_project_entity(self, project: Project) -> Project:
         """Update ``project`` in the backend, register its context and update it with the stored state."""
         stored = resolve_client().put(base_path(project.ENTITY_TYPE, project.name), payload=project.to_dict())
         project._update_attributes(self._registered(stored))
         return project
 
-    def delete_project_entity(
-        self,
-        entity_type: str,
-        entity_name: str,
-        cascade: bool = True,
-        clean_context: bool = True,
-    ) -> dict:
+    def delete_project_entity(self, name: str, cascade: bool = True, clean_context: bool = True) -> dict:
         """Delete a project; its context is removed only after the backend deleted it."""
         response = resolve_client().delete(
-            base_path(entity_type, entity_name), params={"cascade": str(cascade).lower()}
+            base_path(EntityTypes.PROJECT.value, name), params={"cascade": str(cascade).lower()}
         )
         if clean_context:
-            delete_context(entity_name)
+            delete_context(name)
         return response
 
     def get_project_workflow(self, project: Project, workflow: str | None = None) -> Workflow:
@@ -272,16 +242,9 @@ class ProjectProcessor:
                 )
         raise EntityError(f"Workflow {workflow} not found.")
 
-    def share_project_entity(
-        self,
-        entity_type: str,
-        entity_name: str,
-        user: str,
-        unshare: bool = False,
-        role: str | None = None,
-    ) -> None:
+    def share_project_entity(self, name: str, user: str, unshare: bool = False, role: str | None = None) -> None:
         client = resolve_client()
-        path = f"{base_path(entity_type, entity_name)}/share"
+        path = f"{base_path(EntityTypes.PROJECT.value, name)}/share"
         if unshare:
             for u in client.get(path):
                 if u["user"] == user:
@@ -291,34 +254,10 @@ class ProjectProcessor:
         params = {"user": user} if role is None else {"user": user, "role": role}
         client.post(path, payload={}, params=params)
 
-    def search_entity(
-        self,
-        project: str,
-        query: str | None = None,
-        entity_types: list[str] | None = None,
-        name: str | None = None,
-        kind: str | None = None,
-        created: str | None = None,
-        updated: str | None = None,
-        description: str | None = None,
-        labels: list[str] | None = None,
-        **kwargs,
-    ) -> tuple[list[ContextEntity], list[dict]]:
+    def search_entity(self, project: str, **filters) -> tuple[list[ContextEntity], list[dict]]:
+        """Search the entities of ``project`` with the filters of ``search_params()``; also returns the dead ones."""
         context = get_context(project)
-        entities = context.client.list(
-            search_path(context.name),
-            params=search_params(
-                query=query,
-                entity_types=entity_types,
-                name=name,
-                kind=kind,
-                created=created,
-                updated=updated,
-                description=description,
-                labels=labels,
-                **kwargs,
-            ),
-        )
+        entities = context.client.list(search_path(context.name), params=search_params(**filters))
         living_entities = []
         dead_entities = []
         for entity in entities:

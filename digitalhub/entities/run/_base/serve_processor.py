@@ -9,10 +9,10 @@ from typing import Protocol
 
 import requests
 
+from digitalhub.context.api import get_context
 from digitalhub.entities._commons.keys import EntityRef
 from digitalhub.entities._mixin.executable.enums import ExecutableActions
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
-from digitalhub.entities._processors.utils import get_context
 from digitalhub.entities.run._base.polling import finished, wait_until
 from digitalhub.factory.entity import entity_factory
 from digitalhub.utils.exceptions import BuilderError, EntityError

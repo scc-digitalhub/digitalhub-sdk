@@ -37,4 +37,4 @@ class Trigger(ContextEntity[TriggerSpec, Status], VersionedMixin):
         """
         Stop trigger.
         """
-        return ContextEntityControlProcessor().stop_entity(self.project, self.ENTITY_TYPE, self.id)
+        return ContextEntityControlProcessor().stop_entity(self)

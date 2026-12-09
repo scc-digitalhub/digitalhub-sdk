@@ -29,6 +29,14 @@ class MaterialEntityForTest(MaterialMixin):
         self.refresh = Mock()
 
 
+def _context(monkeypatch, files_info: list[dict] | None = None) -> SimpleNamespace:
+    """Fake project context of the material processor, whose files API lists ``files_info``."""
+    context = SimpleNamespace(name="my-project", root=Path("/context"), client=Mock())
+    context.client.list.return_value = files_info
+    monkeypatch.setattr(context_material, "get_context", Mock(return_value=context))
+    return context
+
+
 def _configure_material_upload(monkeypatch, store) -> None:
     monkeypatch.setattr(context_material, "get_store", Mock(return_value=store))
 
@@ -132,19 +140,15 @@ def test_upload_stores_large_file_metadata_in_backend(monkeypatch) -> None:
     store = Mock()
     store.upload.return_value = [file_info["path"] for file_info in files_info]
     store.get_file_info.return_value = files_info
-    update_files_info = Mock()
     _configure_material_upload(monkeypatch, store)
-    monkeypatch.setattr(ContextEntityMaterialProcessor, "update_files_info", update_files_info)
+    context = _context(monkeypatch)
 
     entity.upload("/source")
 
     assert entity.status.state == "READY"
     assert entity.status.files == []
-    update_files_info.assert_called_once_with(
-        "my-project",
-        "artifact",
-        "entity-id",
-        files_info,
+    context.client.put.assert_called_once_with(
+        "/api/v1/-/my-project/artifacts/entity-id/files/info", payload=files_info
     )
 
 
@@ -240,69 +244,33 @@ def test_upload_delegates_to_material_processor(monkeypatch) -> None:
     )
 
 
-def test_log_material_entity_uses_shared_upload_transaction(monkeypatch) -> None:
+def test_track_upload_runs_the_upload_between_uploading_and_ready() -> None:
     processor = context_material.ContextEntityMaterialProcessor(Mock())
-    entity = SimpleNamespace(
-        spec=SimpleNamespace(path="store://material"),
-        status=SimpleNamespace(state=None, message=None, files=None),
-        project="my-project",
-        ENTITY_TYPE="artifact",
-        id="entity-id",
-        update=Mock(),
-    )
-    store = Mock()
-    store.upload.return_value = ["file.txt"]
-    store.get_file_info.return_value = [{"path": "file.txt"}]
-    monkeypatch.setattr(context_material, "get_store", Mock(return_value=store))
-    monkeypatch.setattr(processor, "create_material_entity", Mock(return_value=entity))
-    uploaded_states = []
+    entity = SimpleNamespace(status=SimpleNamespace(state=None, message="old"))
+    steps = []
+    processor.crud_processor.update_context_entity.side_effect = lambda obj: steps.append(obj.status.state)
 
-    def update_material_entity(upload_entity):
-        uploaded_states.append(upload_entity.status.state)
-        return upload_entity
-
-    monkeypatch.setattr(processor.crud_processor, "update_context_entity", update_material_entity)
-
-    result = processor.log_material_entity(
-        source="/source",
-        keep_dir_structure=True,
-    )
+    result = processor.track_upload(entity, lambda: steps.append("upload"))
 
     assert result is entity
-    processor.create_material_entity.assert_called_once_with()
-    assert uploaded_states == ["UPLOADING", "READY"]
-    store.upload.assert_called_once_with(
-        "/source",
-        "store://material",
-        keep_dir_structure=True,
-    )
-    assert entity.status.files == [{"path": "file.txt"}]
+    assert steps == ["UPLOADING", "upload", "READY"]
+    assert entity.status.message is None
 
 
 def test_files_reads_backend_info_and_falls_back_to_status(monkeypatch) -> None:
     entity = MaterialEntityForTest()
     entity.spec = SimpleNamespace(path="store://material")
     entity.status.files = [{"path": "status.txt"}]
-    read_files_info = Mock(return_value=[{"path": "backend.txt"}])
-    monkeypatch.setattr(ContextEntityMaterialProcessor, "read_files_info", read_files_info)
-    monkeypatch.setattr(
-        context_material,
-        "get_context",
-        Mock(return_value=SimpleNamespace(root=Path("/context"))),
-    )
+    context = _context(monkeypatch, [{"path": "backend.txt"}])
 
     backend_files = entity.files
     assert backend_files[0].path == "backend.txt"
     assert backend_files[0].name is None
     assert entity.status.files == [{"path": "status.txt"}]
-    read_files_info.assert_called_once_with(
-        project="my-project",
-        entity_type="artifact",
-        entity_id="entity-id",
-    )
+    context.client.list.assert_called_once_with("/api/v1/-/my-project/artifacts/entity-id/files/info")
 
-    read_files_info.reset_mock()
-    read_files_info.side_effect = BackendError("backend unavailable")
+    context.client.list.reset_mock()
+    context.client.list.side_effect = BackendError("backend unavailable")
 
     status_files = entity.files
     assert status_files[0].path == "status.txt"
@@ -340,16 +308,7 @@ def test_material_file_download_uses_material_path_and_destination(
     entity = MaterialEntityForTest()
     entity.spec = SimpleNamespace(path=material_path)
     entity.status.files = [{"path": "status.txt"}]
-    monkeypatch.setattr(
-        ContextEntityMaterialProcessor,
-        "read_files_info",
-        Mock(return_value=[{"path": file_path}]),
-    )
-    monkeypatch.setattr(
-        context_material,
-        "get_context",
-        Mock(return_value=SimpleNamespace(root=Path("/context"))),
-    )
+    _context(monkeypatch, [{"path": file_path}])
     store = Mock()
     store.download.return_value = "/downloaded/file.txt"
     get_store = Mock(return_value=store)
@@ -370,16 +329,7 @@ def test_material_file_as_file_downloads_and_cleans_up(monkeypatch) -> None:
     entity = MaterialEntityForTest()
     entity.spec = SimpleNamespace(path="s3://bucket/material/")
     entity.status.files = [{"path": "status.txt"}]
-    monkeypatch.setattr(
-        ContextEntityMaterialProcessor,
-        "read_files_info",
-        Mock(return_value=[{"path": "nested/file.txt"}]),
-    )
-    monkeypatch.setattr(
-        context_material,
-        "get_context",
-        Mock(return_value=SimpleNamespace(root=Path("/context"))),
-    )
+    _context(monkeypatch, [{"path": "nested/file.txt"}])
     store = Mock()
     download_dirs = []
 

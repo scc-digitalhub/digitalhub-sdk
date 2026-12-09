@@ -134,16 +134,16 @@ def test_new_dataitem_delegates_to_context_processor(monkeypatch) -> None:
     )
 
 
-def test_log_base_dataitem_validates_source_and_builds_storage_kwargs(monkeypatch) -> None:
+def test_log_base_dataitem_validates_source_creates_and_uploads(monkeypatch) -> None:
     eval_source = Mock()
     build_name = Mock(return_value="inferred-data")
-    build_kwargs = Mock(return_value={"path": "s3://bucket/data.csv", "format": "csv"})
     entity = Mock(spec=Dataitem)
-    log_entity = Mock(return_value=entity)
+    create_entity = Mock(return_value=entity)
+    upload = Mock(return_value=entity)
     monkeypatch.setattr(crud_factory, "eval_local_source", eval_source)
     monkeypatch.setattr(crud_factory, "build_log_name_from_source", build_name)
-    monkeypatch.setattr(ContextEntityMaterialProcessor, "build_log_kwargs", build_kwargs)
-    monkeypatch.setattr(ContextEntityMaterialProcessor, "log_material_entity", log_entity)
+    monkeypatch.setattr(ContextEntityMaterialProcessor, "create_material_entity", create_entity)
+    monkeypatch.setattr(ContextEntityMaterialProcessor, "upload_material", upload)
 
     source = ["./data.csv"]
     result = base_crud.log_base_dataitem(
@@ -161,27 +161,19 @@ def test_log_base_dataitem_validates_source_and_builds_storage_kwargs(monkeypatc
     assert result is entity
     eval_source.assert_called_once_with(source)
     build_name.assert_called_once_with(source)
-    build_kwargs.assert_called_once_with(
-        "my-project",
-        "inferred-data",
-        entity_type=EntityTypes.DATAITEM.value,
-        source=source,
-        path="s3://bucket/data.csv",
-        format="csv",
-    )
-    log_entity.assert_called_once_with(
-        source=source,
+    create_entity.assert_called_once_with(
+        EntityTypes.DATAITEM.value,
+        True,
         project="my-project",
         name="inferred-data",
         kind="custom-dataitem",
-        drop_existing=True,
-        entity_type=EntityTypes.DATAITEM.value,
+        path="s3://bucket/data.csv",
         version="1",
         description="A dataitem",
         labels=["raw"],
-        path="s3://bucket/data.csv",
         format="csv",
     )
+    upload.assert_called_once_with(entity, source, False)
 
 
 def test_log_dataitem_warns_and_delegates_to_base(monkeypatch) -> None:
@@ -291,8 +283,10 @@ def test_log_dataitem_specialized_delegates_to_implementation(crud_module, log_n
         return
 
     entity = Mock(spec=Dataitem)
-    log_entity = Mock(return_value=entity)
-    monkeypatch.setattr(ContextEntityMaterialProcessor, "log_material_entity", log_entity)
+    create_entity = Mock(return_value=entity)
+    upload = Mock(return_value=entity)
+    monkeypatch.setattr(ContextEntityMaterialProcessor, "create_material_entity", create_entity)
+    monkeypatch.setattr(ContextEntityMaterialProcessor, "upload_material", upload)
     monkeypatch.setattr(crud_module, "read_data_sample", Mock(return_value=object()))
     monkeypatch.setattr(crud_module, "process_data_kwargs", Mock(return_value={}))
     monkeypatch.setattr(crud_module, "post_process", Mock(return_value="dataitem"))
@@ -300,16 +294,16 @@ def test_log_dataitem_specialized_delegates_to_implementation(crud_module, log_n
     result = getattr(crud_module, log_name)(project="my-project", source="data.csv", name="data")
 
     assert result == "dataitem"
-    log_entity.assert_called_once_with(
-        source="data.csv",
+    create_entity.assert_called_once_with(
+        EntityTypes.DATAITEM.value,
+        False,
         project="my-project",
         name="data",
         kind=kind,
-        entity_type=EntityTypes.DATAITEM.value,
-        drop_existing=False,
         description=None,
         labels=None,
     )
+    upload.assert_called_once_with(entity, "data.csv", False)
 
 
 def test_update_dataitem_updates_the_passed_entity(monkeypatch) -> None:

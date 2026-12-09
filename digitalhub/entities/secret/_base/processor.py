@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.entities._processors.utils import get_context
+from digitalhub.context.api import get_context
 from digitalhub.stores.client.paths import context_path
 
 if typing.TYPE_CHECKING:

@@ -10,94 +10,52 @@ import digitalhub.entities._processors.utils as processor_utils
 from digitalhub.utils.exceptions import EntityError
 
 
-def test_parse_identifier_parses_versioned_key() -> None:
-    assert processor_utils.parse_identifier("store://project/function/python/pipeline:function-id") == (
-        "project",
-        "function",
-        "python",
-        "pipeline",
-        "function-id",
-    )
-
-
-def test_parse_identifier_parses_unversioned_key() -> None:
-    assert processor_utils.parse_identifier("store://project/task/python+job/task-id") == (
-        "project",
-        "task",
-        "python+job",
-        None,
-        "task-id",
-    )
-
-
-def test_parse_identifier_parses_versioned_key_without_id() -> None:
-    assert processor_utils.parse_identifier("store://project/function/python/pipeline") == (
-        "project",
-        "function",
-        "python",
-        "pipeline",
-        None,
-    )
-
-
-def test_parse_identifier_preserves_colons_in_id() -> None:
-    assert processor_utils.parse_identifier("store://project/function/python/pipeline:id:revision") == (
-        "project",
-        "function",
-        "python",
-        "pipeline",
-        "id:revision",
-    )
-
-
-def test_parse_identifier_parses_log_key_as_unversioned() -> None:
-    assert processor_utils.parse_identifier("store://project/log/log/log-id") == (
-        "project",
-        "log",
-        "log",
-        None,
-        "log-id",
-    )
-
-
-def test_parse_identifier_uses_explicit_components_for_simple_identifier() -> None:
-    assert processor_utils.parse_identifier(
-        "pipeline",
-        project="project",
-        entity_type="function",
-        entity_kind="python",
-        entity_id="function-id",
-    ) == ("project", "function", "python", "pipeline", "function-id")
-
-
-def test_parse_identifier_requires_project_and_entity_type_for_simple_identifier() -> None:
-    with pytest.raises(ValueError, match="Project and entity type must be specified"):
-        processor_utils.parse_identifier("pipeline")
+@pytest.fixture
+def get_context(monkeypatch) -> Mock:
+    get_context = Mock(side_effect=lambda project: f"context:{project}")
+    monkeypatch.setattr(processor_utils, "get_context", get_context)
+    return get_context
 
 
 @pytest.mark.parametrize(
-    ("identifier", "project", "expected_project"),
+    ("key", "expected"),
     [
-        ("pipeline", "explicit-project", "explicit-project"),
-        ("store://key-project/function/python/pipeline:function-id", None, "key-project"),
+        (
+            "store://project/function/python/pipeline:function-id",
+            ("context:project", "function", "pipeline", "function-id"),
+        ),
+        ("store://project/task/python+job/task-id", ("context:project", "task", None, "task-id")),
+        ("store://project/function/python/pipeline", ("context:project", "function", "pipeline", None)),
+        (
+            "store://project/function/python/pipeline:id:revision",
+            ("context:project", "function", "pipeline", "id:revision"),
+        ),
+        ("store://project/log/log/log-id", ("context:project", "log", None, "log-id")),
     ],
 )
-def test_get_context_from_identifier_resolves_project(
-    identifier: str,
-    project: str | None,
-    expected_project: str,
-    monkeypatch,
-) -> None:
-    get_context = Mock(return_value="context")
-    monkeypatch.setattr(processor_utils, "get_context", get_context)
-
-    assert processor_utils.get_context_from_identifier(identifier, project) == "context"
-    get_context.assert_called_once_with(expected_project)
+def test_resolve_identifier_reads_the_key(key: str, expected: tuple, get_context) -> None:
+    assert processor_utils.resolve_identifier(key) == expected
 
 
-def test_get_context_from_identifier_requires_project_for_simple_identifier() -> None:
+def test_resolve_identifier_uses_explicit_components_for_simple_identifier(get_context) -> None:
+    assert processor_utils.resolve_identifier(
+        "pipeline",
+        project="project",
+        entity_type="function",
+        entity_id="function-id",
+    ) == ("context:project", "function", "pipeline", "function-id")
+
+
+def test_resolve_identifier_requires_project_for_simple_identifier(get_context) -> None:
     with pytest.raises(EntityError, match="Specify project if you do not specify entity key"):
-        processor_utils.get_context_from_identifier("pipeline")
+        processor_utils.resolve_identifier("pipeline", entity_type="function")
+    get_context.assert_not_called()
+
+
+def test_resolve_identifier_requires_entity_type_for_simple_identifier(get_context) -> None:
+    with pytest.raises(ValueError, match="Project and entity type must be specified"):
+        processor_utils.resolve_identifier("pipeline", project="project")
+    get_context.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -107,32 +65,22 @@ def test_get_context_from_identifier_requires_project_for_simple_identifier() ->
         ("key-project", "workflow", "is of type 'function', not 'workflow'"),
     ],
 )
-def test_parse_identifier_rejects_a_key_that_contradicts_the_arguments(
-    project: str, entity_type: str, message: str
+def test_resolve_identifier_rejects_a_key_that_contradicts_the_arguments(
+    project: str, entity_type: str, message: str, get_context
 ) -> None:
     # The key used to win silently: delete_workflow(<key of a function>) deleted the function.
     with pytest.raises(ValueError, match=message):
-        processor_utils.parse_identifier(
+        processor_utils.resolve_identifier(
             "store://key-project/function/python/pipeline:function-id",
             project=project,
             entity_type=entity_type,
         )
+    get_context.assert_not_called()
 
 
-def test_parse_identifier_accepts_arguments_that_match_the_key() -> None:
-    assert processor_utils.parse_identifier(
+def test_resolve_identifier_accepts_arguments_that_match_the_key(get_context) -> None:
+    assert processor_utils.resolve_identifier(
         "store://key-project/function/python/pipeline:function-id",
         project="key-project",
         entity_type="function",
-    ) == ("key-project", "function", "python", "pipeline", "function-id")
-
-
-def test_get_context_from_identifier_rejects_a_key_of_another_project(monkeypatch) -> None:
-    get_context = Mock()
-    monkeypatch.setattr(processor_utils, "get_context", get_context)
-
-    with pytest.raises(ValueError, match="belongs to project 'key-project', not 'other-project'"):
-        processor_utils.get_context_from_identifier(
-            "store://key-project/function/python/pipeline:function-id", "other-project"
-        )
-    get_context.assert_not_called()
+    ) == ("context:key-project", "function", "pipeline", "function-id")

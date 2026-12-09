@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import typing
 
+from digitalhub.context.api import get_context
 from digitalhub.entities._commons.enums import EntityKinds, EntityTypes, State
 from digitalhub.entities._commons.keys import EntityRef
 from digitalhub.entities._commons.utils import ensure_instance
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
-from digitalhub.entities._processors.utils import get_context
 from digitalhub.entities.log._base.entity import Log
 from digitalhub.entities.run._base.polling import finished, wait_until
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
@@ -195,8 +195,10 @@ class RunProcessor:
 
     def get_task(self, run: Run) -> dict:
         """Read the task related to a run."""
-        return self.crud_processor.read_unversioned_entity(
-            EntityRef.parse(run.spec.task).id,
+        task_id = EntityRef.parse(run.spec.task).id
+        return self.crud_processor.read_context_entity(
+            task_id,
             entity_type=EntityTypes.TASK.value,
             project=run.project,
+            entity_id=task_id,
         ).to_dict()

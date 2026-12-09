@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
+from digitalhub.entities._commons.enums import EntityKinds
 from digitalhub.entities.project._base.processor import ProjectProcessor
 from digitalhub.entities.project.utils import setup_project
 from digitalhub.utils.exceptions import EntityNotExistsError
@@ -14,9 +14,6 @@ from digitalhub.utils.exceptions import EntityNotExistsError
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.context.entity import ContextEntity
     from digitalhub.entities.project._base.entity import Project
-
-
-ENTITY_TYPE = EntityTypes.PROJECT.value
 
 
 def new_project(
@@ -106,10 +103,7 @@ def get_project(
     project = dh.get_project("my-project")
     ```
     """
-    obj = ProjectProcessor().read_project_entity(
-        entity_type=ENTITY_TYPE,
-        entity_name=name,
-    )
+    obj = ProjectProcessor().read_project_entity(name)
     return setup_project(obj, setup_kwargs)
 
 
@@ -195,7 +189,7 @@ def list_projects() -> list[Project]:
     list[Project]
         Project entities in the backend.
     """
-    return ProjectProcessor().list_project_entities(ENTITY_TYPE)
+    return ProjectProcessor().list_project_entities()
 
 
 def get_or_create_project(
@@ -243,10 +237,7 @@ def get_or_create_project(
     ```
     """
     try:
-        obj = ProjectProcessor().read_project_entity(
-            entity_type=ENTITY_TYPE,
-            entity_name=name,
-        )
+        obj = ProjectProcessor().read_project_entity(name)
     except EntityNotExistsError:
         return new_project(
             name,
@@ -321,12 +312,7 @@ def delete_project(
     dh.delete_project("my-project")
     ```
     """
-    return ProjectProcessor().delete_project_entity(
-        entity_type=ENTITY_TYPE,
-        entity_name=name,
-        cascade=cascade,
-        clean_context=clean_context,
-    )
+    return ProjectProcessor().delete_project_entity(name, cascade=cascade, clean_context=clean_context)
 
 
 def search_entity(

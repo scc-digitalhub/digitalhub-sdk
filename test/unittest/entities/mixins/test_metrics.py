@@ -8,9 +8,18 @@ from unittest.mock import Mock
 import pytest
 
 import digitalhub.entities._mixin.metrics.metrics as metrics_utils
+import digitalhub.entities._processors.context.metrics as metrics_module
 from digitalhub.entities._mixin.metrics.mixin import MetricsMixin
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.metrics import ContextEntityMetricsProcessor
+
+
+def _backend(monkeypatch, metrics: dict) -> None:
+    """Fake backend metrics, read and written through the client of the processor."""
+    client = Mock()
+    client.get.side_effect = lambda path: metrics.copy()
+    client.put.side_effect = lambda path, payload: metrics.__setitem__(path.rsplit("/", 1)[1], payload)
+    monkeypatch.setattr(metrics_module, "get_context", Mock(return_value=SimpleNamespace(client=client)))
 
 
 def test_metrics_rechecks_backend_after_negative_lookup(monkeypatch) -> None:
@@ -21,7 +30,7 @@ def test_metrics_rechecks_backend_after_negative_lookup(monkeypatch) -> None:
     entity.status = SimpleNamespace(metrics=None)
     entity._init_metrics_state()
     read_metrics = Mock(return_value={})
-    monkeypatch.setattr(ContextEntityMetricsProcessor, "read_metrics", read_metrics)
+    monkeypatch.setattr(ContextEntityMetricsProcessor, "_read_metrics", read_metrics)
 
     assert entity.metrics == {}
 
@@ -76,16 +85,7 @@ def test_log_metric_initializes_status_and_updates_backend(monkeypatch) -> None:
     update_entity = Mock()
     monkeypatch.setattr(ContextEntityCRUDProcessor, "update_context_entity", update_entity)
     entity._init_metrics_state()
-    backend_metrics = {}
-
-    def read_metrics(**kwargs):
-        return backend_metrics.copy()
-
-    def update_metric(project, entity_type, entity_id, key, value):
-        backend_metrics[key] = value
-
-    monkeypatch.setattr(ContextEntityMetricsProcessor, "read_metrics", staticmethod(read_metrics))
-    monkeypatch.setattr(ContextEntityMetricsProcessor, "update_metric", staticmethod(update_metric))
+    _backend(monkeypatch, {})
 
     entity.log_metric("accuracy", 0.9)
 
@@ -102,16 +102,7 @@ def test_log_metric_appends_to_existing_backend_metric(monkeypatch) -> None:
     entity.id = "entity-id"
     entity.status = SimpleNamespace(metrics=None)
     entity._init_metrics_state()
-    backend_metrics = {"accuracy": [0.8]}
-
-    def read_metrics(**kwargs):
-        return backend_metrics.copy()
-
-    def update_metric(project, entity_type, entity_id, key, value):
-        backend_metrics[key] = value
-
-    monkeypatch.setattr(ContextEntityMetricsProcessor, "read_metrics", staticmethod(read_metrics))
-    monkeypatch.setattr(ContextEntityMetricsProcessor, "update_metric", staticmethod(update_metric))
+    _backend(monkeypatch, {"accuracy": [0.8]})
 
     entity.log_metric("accuracy", 0.9)
 

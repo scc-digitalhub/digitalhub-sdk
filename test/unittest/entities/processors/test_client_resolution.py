@@ -80,13 +80,13 @@ def test_operations_use_the_client_of_the_current_session(session, monkeypatch, 
     # while context entity operations kept using the old one.
     _registered_project(tmp_path)
 
-    ProjectProcessor().delete_project_entity("project", "demo", clean_context=False)
-    ContextEntityControlProcessor().stop_entity("demo", "run", "run-id")
+    ProjectProcessor().delete_project_entity("demo", clean_context=False)
+    ContextEntityControlProcessor().stop_entity(SimpleNamespace(project="demo", ENTITY_TYPE="run", id="run-id"))
 
     current = _install_session(monkeypatch)
 
-    ProjectProcessor().delete_project_entity("project", "demo", clean_context=False)
-    ContextEntityControlProcessor().stop_entity("demo", "run", "run-id")
+    ProjectProcessor().delete_project_entity("demo", clean_context=False)
+    ContextEntityControlProcessor().stop_entity(SimpleNamespace(project="demo", ENTITY_TYPE="run", id="run-id"))
 
     assert session._transport.send.call_count == 2
     assert current._transport.send.call_count == 2
