@@ -23,9 +23,16 @@ from digitalhub.utils.uri_utils import has_sql_scheme
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.context.entity import ContextEntity
+    from digitalhub.entities.artifact._base.entity import Artifact
+    from digitalhub.entities.dataitem._base.entity import Dataitem
+    from digitalhub.entities.function._base.entity import Function
+    from digitalhub.entities.model._base.entity import Model
+    from digitalhub.entities.workflow._base.entity import Workflow
 
 
 EntityT = TypeVar("EntityT", bound="ContextEntity")
+ExecutableEntityT = TypeVar("ExecutableEntityT", bound="Function | Workflow")
+MaterialEntityT = TypeVar("MaterialEntityT", bound="Artifact | Dataitem | Model")
 
 
 class ContextEntityCRUD(Generic[EntityT]):
@@ -41,12 +48,10 @@ class ContextEntityCRUD(Generic[EntityT]):
         entity_class: type[EntityT],
         *,
         unversioned: bool = False,
-        executable: bool = False,
     ) -> None:
         self.entity_class = entity_class
         self.entity_type = entity_class.ENTITY_TYPE
         self.unversioned = unversioned
-        self.executable = executable
 
     def create(self, **kwargs: Any) -> EntityT:
         return ensure_instance(
@@ -92,18 +97,11 @@ class ContextEntityCRUD(Generic[EntityT]):
         reset_id: bool = False,
         context: str | None = None,
     ) -> EntityT:
-        if self.executable:
-            entity = ContextEntityExecutableProcessor().import_executable_entity(file, key, reset_id, context)
-        else:
-            entity = ContextEntityCRUDProcessor().import_context_entity(file, key, reset_id, context)
+        entity = ContextEntityCRUDProcessor().import_context_entity(file, key, reset_id, context)
         return ensure_instance(entity, self.entity_class)
 
     def load(self, file: str) -> EntityT:
-        if self.executable:
-            entity = ContextEntityExecutableProcessor().load_executable_entity(file)
-        else:
-            entity = ContextEntityCRUDProcessor().load_context_entity(file)
-        return ensure_instance(entity, self.entity_class)
+        return ensure_instance(ContextEntityCRUDProcessor().load_context_entity(file), self.entity_class)
 
     def update(self, entity: EntityT) -> EntityT:
         return ContextEntityCRUDProcessor().update_context_entity(entity)
@@ -126,7 +124,25 @@ class ContextEntityCRUD(Generic[EntityT]):
         )
 
 
-class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
+class ExecutableEntityCRUD(ContextEntityCRUD[ExecutableEntityT]):
+    """Import and load of executables, which bring their tasks."""
+
+    def import_entity(
+        self,
+        file: str | None = None,
+        key: str | None = None,
+        reset_id: bool = False,
+        context: str | None = None,
+    ) -> ExecutableEntityT:
+        return ContextEntityExecutableProcessor().import_executable_entity(
+            self.entity_class, file, key, reset_id, context
+        )
+
+    def load(self, file: str) -> ExecutableEntityT:
+        return ContextEntityExecutableProcessor().load_executable_entity(self.entity_class, file)
+
+
+class MaterialEntityCRUD(ContextEntityCRUD[MaterialEntityT]):
     """Shared create, log, and register operations for material entities."""
 
     def log(
@@ -142,7 +158,7 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
         description: str | None = None,
         labels: list[str] | None = None,
         **kwargs: Any,
-    ) -> EntityT:
+    ) -> MaterialEntityT:
         kwargs = {key: value for key, value in kwargs.items() if value is not None}
         keep_dir_structure = kwargs.pop("keep_dir_structure", False)
         eval_local_source(source)
@@ -156,7 +172,7 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
             )
         processor = ContextEntityMaterialProcessor()
         entity = processor.create_material_entity(
-            self.entity_type,
+            self.entity_class,
             drop_existing,
             project=project,
             name=name,
@@ -167,7 +183,8 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
             labels=labels,
             **kwargs,
         )
-        return ensure_instance(processor.upload_material(entity, source, keep_dir_structure), self.entity_class)
+        processor.upload_material(entity, source, keep_dir_structure)
+        return entity
 
     def register(
         self,
@@ -183,7 +200,7 @@ class MaterialEntityCRUD(ContextEntityCRUD[EntityT]):
         embedded: bool = False,
         extensions: list[dict] | None = None,
         **kwargs: Any,
-    ) -> EntityT:
+    ) -> MaterialEntityT:
         kwargs = {key: value for key, value in kwargs.items() if value is not None}
         kind_warning(
             requested_kind=kwargs.pop("kind", None),

@@ -14,9 +14,9 @@ from typing import IO, Any
 from urllib.parse import urlparse
 
 import boto3
-import botocore.client  # pylint: disable=unused-import
 from boto3.exceptions import Boto3Error
 from boto3.s3.transfer import TransferConfig
+from botocore.client import BaseClient
 from botocore.exceptions import BotoCoreError, ClientError
 
 from digitalhub.stores.data._base.credentials import StoreCredentials
@@ -31,7 +31,7 @@ from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
 logger = get_logger(__name__)
 
 # Type aliases
-S3Client = type["botocore.client.S3"]
+S3Client = BaseClient
 
 MULTIPART_THRESHOLD = 100 * 1024 * 1024
 MAX_S3_ACCESS_RETRIES = 3

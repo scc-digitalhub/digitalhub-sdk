@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import digitalhub.entities.project._base.processor as processor_module
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
+from digitalhub.entities.function._base.entity import Function
 from digitalhub.entities.project._base.processor import ProjectProcessor
 
 
@@ -37,7 +38,7 @@ def test_import_entities_selects_processor_independently_of_entity_type_order(mo
     processor.crud_processor.import_context_entity.assert_called_once_with(
         file="local://artifact.yaml", reset_id=True, context="project"
     )
-    executable_import.assert_called_once_with(file="local://function.yaml", reset_id=True, context="project")
+    executable_import.assert_called_once_with(Function, file="local://function.yaml", reset_id=True, context="project")
 
 
 def test_import_embedded_entities_creates_them_with_singular_entity_types(monkeypatch) -> None:
@@ -77,7 +78,7 @@ def test_load_entities_selects_processor_independently_of_entity_type_order(monk
     processor._load_entities(_project_entities())
 
     processor.crud_processor.load_context_entity.assert_called_once_with("local://artifact.yaml")
-    executable_load.assert_called_once_with("local://function.yaml")
+    executable_load.assert_called_once_with(Function, "local://function.yaml")
 
 
 def _project(tmp_path, obj: dict) -> SimpleNamespace:

@@ -103,19 +103,19 @@ class CustomJsonEncoder(json.JSONEncoder):
     JSON encoder for dates, times and numpy values. Anything else becomes its string.
     """
 
-    def default(self, obj: Any) -> Any:
-        if isinstance(obj, (date, time)):
-            return obj.isoformat()
+    def default(self, o: Any) -> Any:
+        if isinstance(o, (date, time)):
+            return o.isoformat()
 
         import numpy as np
 
-        if isinstance(obj, np.integer):
-            return int(obj)
-        if isinstance(obj, np.floating):
-            return float(obj)
-        if isinstance(obj, np.ndarray):
-            return obj.tolist()
-        return str(obj)
+        if isinstance(o, np.integer):
+            return int(o)
+        if isinstance(o, np.floating):
+            return float(o)
+        if isinstance(o, np.ndarray):
+            return o.tolist()
+        return str(o)
 
 
 def dump_json(struct: Any) -> str:

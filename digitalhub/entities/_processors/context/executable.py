@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import typing
+from typing import TypeVar
 
 from digitalhub.entities._commons.enums import EntityTypes, Relationship
 from digitalhub.entities._commons.keys import EntityKey
@@ -24,6 +25,9 @@ from digitalhub.utils.io_utils import read_yaml_documents
 if typing.TYPE_CHECKING:
     from digitalhub.entities._mixin.executable.protocol import ExecutableProtocol
     from digitalhub.entities.run._base.entity import Run
+
+
+ExecutableT = TypeVar("ExecutableT", bound="ExecutableProtocol")
 
 
 class ContextEntityExecutableProcessor:
@@ -257,11 +261,12 @@ class ContextEntityExecutableProcessor:
 
     def import_executable_entity(
         self,
+        entity_class: type[ExecutableT],
         file: str | None = None,
         key: str | None = None,
         reset_id: bool = False,
         context: str | None = None,
-    ) -> ExecutableProtocol:
+    ) -> ExecutableT:
         # A file holds the executable followed by its tasks
         if file is not None and key is None:
             exec_dict, *tsk_dicts = read_yaml_documents(file)
@@ -278,7 +283,7 @@ class ContextEntityExecutableProcessor:
             context = exec_dict["project"]
 
         entity_type = EntityKey.parse(exec_dict["key"]).entity_type
-        obj: ExecutableProtocol = entity_factory.build_entity_from_dict(exec_dict, entity_type=entity_type)
+        obj = ensure_instance(entity_factory.build_entity_from_dict(exec_dict, entity_type=entity_type), entity_class)
 
         update_entity_identity(obj, context, build_uuid() if reset_id else None)
         self._upload_local_source(obj)
@@ -304,13 +309,14 @@ class ContextEntityExecutableProcessor:
 
     def load_executable_entity(
         self,
+        entity_class: type[ExecutableT],
         file: str,
-    ) -> ExecutableProtocol:
+    ) -> ExecutableT:
         # The executable followed by its tasks
         exec_dict, *tsk_dicts = read_yaml_documents(file)
 
         entity_type = EntityKey.parse(exec_dict["key"]).entity_type
-        obj: ExecutableProtocol = entity_factory.build_entity_from_dict(exec_dict, entity_type=entity_type)
+        obj = ensure_instance(entity_factory.build_entity_from_dict(exec_dict, entity_type=entity_type), entity_class)
         self._upload_local_source(obj)
 
         try:

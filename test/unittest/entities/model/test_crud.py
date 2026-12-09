@@ -133,7 +133,7 @@ def test_log_base_model_builds_payload_for_local_source(monkeypatch, tmp_path) -
     source.write_bytes(b"model")
     model = Mock(spec=Model)
     create_entity = Mock(return_value=model)
-    upload = Mock(return_value=model)
+    upload = Mock()
     monkeypatch.setattr(ContextEntityMaterialProcessor, "create_material_entity", create_entity)
     monkeypatch.setattr(ContextEntityMaterialProcessor, "upload_material", upload)
 
@@ -149,7 +149,7 @@ def test_log_base_model_builds_payload_for_local_source(monkeypatch, tmp_path) -
 
     assert result is model
     create_entity.assert_called_once_with(
-        EntityTypes.MODEL.value,
+        Model,
         False,
         project="my-project",
         name="model",

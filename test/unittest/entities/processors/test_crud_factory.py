@@ -18,7 +18,7 @@ def create_entity(monkeypatch) -> Mock:
     create_entity = Mock(return_value=entity)
     monkeypatch.setattr(crud_factory, "eval_local_source", Mock())
     monkeypatch.setattr(ContextEntityMaterialProcessor, "create_material_entity", create_entity)
-    monkeypatch.setattr(ContextEntityMaterialProcessor, "upload_material", Mock(return_value=entity))
+    monkeypatch.setattr(ContextEntityMaterialProcessor, "upload_material", Mock())
     return create_entity
 
 

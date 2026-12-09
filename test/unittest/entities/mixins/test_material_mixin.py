@@ -251,9 +251,8 @@ def test_track_upload_runs_the_upload_between_uploading_and_ready() -> None:
     steps = []
     processor.crud_processor.update_context_entity.side_effect = lambda obj: steps.append(obj.status.state)
 
-    result = processor.track_upload(entity, lambda: steps.append("upload"))
+    processor.track_upload(entity, lambda: steps.append("upload"))
 
-    assert result is entity
     assert steps == ["UPLOADING", "upload", "READY"]
     assert entity.status.message is None
 

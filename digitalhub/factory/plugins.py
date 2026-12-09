@@ -5,9 +5,8 @@
 from __future__ import annotations
 
 import typing
-from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from types import FunctionType
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.entity.builder import EntityBuilder
@@ -20,7 +19,7 @@ class CrudPlugin:
     Declaration for a public shortcut.
     """
 
-    function: Callable[..., Any]
+    function: FunctionType
     validate_entity_project: bool = False
     inject_context: bool = False
 

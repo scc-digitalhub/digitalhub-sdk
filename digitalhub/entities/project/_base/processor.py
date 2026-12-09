@@ -15,6 +15,7 @@ from digitalhub.entities._commons.utils import ensure_instance
 from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
+from digitalhub.entities.function._base.entity import Function
 from digitalhub.entities.workflow._base.entity import Workflow
 from digitalhub.factory.entity import entity_factory
 from digitalhub.stores.api import resolve_client
@@ -41,7 +42,7 @@ SECTIONS = {
     "workflows": EntityTypes.WORKFLOW.value,
 }
 # Executables are imported and loaded with their tasks.
-EXECUTABLE_TYPES = (EntityTypes.FUNCTION.value, EntityTypes.WORKFLOW.value)
+EXECUTABLE_CLASSES = {EntityTypes.FUNCTION.value: Function, EntityTypes.WORKFLOW.value: Workflow}
 # Metadata kept by the reference to an entity that is not embedded, as Core does.
 BASE_METADATA = ("project", "name", "description", "created", "updated", "labels")
 
@@ -188,9 +189,9 @@ class ProjectProcessor:
                         pass
                 elif ref is not None and has_local_scheme(ref):
                     try:
-                        if entity_type in EXECUTABLE_TYPES:
+                        if entity_type in EXECUTABLE_CLASSES:
                             ContextEntityExecutableProcessor(self.crud_processor).import_executable_entity(
-                                file=ref, reset_id=reset_id, context=project
+                                EXECUTABLE_CLASSES[entity_type], file=ref, reset_id=reset_id, context=project
                             )
                         else:
                             self.crud_processor.import_context_entity(file=ref, reset_id=reset_id, context=project)
@@ -204,8 +205,10 @@ class ProjectProcessor:
                 ref = entity["metadata"].get("ref")
                 if not self._is_embedded(entity) and ref is not None and has_local_scheme(ref):
                     try:
-                        if entity_type in EXECUTABLE_TYPES:
-                            ContextEntityExecutableProcessor(self.crud_processor).load_executable_entity(ref)
+                        if entity_type in EXECUTABLE_CLASSES:
+                            ContextEntityExecutableProcessor(self.crud_processor).load_executable_entity(
+                                EXECUTABLE_CLASSES[entity_type], ref
+                            )
                         else:
                             self.crud_processor.load_context_entity(ref)
                     except FileNotFoundError:

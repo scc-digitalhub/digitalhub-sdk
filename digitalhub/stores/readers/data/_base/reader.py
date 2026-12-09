@@ -45,7 +45,7 @@ class DataframeReader(ABC):
 
     @staticmethod
     @abstractmethod
-    def write_table(df: Any, *args, **kwargs) -> str:
+    def write_table(df: Any, table: str, engine: Any, schema: str | None = None, **kwargs) -> None:
         """
         Write DataFrame as table.
         """

@@ -18,6 +18,8 @@ from digitalhub.entities._processors import crud_factory
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
 from digitalhub.entities.dataitem._base.entity import Dataitem
+from digitalhub.entities.dataitem.croissant.entity import DataitemCroissant
+from digitalhub.entities.dataitem.table.entity import DataitemTable
 from digitalhub.stores.data.sql.store import SqlStore
 
 
@@ -64,14 +66,17 @@ def test_register_base_dataitem_passes_source_as_path(monkeypatch) -> None:
 
 
 @pytest.mark.parametrize(
-    ("crud_module", "register_name", "entity_kind"),
+    ("crud_module", "register_name", "entity_kind", "entity_class"),
     [
-        (table_crud, "register_table", EntityKinds.DATAITEM_TABLE.value),
-        (croissant_crud, "register_croissant", EntityKinds.DATAITEM_CROISSANT.value),
+        (table_crud, "register_table", EntityKinds.DATAITEM_TABLE.value, DataitemTable),
+        (croissant_crud, "register_croissant", EntityKinds.DATAITEM_CROISSANT.value, DataitemCroissant),
     ],
 )
-def test_register_dataitem_specialized_delegates_to_base(crud_module, register_name, entity_kind, monkeypatch) -> None:
-    register_base_dataitem = Mock(return_value="dataitem")
+def test_register_dataitem_specialized_delegates_to_base(
+    crud_module, register_name, entity_kind, entity_class, monkeypatch
+) -> None:
+    dataitem = Mock(spec=entity_class)
+    register_base_dataitem = Mock(return_value=dataitem)
     monkeypatch.setattr(crud_module, "register_base_dataitem", register_base_dataitem)
 
     result = getattr(crud_module, register_name)(
@@ -80,7 +85,7 @@ def test_register_dataitem_specialized_delegates_to_base(crud_module, register_n
         name="data",
     )
 
-    assert result == "dataitem"
+    assert result is dataitem
     expected_kwargs = {
         "project": "my-project",
         "source": "s3://my-bucket/data/data.csv",
@@ -139,7 +144,7 @@ def test_log_base_dataitem_validates_source_creates_and_uploads(monkeypatch) -> 
     build_name = Mock(return_value="inferred-data")
     entity = Mock(spec=Dataitem)
     create_entity = Mock(return_value=entity)
-    upload = Mock(return_value=entity)
+    upload = Mock()
     monkeypatch.setattr(crud_factory, "eval_local_source", eval_source)
     monkeypatch.setattr(crud_factory, "build_log_name_from_source", build_name)
     monkeypatch.setattr(ContextEntityMaterialProcessor, "create_material_entity", create_entity)
@@ -162,7 +167,7 @@ def test_log_base_dataitem_validates_source_creates_and_uploads(monkeypatch) -> 
     eval_source.assert_called_once_with(source)
     build_name.assert_called_once_with(source)
     create_entity.assert_called_once_with(
-        EntityTypes.DATAITEM.value,
+        Dataitem,
         True,
         project="my-project",
         name="inferred-data",
@@ -257,10 +262,8 @@ def test_log_table_from_sql_creates_the_entity_without_upload(monkeypatch) -> No
 def test_log_dataitem_specialized_delegates_to_implementation(crud_module, log_name, kind, monkeypatch) -> None:
     if log_name == "log_croissant":
         implementation = Mock(return_value="dataitem")
-        dataitem = SimpleNamespace(
-            metadata=SimpleNamespace(name=None, description=None, labels=None),
-            update=Mock(),
-        )
+        dataitem = Mock(spec=DataitemCroissant)
+        dataitem.metadata = SimpleNamespace(name=None, description=None, labels=None)
         implementation.return_value = dataitem
         build_kwargs = Mock(return_value={})
         monkeypatch.setattr(crud_module, "log_base_dataitem", implementation)
@@ -284,7 +287,7 @@ def test_log_dataitem_specialized_delegates_to_implementation(crud_module, log_n
 
     entity = Mock(spec=Dataitem)
     create_entity = Mock(return_value=entity)
-    upload = Mock(return_value=entity)
+    upload = Mock()
     monkeypatch.setattr(ContextEntityMaterialProcessor, "create_material_entity", create_entity)
     monkeypatch.setattr(ContextEntityMaterialProcessor, "upload_material", upload)
     monkeypatch.setattr(crud_module, "read_data_sample", Mock(return_value=object()))
@@ -295,7 +298,7 @@ def test_log_dataitem_specialized_delegates_to_implementation(crud_module, log_n
 
     assert result == "dataitem"
     create_entity.assert_called_once_with(
-        EntityTypes.DATAITEM.value,
+        DataitemTable,
         False,
         project="my-project",
         name="data",

@@ -4,10 +4,10 @@
 
 from __future__ import annotations
 
-from digitalhub.entities._processors.crud_factory import ContextEntityCRUD
+from digitalhub.entities._processors.crud_factory import ExecutableEntityCRUD
 from digitalhub.entities.workflow._base.entity import Workflow
 
-_crud = ContextEntityCRUD(Workflow, executable=True)
+_crud = ExecutableEntityCRUD(Workflow)
 
 
 def new_workflow(

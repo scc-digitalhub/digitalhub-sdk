@@ -12,12 +12,12 @@ from digitalhub.entities._commons.utils import build_log_path_from_filename, bui
 from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._mixin.material.utils import build_sql_path
 from digitalhub.stores.data.api import get_store
+from digitalhub.utils.exceptions import StoreError
 from digitalhub.utils.file_utils import eval_local_source
 from digitalhub.utils.uri_utils import has_sql_scheme
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities.dataitem.table.entity import DataitemTable
-    from digitalhub.stores.data.sql.store import SqlStore
     from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
 
 
@@ -104,7 +104,11 @@ def process_sql_kwargs(
         raise ValueError("With sql, the path can only name the table: sql://<table>.")
     kwargs["path"] = build_sql_path(project, path)
 
-    store: SqlStore = get_store("sql://", project)
+    from digitalhub.stores.data.sql.store import SqlStore
+
+    store = get_store("sql://", project)
+    if not isinstance(store, SqlStore):
+        raise StoreError(f"Expected a SQL store, got {type(store).__name__}.")
     schema, table = store.create_vector_table(kwargs["path"], sql)
     kwargs["schema"] = store.get_schema_from_table(table, schema)
 

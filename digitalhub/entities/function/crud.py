@@ -4,10 +4,10 @@
 
 from __future__ import annotations
 
-from digitalhub.entities._processors.crud_factory import ContextEntityCRUD
+from digitalhub.entities._processors.crud_factory import ExecutableEntityCRUD
 from digitalhub.entities.function._base.entity import Function
 
-_crud = ContextEntityCRUD(Function, executable=True)
+_crud = ExecutableEntityCRUD(Function)
 
 
 def new_function(

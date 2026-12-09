@@ -7,10 +7,11 @@ from __future__ import annotations
 import typing
 
 from digitalhub.context.api import get_default_store
-from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
-from digitalhub.entities._commons.utils import build_log_name_from_source
+from digitalhub.entities._commons.enums import EntityKinds
+from digitalhub.entities._commons.utils import build_log_name_from_source, ensure_instance
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
 from digitalhub.entities.dataitem._base.crud import register_base_dataitem
+from digitalhub.entities.dataitem.table.entity import DataitemTable
 from digitalhub.entities.dataitem.table.processor import DataitemTableProcessor
 from digitalhub.entities.dataitem.table.utils import (
     post_process,
@@ -22,7 +23,6 @@ from digitalhub.utils.enums import FileExtensions
 from digitalhub.utils.generic_utils import slugify_string
 
 if typing.TYPE_CHECKING:
-    from digitalhub.entities.dataitem.table.entity import DataitemTable
     from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
 
 
@@ -159,7 +159,7 @@ def log_table(
         keep_dir_structure = kwargs.pop("keep_dir_structure", False)
         processor = ContextEntityMaterialProcessor()
         obj = processor.create_material_entity(
-            EntityTypes.DATAITEM.value,
+            DataitemTable,
             drop_existing,
             project=project,
             name=name,
@@ -168,8 +168,8 @@ def log_table(
             labels=labels,
             **kwargs,
         )
-        obj = processor.upload_material(obj, source, keep_dir_structure)
-        return post_process(typing.cast("DataitemTable", obj), data)
+        processor.upload_material(obj, source, keep_dir_structure)
+        return post_process(obj, data)
 
     if data is not None:
         if name is None:
@@ -187,7 +187,7 @@ def log_table(
         )
         processor = ContextEntityMaterialProcessor()
         obj = processor.create_material_entity(
-            EntityTypes.DATAITEM.value,
+            DataitemTable,
             drop_existing,
             project=project,
             name=name,
@@ -196,10 +196,10 @@ def log_table(
             labels=labels,
             **kwargs,
         )
-        obj = processor.track_upload(
+        processor.track_upload(
             obj, lambda: DataitemTableProcessor().write_df(obj, data, extension=FileExtensions.PARQUET.value)
         )
-        return post_process(typing.cast("DataitemTable", obj), data)
+        return post_process(obj, data)
 
     if sql is not None:
         if name is None:
@@ -212,7 +212,7 @@ def log_table(
             **kwargs,
         )
         obj = ContextEntityMaterialProcessor().create_material_entity(
-            EntityTypes.DATAITEM.value,
+            DataitemTable,
             drop_existing,
             sql=sql,
             project=project,
@@ -222,7 +222,7 @@ def log_table(
             labels=labels,
             **kwargs,
         )
-        return typing.cast("DataitemTable", obj)
+        return obj
 
     raise ValueError("Either source, data, or sql must be provided.")
 
@@ -308,4 +308,4 @@ def register_table(
         schema=schema,
         **kwargs,
     )
-    return typing.cast("DataitemTable", dataitem)
+    return ensure_instance(dataitem, DataitemTable)

@@ -7,12 +7,13 @@ from __future__ import annotations
 import typing
 
 from digitalhub.stores.data.api import get_store
+from digitalhub.utils.exceptions import StoreError
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._mixin.material.protocol import MaterialProtocol
     from digitalhub.stores.data._base.store import Store
-    from digitalhub.stores.data.s3.store import S3Client, S3Store
-    from digitalhub.stores.data.sql.store import Engine, SqlStore
+    from digitalhub.stores.data.s3.store import S3Client
+    from digitalhub.stores.data.sql.store import Engine
 
 
 def get_store_by_entity(entity: MaterialProtocol) -> Store:
@@ -42,7 +43,11 @@ def get_s3_client() -> S3Client:
     S3Client
         A boto3 S3 client instance.
     """
-    store: S3Store = get_store("s3://")
+    from digitalhub.stores.data.s3.store import S3Store
+
+    store = get_store("s3://")
+    if not isinstance(store, S3Store):
+        raise StoreError(f"Expected an S3 store, got {type(store).__name__}.")
     return store.get_s3_client()
 
 
@@ -60,5 +65,9 @@ def get_sql_engine(schema: str | None = None) -> Engine:
     Engine
         A SQLAlchemy engine instance connected to the database.
     """
-    store: SqlStore = get_store("sql://")
+    from digitalhub.stores.data.sql.store import SqlStore
+
+    store = get_store("sql://")
+    if not isinstance(store, SqlStore):
+        raise StoreError(f"Expected a SQL store, got {type(store).__name__}.")
     return store.get_engine(schema=schema)

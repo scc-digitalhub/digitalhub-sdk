@@ -3,8 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
+from types import FunctionType
 
 from digitalhub.entities.artifact._base.crud import new_artifact
 from digitalhub.entities.artifact.artifact.crud import log_artifact, register_artifact
@@ -116,12 +115,12 @@ from digitalhub.factory.plugins import CrudPlugin
 # function never changes it. ``CrudPlugin(f)`` is bound to the project.
 
 
-def _update(function: Callable[..., Any]) -> CrudPlugin:
+def _update(function: FunctionType) -> CrudPlugin:
     """Bound to the project; the entity must belong to it."""
     return CrudPlugin(function, validate_entity_project=True)
 
 
-def _import(function: Callable[..., Any]) -> CrudPlugin:
+def _import(function: FunctionType) -> CrudPlugin:
     """Bound to the project; the project context replaces the target project."""
     return CrudPlugin(function, inject_context=True)
 

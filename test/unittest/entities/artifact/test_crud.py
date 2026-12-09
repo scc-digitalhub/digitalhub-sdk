@@ -206,7 +206,7 @@ def test_log_base_artifact_validates_source_creates_and_uploads(monkeypatch) -> 
     build_name = Mock(return_value="inferred-artifact")
     entity = Mock(spec=Artifact)
     create_entity = Mock(return_value=entity)
-    upload = Mock(return_value=entity)
+    upload = Mock()
     monkeypatch.setattr(crud_factory, "eval_local_source", eval_source)
     monkeypatch.setattr(crud_factory, "build_log_name_from_source", build_name)
     monkeypatch.setattr(ContextEntityMaterialProcessor, "create_material_entity", create_entity)
@@ -229,7 +229,7 @@ def test_log_base_artifact_validates_source_creates_and_uploads(monkeypatch) -> 
     eval_source.assert_called_once_with(source)
     build_name.assert_called_once_with(source)
     create_entity.assert_called_once_with(
-        EntityTypes.ARTIFACT.value,
+        Artifact,
         True,
         project="my-project",
         name="inferred-artifact",

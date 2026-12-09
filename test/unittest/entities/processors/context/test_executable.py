@@ -378,10 +378,10 @@ def test_import_executable_rejects_missing_or_ambiguous_source() -> None:
     processor = ContextEntityExecutableProcessor(Mock())
 
     with pytest.raises(ValueError, match="Provide key or file"):
-        processor.import_executable_entity()
+        processor.import_executable_entity(VersionedExecutable)
 
     with pytest.raises(ValueError, match="Provide key or file"):
-        processor.import_executable_entity(file="entity.yaml", key="entity-key")
+        processor.import_executable_entity(VersionedExecutable, file="entity.yaml", key="entity-key")
 
 
 def test_import_executable_reads_file_resets_id_and_imports_tasks(monkeypatch) -> None:
@@ -402,7 +402,7 @@ def test_import_executable_reads_file_resets_id_and_imports_tasks(monkeypatch) -
     monkeypatch.setattr(executable_module.entity_factory, "build_entity_from_dict", Mock(return_value=executable))
     monkeypatch.setattr(executable_module, "build_uuid", Mock(return_value="new-id"))
 
-    result = processor.import_executable_entity(file="entity.yaml", reset_id=True)
+    result = processor.import_executable_entity(VersionedExecutable, file="entity.yaml", reset_id=True)
 
     assert result is executable
     assert executable.id == "new-id"
@@ -429,7 +429,9 @@ def test_import_executable_updates_project_and_identity(monkeypatch) -> None:
     monkeypatch.setattr(executable_module, "build_uuid", Mock(return_value="new-id"))
     monkeypatch.setattr(executable_module.entity_factory, "build_entity_from_dict", Mock(return_value=executable))
 
-    result = processor.import_executable_entity(file="entity.yaml", reset_id=True, context="target-project")
+    result = processor.import_executable_entity(
+        VersionedExecutable, file="entity.yaml", reset_id=True, context="target-project"
+    )
 
     assert result is executable
     assert executable.project == "target-project"
@@ -454,7 +456,22 @@ def test_import_executable_converts_duplicate_error(monkeypatch) -> None:
     crud_processor.create_context_entity.side_effect = EntityAlreadyExistsError("exists")
 
     with pytest.raises(EntityError, match="already exists"):
-        processor.import_executable_entity(file="entity.yaml")
+        processor.import_executable_entity(VersionedExecutable, file="entity.yaml")
+
+
+def test_import_executable_rejects_another_class_before_creating(monkeypatch) -> None:
+    crud_processor = Mock()
+    processor = ContextEntityExecutableProcessor(crud_processor)
+    monkeypatch.setattr(
+        executable_module,
+        "read_yaml_documents",
+        Mock(return_value=[{"project": "project", "key": "store://project/function/function/function:entity-id"}]),
+    )
+    monkeypatch.setattr(executable_module.entity_factory, "build_entity_from_dict", Mock(return_value=_executable()))
+
+    with pytest.raises(EntityError, match="Expected VersionedExecutable"):
+        processor.import_executable_entity(VersionedExecutable, file="entity.yaml")
+    crud_processor.create_context_entity.assert_not_called()
 
 
 def test_load_executable_updates_existing_entity_and_loads_tasks(monkeypatch) -> None:
@@ -474,7 +491,7 @@ def test_load_executable_updates_existing_entity_and_loads_tasks(monkeypatch) ->
     )
     monkeypatch.setattr(executable_module.entity_factory, "build_entity_from_dict", Mock(return_value=executable))
 
-    result = processor.load_executable_entity("entity.yaml")
+    result = processor.load_executable_entity(Mock, "entity.yaml")
 
     assert result is executable
     crud_processor.update_context_entity.assert_called_once_with(executable)
@@ -495,7 +512,7 @@ def test_load_executable_creates_missing_entity(monkeypatch) -> None:
     )
     monkeypatch.setattr(executable_module.entity_factory, "build_entity_from_dict", Mock(return_value=executable))
 
-    result = processor.load_executable_entity("entity.yaml")
+    result = processor.load_executable_entity(Mock, "entity.yaml")
 
     assert result is executable
     crud_processor.create_context_entity.assert_called_once_with(executable)
@@ -530,7 +547,7 @@ def test_import_executable_checks_local_source_in_the_target_project_before_savi
     )
     monkeypatch.setattr(executable_module.entity_factory, "build_entity_from_dict", Mock(return_value=executable))
 
-    processor.import_executable_entity(file="entity.yaml", context="target-project")
+    processor.import_executable_entity(SourceExecutable, file="entity.yaml", context="target-project")
 
     assert events == [("source checked", "target-project"), "saved"]
 
@@ -549,6 +566,6 @@ def test_load_executable_checks_local_source_before_saving(monkeypatch) -> None:
     )
     monkeypatch.setattr(executable_module.entity_factory, "build_entity_from_dict", Mock(return_value=executable))
 
-    processor.load_executable_entity("entity.yaml")
+    processor.load_executable_entity(SourceExecutable, "entity.yaml")
 
     assert events == [("source checked", "project"), "saved"]

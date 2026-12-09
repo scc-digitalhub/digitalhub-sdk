@@ -5,12 +5,13 @@
 from __future__ import annotations
 
 import os
-import typing
 from pathlib import Path
 
 from digitalhub.context.api import get_default_store
 from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
+from digitalhub.entities._commons.utils import ensure_instance
 from digitalhub.entities.dataitem._base.crud import log_base_dataitem, register_base_dataitem
+from digitalhub.entities.dataitem.croissant.entity import DataitemCroissant
 from digitalhub.entities.dataitem.croissant.utils import (
     METADATA_DEFAULT_NAME,
     build_croissant_kwargs,
@@ -21,9 +22,6 @@ from digitalhub.entities.dataitem.croissant.utils import (
 )
 from digitalhub.utils.exceptions import EntityErrorFileNotFound
 from digitalhub.utils.types import SourcesOrListOfSources
-
-if typing.TYPE_CHECKING:
-    from digitalhub.entities.dataitem.croissant.entity import DataitemCroissant
 
 
 def log_croissant(
@@ -134,7 +132,7 @@ def log_croissant(
         dataitem.metadata.labels = metadata[2]
     dataitem.update()
 
-    return typing.cast("DataitemCroissant", dataitem)
+    return ensure_instance(dataitem, DataitemCroissant)
 
 
 def register_croissant(
@@ -207,4 +205,4 @@ def register_croissant(
         extensions=extensions,
         **kwargs,
     )
-    return typing.cast("DataitemCroissant", dataitem)
+    return ensure_instance(dataitem, DataitemCroissant)
