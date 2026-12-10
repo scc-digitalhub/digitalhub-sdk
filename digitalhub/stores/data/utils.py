@@ -12,7 +12,7 @@ from digitalhub.utils.exceptions import StoreError
 if typing.TYPE_CHECKING:
     from digitalhub.entities._mixin.material.protocol import MaterialProtocol
     from digitalhub.stores.data._base.store import Store
-    from digitalhub.stores.data.s3.store import S3Client
+    from digitalhub.stores.data.s3.store import BaseClient
     from digitalhub.stores.data.sql.store import Engine
 
 
@@ -34,13 +34,13 @@ def get_store_by_entity(entity: MaterialProtocol) -> Store:
     return get_store(entity.spec.path, entity.project)
 
 
-def get_s3_client() -> S3Client:
+def get_s3_client() -> BaseClient:
     """
     Returns a boto3 S3 client.
 
     Returns
     -------
-    S3Client
+    BaseClient
         A boto3 S3 client instance.
     """
     from digitalhub.stores.data.s3.store import S3Store
