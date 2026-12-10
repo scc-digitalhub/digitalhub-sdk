@@ -19,6 +19,7 @@ from digitalhub.utils.exceptions import EntityError
 
 class PythonSourceCode(HandlerSourceCode):
     DEFAULT_LANG: ClassVar[str | None] = "python"
+    LANGS: ClassVar[tuple[str, ...] | None] = ("python",)
     REQUIRE_HANDLER: ClassVar[bool] = True
 
 
@@ -85,6 +86,9 @@ def test_source_code_normalizes_inline_code_and_validates_required_fields():
 
     with pytest.raises(EntityError, match="Handler must be provided"):
         PythonSourceCode(source="main.py")
+
+    with pytest.raises(EntityError, match="Language must be one of: python"):
+        PythonSourceCode(source="main.py", handler="main", lang="sql")
 
 
 def test_source_property_prefers_base64_to_inline_code(tmp_path):

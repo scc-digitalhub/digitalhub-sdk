@@ -19,6 +19,7 @@ class SourceCode(BaseModel):
     model_config = ConfigDict(use_enum_values=True, extra="forbid")
 
     DEFAULT_LANG: ClassVar[str | None] = None
+    LANGS: ClassVar[tuple[str, ...] | None] = None
     REQUIRE_SOURCE: ClassVar[bool] = True
 
     source: str | None = None
@@ -51,6 +52,12 @@ class SourceCode(BaseModel):
     def _validate_source_presence(self) -> Self:
         if self.REQUIRE_SOURCE and self.source is None and self.base64 is None:
             raise EntityError("Source must be provided.")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_lang(self) -> Self:
+        if self.LANGS is not None and self.lang not in self.LANGS:
+            raise EntityError(f"Language must be one of: {', '.join(self.LANGS)}.")
         return self
 
 
