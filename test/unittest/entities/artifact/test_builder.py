@@ -8,7 +8,7 @@ from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities.builders import generic_entity_builders
 from digitalhub.utils.exceptions import EntityError
 
-ArtifactGenericBuilder = dict(generic_entity_builders)[EntityTypes.ARTIFACT.value]
+ArtifactGenericBuilder = generic_entity_builders[EntityTypes.ARTIFACT.value]
 
 
 def test_artifact_generic_builder_accepts_version_and_arbitrary_spec_fields() -> None:

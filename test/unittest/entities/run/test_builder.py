@@ -18,7 +18,7 @@ from digitalhub.entities.run._base.spec import (
     RunSpecWorkflow,
 )
 
-RunGenericBuilder = dict(generic_entity_builders)[EntityTypes.RUN.value]
+RunGenericBuilder = generic_entity_builders[EntityTypes.RUN.value]
 
 
 class InvalidRuntimeBuilder(RunBuilder):

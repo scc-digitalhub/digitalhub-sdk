@@ -112,7 +112,7 @@ from digitalhub.utils.logger.logger import configure_logging as configure_loggin
 
 def __getattr__(name: str):
     """Resolve plugin-provided shortcuts on first access."""
-    return _registry.get_shortcut(name)
+    return _registry.get_shortcut(name).function
 
 
 def __dir__() -> list[str]:

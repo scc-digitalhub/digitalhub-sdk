@@ -61,18 +61,18 @@ class Project(PersistedEntity[ProjectSpec, Status], ProjectShortcuts, Extensions
     def __getattr__(self, name: str):
         """Resolve project-bound plugin shortcuts on first access."""
         try:
-            shortcut_spec = registry.get_shortcut_spec(name)
+            shortcut = registry.get_shortcut(name)
         except AttributeError as e:
             raise AttributeError(name) from e
 
-        shortcut = bind_project_shortcut(
-            registry.get_shortcut(name),
+        bound_shortcut = bind_project_shortcut(
+            shortcut.function,
             self,
-            validate_entity_project=shortcut_spec.validate_entity_project,
-            inject_context=shortcut_spec.inject_context,
+            validate_entity_project=shortcut.validate_entity_project,
+            inject_context=shortcut.inject_context,
         )
-        object.__setattr__(self, name, shortcut)
-        return shortcut
+        object.__setattr__(self, name, bound_shortcut)
+        return bound_shortcut
 
     def __dir__(self) -> list[str]:
         """Include project-bound plugin shortcuts in completion."""

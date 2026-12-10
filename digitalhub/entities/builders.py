@@ -76,6 +76,6 @@ _generic_definitions = tuple(
     )
 )
 
-generic_entity_builders: tuple = tuple(
-    (definition.base.ENTITY_TYPE, definition.plugin().builder) for definition in _generic_definitions
-)
+generic_entity_builders = {
+    definition.base.ENTITY_TYPE: definition.plugin().builder for definition in _generic_definitions
+}

@@ -9,7 +9,7 @@ from digitalhub.entities._mixin.runtime_entity.builder import KindAction
 from digitalhub.entities.builders import generic_entity_builders
 from digitalhub.entities.function._base.builder import FunctionBuilder
 
-FunctionGenericBuilder = dict(generic_entity_builders)[EntityTypes.FUNCTION.value]
+FunctionGenericBuilder = generic_entity_builders[EntityTypes.FUNCTION.value]
 
 
 class InvalidRuntimeBuilder(FunctionBuilder):

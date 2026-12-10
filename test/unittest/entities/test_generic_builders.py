@@ -28,7 +28,7 @@ from digitalhub.entities.workflow._base.builder import WorkflowBuilder
 from digitalhub.factory.entity import entity_factory
 from digitalhub.utils.exceptions import BuilderError
 
-GENERIC_BUILDERS = dict(generic_entity_builders)
+GENERIC_BUILDERS = generic_entity_builders
 
 
 @pytest.mark.parametrize(

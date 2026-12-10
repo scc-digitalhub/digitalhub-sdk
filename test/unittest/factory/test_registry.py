@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import importlib
 import sys
 import threading
 from collections.abc import Callable
@@ -11,6 +10,8 @@ from unittest.mock import Mock
 
 import pytest
 
+import digitalhub.entities.builders as core_builders
+import digitalhub.factory.registry as registry_module
 from digitalhub.factory.plugins import EntityPlugin
 from digitalhub.factory.registry import BuilderRegistry
 from digitalhub.utils.exceptions import BuilderError
@@ -18,6 +19,9 @@ from digitalhub.utils.exceptions import BuilderError
 
 class StubBuilder:
     pass
+
+
+STUB_BUILDER = f"{__name__}:StubBuilder"
 
 
 class CoreEntityStubBuilder:
@@ -29,6 +33,8 @@ class RuntimeEntityStubBuilder:
 
 
 class BrokenBuilder:
+    ENTITY_KIND = "broken-entity"
+
     def __init__(self) -> None:
         raise RuntimeError("broken builder")
 
@@ -38,27 +44,26 @@ def _runtime(name: str, load: Callable[[], object]) -> SimpleNamespace:
     return SimpleNamespace(name=name, value=f"{name}:entity_plugins", load=load)
 
 
+def _core(monkeypatch, entity_plugins: tuple = (), generic_entity_builders: dict | None = None) -> None:
+    """Replace the core kinds with the given ones, and the core shortcuts with none."""
+    monkeypatch.setattr(core_builders, "entity_plugins", entity_plugins)
+    monkeypatch.setattr(core_builders, "crud_plugins", ())
+    monkeypatch.setattr(core_builders, "generic_entity_builders", generic_entity_builders or {})
+
+
 def test_core_registration_rolls_back_partial_state_and_can_retry(monkeypatch) -> None:
     registry = BuilderRegistry()
-    failing_module = SimpleNamespace(
-        entity_plugins=(EntityPlugin(builder=CoreEntityStubBuilder),),
-        generic_entity_builders=(("generic", BrokenBuilder),),
-    )
-    successful_module = SimpleNamespace(
-        entity_plugins=(EntityPlugin(builder=CoreEntityStubBuilder),),
-        generic_entity_builders=(("generic", StubBuilder),),
-    )
-    modules = iter((failing_module, successful_module))
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
-    monkeypatch.setattr(registry_module, "import_module", lambda _: next(modules))
+    core_plugin = EntityPlugin(builder=CoreEntityStubBuilder)
+    _core(monkeypatch, (core_plugin, EntityPlugin(builder=BrokenBuilder)), {"generic": StubBuilder})
 
-    with pytest.raises(BuilderError, match="Failed to register core entities"):
-        registry._ensure_entities_registered()
+    with pytest.raises(RuntimeError, match="broken builder"):
+        registry._register_core()
 
     assert registry._entity_builders == {}
     assert registry._generic_entity_builders == {}
 
-    registry._ensure_entities_registered()
+    _core(monkeypatch, (core_plugin,), {"generic": StubBuilder})
+    registry._register_core()
 
     assert set(registry._entity_builders) == {"core-entity"}
     assert set(registry._generic_entity_builders) == {"generic"}
@@ -66,19 +71,19 @@ def test_core_registration_rolls_back_partial_state_and_can_retry(monkeypatch) -
 
 def test_runtime_registration_rolls_back_partial_state_and_can_retry(monkeypatch) -> None:
     registry = BuilderRegistry()
-    plugins = (EntityPlugin(builder=RuntimeEntityStubBuilder, runtime_builder=StubBuilder),)
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
+    plugins = (EntityPlugin(builder=RuntimeEntityStubBuilder, runtime_builder=STUB_BUILDER),)
     entry_points = [_runtime("runtime-one", lambda: plugins), _runtime("runtime-two", lambda: plugins)]
+    _core(monkeypatch)
     monkeypatch.setattr(registry_module, "list_runtime_entry_points", lambda: entry_points)
 
     with pytest.raises(BuilderError, match="Builder runtime-entity already exists"):
-        registry._ensure_runtimes_registered()
+        registry._register_runtimes()
 
     assert registry._entity_builders == {}
     assert registry._runtime_builders == {}
 
     entry_points.pop()
-    registry._ensure_runtimes_registered()
+    registry._register_runtimes()
 
     assert set(registry._entity_builders) == {"runtime-entity"}
     assert set(registry._runtime_builders) == {"runtime-entity"}
@@ -87,8 +92,7 @@ def test_runtime_registration_rolls_back_partial_state_and_can_retry(monkeypatch
 def test_a_runtime_that_cannot_be_loaded_is_skipped(monkeypatch) -> None:
     # It used to make every runtime kind, and the generic fallback, fail.
     registry = BuilderRegistry()
-    plugins = (EntityPlugin(builder=RuntimeEntityStubBuilder, runtime_builder=StubBuilder),)
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
+    plugins = (EntityPlugin(builder=RuntimeEntityStubBuilder, runtime_builder=STUB_BUILDER),)
     logger = Mock()
     monkeypatch.setattr(registry_module, "logger", logger)
 
@@ -114,14 +118,14 @@ def test_a_runtime_that_does_not_export_entity_plugins_is_skipped(monkeypatch) -
         entity_builders=(("runtime-entity", RuntimeEntityStubBuilder),),
         runtime_builders=(("runtime-entity", StubBuilder),),
     )
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
     logger = Mock()
+    _core(monkeypatch)
     monkeypatch.setattr(registry_module, "logger", logger)
     monkeypatch.setattr(
         registry_module, "list_runtime_entry_points", lambda: [_runtime("legacy", lambda: legacy_module)]
     )
 
-    registry._ensure_runtimes_registered()
+    registry._register_runtimes()
 
     assert registry._entity_builders == {}
     assert registry._runtime_builders == {}
@@ -137,45 +141,37 @@ JOIN_TIMEOUT = 5
 def _install_fake_plugins(monkeypatch, calls: list[str] | None = None) -> BuilderRegistry:
     """Return a fresh registry wired to one core kind and one runtime kind."""
     registry = BuilderRegistry()
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
-    core = SimpleNamespace(
-        entity_plugins=(EntityPlugin(builder=CoreEntityStubBuilder),),
-        generic_entity_builders=(),
-    )
-    runtime_plugins = (EntityPlugin(builder=RuntimeEntityStubBuilder, runtime_builder=StubBuilder),)
 
-    def import_module(package: str):
-        if calls is not None:
-            calls.append(package)
-        return core
+    class CoreBuilder(CoreEntityStubBuilder):
+        def __init__(self) -> None:
+            if calls is not None:
+                calls.append("core")
+
+    runtime_plugins = (EntityPlugin(builder=RuntimeEntityStubBuilder, runtime_builder=STUB_BUILDER),)
 
     def load_runtime() -> tuple:
         if calls is not None:
             calls.append("fake_runtime")
         return runtime_plugins
 
+    _core(monkeypatch, (EntityPlugin(builder=CoreBuilder),))
     monkeypatch.setattr(registry_module, "list_runtime_entry_points", lambda: [_runtime("fake_runtime", load_runtime)])
-    monkeypatch.setattr(registry_module, "import_module", import_module)
     return registry
 
 
 def _pause_first_registration(monkeypatch, registry: BuilderRegistry) -> tuple[threading.Event, threading.Event]:
-    """
-    Pause the first registration pass after it has copied the registry state.
-
-    Returns the event set once the pass is paused and the event that resumes it.
-    """
+    """Pause the first registration pass before it adds its plugins; return the paused and resume events."""
     paused = threading.Event()
     resume = threading.Event()
-    original = registry._register_entity_plugins
+    original = registry._add
 
-    def register_entity_plugins(*args) -> None:
+    def add(*args) -> None:
         if not paused.is_set():
             paused.set()
             resume.wait(JOIN_TIMEOUT)
         original(*args)
 
-    monkeypatch.setattr(registry, "_register_entity_plugins", register_entity_plugins)
+    monkeypatch.setattr(registry, "_add", add)
     return paused, resume
 
 
@@ -214,7 +210,7 @@ def test_concurrent_registration_does_not_lose_runtime_builders(monkeypatch) -> 
         thread.join(JOIN_TIMEOUT)
         assert not thread.is_alive()
     assert errors == []
-    assert registry.get_entity_builder("core-entity").__class__ is CoreEntityStubBuilder
+    assert isinstance(registry.get_entity_builder("core-entity"), CoreEntityStubBuilder)
     assert registry.get_entity_builder("runtime-entity").__class__ is RuntimeEntityStubBuilder
     assert registry.get_runtime_builder("runtime-entity").__class__ is StubBuilder
 
@@ -237,39 +233,26 @@ def test_concurrent_registration_runs_each_phase_once(monkeypatch) -> None:
         thread.join(JOIN_TIMEOUT)
         assert not thread.is_alive()
     assert errors == []
-    assert calls == ["digitalhub.entities.builders", "fake_runtime"]
-
-
-def test_core_registration_requires_entity_plugins(monkeypatch) -> None:
-    registry = BuilderRegistry()
-    legacy_core = SimpleNamespace(entity_builders=(("core-entity", CoreEntityStubBuilder),), generic_entity_builders=())
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
-    monkeypatch.setattr(registry_module, "import_module", lambda _: legacy_core)
-
-    with pytest.raises(BuilderError, match="Failed to register core entities"):
-        registry._ensure_entities_registered()
+    assert calls == ["core", "fake_runtime"]
 
 
 def _registry_with_runtime_plugin(monkeypatch, plugin: EntityPlugin) -> BuilderRegistry:
     registry = BuilderRegistry()
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
-    core = SimpleNamespace(entity_plugins=(), generic_entity_builders=())
+    _core(monkeypatch)
     monkeypatch.setattr(
         registry_module, "list_runtime_entry_points", lambda: [_runtime("fake_runtime", lambda: (plugin,))]
     )
-    monkeypatch.setattr(registry_module, "import_module", lambda _: core)
     return registry
 
 
-def test_runtime_builder_path_is_imported_on_first_use(monkeypatch) -> None:
+def test_runtime_builder_path_is_imported_on_use(monkeypatch) -> None:
     imported: list[str] = []
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
 
-    def import_object(path: str):
+    def resolve_name(path: str):
         imported.append(path)
         return StubBuilder
 
-    monkeypatch.setattr(registry_module, "import_object", import_object)
+    monkeypatch.setattr(registry_module, "resolve_name", resolve_name)
     registry = _registry_with_runtime_plugin(
         monkeypatch,
         EntityPlugin(builder=RuntimeEntityStubBuilder, runtime_builder="fake_runtime.runtimes:Builder"),
@@ -278,10 +261,7 @@ def test_runtime_builder_path_is_imported_on_first_use(monkeypatch) -> None:
     assert registry.get_entity_builder("runtime-entity").__class__ is RuntimeEntityStubBuilder
     assert imported == []
 
-    first = registry.get_runtime_builder("runtime-entity")
-
-    assert first.__class__ is StubBuilder
-    assert registry.get_runtime_builder("runtime-entity") is first
+    assert registry.get_runtime_builder("runtime-entity").__class__ is StubBuilder
     assert imported == ["fake_runtime.runtimes:Builder"]
 
 
@@ -291,6 +271,23 @@ def test_a_kind_without_runtime_reports_that_its_runs_execute_in_core(monkeypatc
     assert registry.get_entity_builder("runtime-entity").__class__ is RuntimeEntityStubBuilder
     with pytest.raises(BuilderError, match="'runtime-entity': its runs execute only in Core"):
         registry.get_runtime_builder("runtime-entity")
+
+
+def test_a_runtime_cannot_take_a_core_kind_whatever_is_looked_up_first(monkeypatch) -> None:
+    # The runtimes used to be registered without the core when the first lookup was a runtime
+    # builder, so a runtime redeclaring a core kind took it.
+    class ClashingBuilder:
+        ENTITY_KIND = "core-entity"
+
+    registry = BuilderRegistry()
+    _core(monkeypatch, (EntityPlugin(builder=CoreEntityStubBuilder),))
+    clashing_plugins = (EntityPlugin(builder=ClashingBuilder, runtime_builder=STUB_BUILDER),)
+    monkeypatch.setattr(
+        registry_module, "list_runtime_entry_points", lambda: [_runtime("clashing", lambda: clashing_plugins)]
+    )
+
+    with pytest.raises(BuilderError, match="Builder core-entity already exists"):
+        registry.get_runtime_builder("core-entity")
 
 
 def test_unavailable_runtime_builder_reports_its_cause(monkeypatch) -> None:
@@ -310,31 +307,30 @@ def test_unavailable_runtime_builder_reports_its_cause(monkeypatch) -> None:
 
 def test_shortcut_lookup_raises_only_attribute_errors(monkeypatch) -> None:
     registry = BuilderRegistry()
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
     discovered: list[str] = []
 
-    def import_module(package: str):
-        discovered.append(package)
-        return SimpleNamespace(entity_plugins=(), generic_entity_builders=())
+    class CoreBuilder(CoreEntityStubBuilder):
+        def __init__(self) -> None:
+            discovered.append("core")
 
     def load_runtime() -> tuple:
         discovered.append("runtime")
         return (EntityPlugin(builder=RuntimeEntityStubBuilder),)
 
+    _core(monkeypatch, (EntityPlugin(builder=CoreBuilder),))
     # Two runtimes declaring the same kind make the registration fail.
     monkeypatch.setattr(
         registry_module,
         "list_runtime_entry_points",
         lambda: [_runtime("runtime-one", load_runtime), _runtime("runtime-two", load_runtime)],
     )
-    monkeypatch.setattr(registry_module, "import_module", import_module)
 
     with pytest.raises(AttributeError):
-        registry.get_shortcut_spec("__wrapped__")
+        registry.get_shortcut("__wrapped__")
     assert discovered == []
 
     with pytest.raises(AttributeError, match="plugin discovery failed") as error:
-        registry.get_shortcut_spec("log_mlflow")
+        registry.get_shortcut("log_mlflow")
 
     assert isinstance(error.value.__cause__, BuilderError)
 

@@ -9,7 +9,7 @@ from digitalhub.entities._mixin.runtime_entity.builder import KindAction
 from digitalhub.entities.builders import generic_entity_builders
 from digitalhub.entities.workflow._base.builder import WorkflowBuilder
 
-WorkflowGenericBuilder = dict(generic_entity_builders)[EntityTypes.WORKFLOW.value]
+WorkflowGenericBuilder = generic_entity_builders[EntityTypes.WORKFLOW.value]
 
 
 class InvalidRuntimeBuilder(WorkflowBuilder):

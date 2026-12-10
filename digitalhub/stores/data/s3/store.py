@@ -30,9 +30,6 @@ from digitalhub.utils.types import Dataframe, SourcesOrListOfSources
 
 logger = get_logger(__name__)
 
-# Type aliases
-S3Client = BaseClient
-
 MULTIPART_THRESHOLD = 100 * 1024 * 1024
 MAX_S3_ACCESS_RETRIES = 3
 
@@ -241,7 +238,7 @@ class S3Store(Store):
         key = self._get_key(src)
         self._download_file(key, filename, client, bucket)
 
-    def get_s3_client(self) -> S3Client:
+    def get_s3_client(self) -> BaseClient:
         """
         Get an S3 client object.
         """
@@ -261,7 +258,7 @@ class S3Store(Store):
     def _download_file(
         key: str,
         dst_pth: Path,
-        client: S3Client,
+        client: BaseClient,
         bucket: str,
     ) -> None:
         """
@@ -274,7 +271,7 @@ class S3Store(Store):
     @contextmanager
     def _download_fileobject(
         key: str,
-        client: S3Client,
+        client: BaseClient,
         bucket: str,
     ) -> Generator[IO[bytes], None, None]:
         """
@@ -296,7 +293,7 @@ class S3Store(Store):
         self,
         src: str,
         dst: str,
-        client: S3Client,
+        client: BaseClient,
         bucket: str,
     ) -> list[tuple[str, str]]:
         """
@@ -318,7 +315,7 @@ class S3Store(Store):
         self,
         src: list[str],
         dst: str,
-        client: S3Client,
+        client: BaseClient,
         bucket: str,
         keep_dir_structure: bool = False,
     ) -> list[tuple[str, str]]:
@@ -349,7 +346,7 @@ class S3Store(Store):
         self,
         src: str,
         dst: str,
-        client: S3Client,
+        client: BaseClient,
         bucket: str,
     ) -> list[tuple[str, str]]:
         """
@@ -366,7 +363,7 @@ class S3Store(Store):
     def _upload_file(
         src: str,
         key: str,
-        client: S3Client,
+        client: BaseClient,
         bucket: str,
     ) -> None:
         """
@@ -389,7 +386,7 @@ class S3Store(Store):
     # Helper methods
     ##############################
 
-    def _check_factory(self, s3_path: str) -> tuple[S3Client, str]:
+    def _check_factory(self, s3_path: str) -> tuple[BaseClient, str]:
         """
         Return a client and the bucket of the URI, after checking that the bucket is accessible.
 
@@ -417,7 +414,7 @@ class S3Store(Store):
         """
         return urlparse(path).path.replace("\\", "/").removeprefix("/")
 
-    def _list_objects(self, client: S3Client, bucket: str, partition: str) -> list[str]:
+    def _list_objects(self, client: BaseClient, bucket: str, partition: str) -> list[str]:
         """
         List objects in a S3 partition.
         """

@@ -16,7 +16,6 @@ if typing.TYPE_CHECKING:
     from digitalhub.entities._base.entity.entity import BaseEntity
     from digitalhub.entities._base.entity.spec import Spec
     from digitalhub.entities._base.entity.status import Status
-    from digitalhub.runtimes.builder import RuntimeBuilder
 
 
 @dataclass(frozen=True)
@@ -36,7 +35,7 @@ class BuilderDef:
     def plugin(
         self,
         topology: tuple[type, ...] = (),
-        runtime_builder: type[RuntimeBuilder] | str | None = None,
+        runtime_builder: str | None = None,
     ) -> EntityPlugin:
         """
         Generate the builder class and return the plugin that registers it.

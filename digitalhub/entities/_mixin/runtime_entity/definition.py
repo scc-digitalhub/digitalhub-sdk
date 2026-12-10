@@ -14,7 +14,6 @@ if typing.TYPE_CHECKING:
 
     from digitalhub.entities._base.entity.definition import BuilderDef
     from digitalhub.factory.plugins import EntityPlugin
-    from digitalhub.runtimes.builder import RuntimeBuilder
 
 
 @dataclass(frozen=True)
@@ -25,7 +24,7 @@ class Action:
 
     task: BuilderDef
     run: BuilderDef
-    runtime_builder: type[RuntimeBuilder] | str | None = None
+    runtime_builder: str | None = None
 
 
 @dataclass(frozen=True)
@@ -38,7 +37,7 @@ class ExecFamily:
 
     executable: BuilderDef
     actions: dict[Enum, Action]
-    runtime_builder: type[RuntimeBuilder] | str | None = None
+    runtime_builder: str | None = None
 
     def plugins(self) -> tuple[EntityPlugin, ...]:
         """

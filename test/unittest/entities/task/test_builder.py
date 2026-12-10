@@ -9,7 +9,7 @@ from digitalhub.entities._mixin.runtime_entity.builder import KindAction
 from digitalhub.entities.builders import generic_entity_builders
 from digitalhub.entities.task._base.builder import TaskBuilder
 
-TaskGenericBuilder = dict(generic_entity_builders)[EntityTypes.TASK.value]
+TaskGenericBuilder = generic_entity_builders[EntityTypes.TASK.value]
 
 
 class InvalidRuntimeBuilder(TaskBuilder):

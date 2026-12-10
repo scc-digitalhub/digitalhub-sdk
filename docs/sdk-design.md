@@ -112,7 +112,7 @@ The registry loads the runtimes on first need, after the core kinds. A few behav
 
 - **A runtime that fails to load is skipped.** Its kinds are then "not found", and `dh.configure_logging("DEBUG")` shows why.
 - **Kinds of missing runtimes still read.** A run of a runtime that is not installed is read as a generic run, so the user can still list and inspect it.
-- **Execution dependencies load late.** A runtime can name its runtime class by path (`"package.module:Class"`). Heavy libraries such as dbt or hera are then imported only when a run executes, and the kinds register even where those libraries are missing.
+- **Execution dependencies load late.** A runtime names its runtime builder by path (`"package.module:Class"`), imported when a run executes. Heavy libraries such as dbt or hera are then imported only when a run executes, and the kinds register even where those libraries are missing.
 - **Shortcuts work in three ways.** `from digitalhub_runtime_modelserve import log_mlflow` is typed. `dh.log_mlflow()` and `project.log_mlflow()` also work, but are resolved at runtime, so the editor cannot type them.
 - **The core works without runtimes.** Its tests use only the core kinds.
 

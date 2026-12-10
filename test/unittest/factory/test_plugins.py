@@ -9,6 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
+import digitalhub.entities.builders as core_builders
+import digitalhub.factory.registry as registry_module
 from digitalhub.entities.artifact.artifact import crud as artifact_kind_crud
 from digitalhub.factory.crud import bind_project_shortcut
 from digitalhub.factory.plugins import CrudPlugin, EntityPlugin
@@ -28,13 +30,19 @@ class StubRuntimeBuilder:
     pass
 
 
+STUB_RUNTIME_BUILDER = f"{__name__}:StubRuntimeBuilder"
+
+
 def _runtime(name: str, load: Callable[[], object]) -> SimpleNamespace:
     """Stand-in for the entry point of an installed runtime."""
     return SimpleNamespace(name=name, value=f"{name}:entity_plugins", load=load)
 
 
-def _core(**attributes) -> SimpleNamespace:
-    return SimpleNamespace(entity_plugins=(), generic_entity_builders=(), **attributes)
+def _core(monkeypatch, crud_plugins: tuple = ()) -> None:
+    """Replace the core kinds with none, and the core shortcuts with the given ones."""
+    monkeypatch.setattr(core_builders, "entity_plugins", ())
+    monkeypatch.setattr(core_builders, "crud_plugins", crud_plugins)
+    monkeypatch.setattr(core_builders, "generic_entity_builders", {})
 
 
 def test_entity_plugin_registers_builder_and_resolves_shortcut(monkeypatch) -> None:
@@ -44,18 +52,17 @@ def test_entity_plugin_registers_builder_and_resolves_shortcut(monkeypatch) -> N
     plugin = EntityPlugin(
         builder=StubBuilder,
         shortcuts=(CrudPlugin(new_function_stub),),
-        runtime_builder=StubRuntimeBuilder,
+        runtime_builder=STUB_RUNTIME_BUILDER,
     )
     registry = BuilderRegistry()
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
+    _core(monkeypatch)
     monkeypatch.setattr(registry_module, "list_runtime_entry_points", lambda: [_runtime("stub", lambda: (plugin,))])
-    monkeypatch.setattr(registry_module, "import_module", lambda _: _core())
 
     assert registry.get_entity_builder("function:stub").__class__ is StubBuilder
     assert registry.get_runtime_builder("function:stub").__class__ is StubRuntimeBuilder
     assert registry.get_shortcut_names() == ("new_function_stub",)
 
-    resolved = registry.get_shortcut("new_function_stub")
+    resolved = registry.get_shortcut("new_function_stub").function
 
     assert resolved is new_function_stub
     assert resolved(project="demo", name="hello", image="python:3.12") == (
@@ -78,13 +85,12 @@ def test_shortcut_collision_is_rejected(monkeypatch) -> None:
         shortcuts=(CrudPlugin(duplicate),),
     )
     registry = BuilderRegistry()
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
     monkeypatch.setattr(
         registry_module,
         "list_runtime_entry_points",
         lambda: [_runtime("one", lambda: (plugin,)), _runtime("two", lambda: (second_plugin,))],
     )
-    monkeypatch.setattr(registry_module, "import_module", lambda _: _core())
+    _core(monkeypatch)
 
     with pytest.raises(BuilderError, match="Shortcut duplicate already exists"):
         registry.get_shortcut_names()
@@ -95,21 +101,14 @@ def test_core_shortcut_does_not_import_runtime_plugins(monkeypatch) -> None:
         return project
 
     registry = BuilderRegistry()
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
-    core_module = _core(crud_plugins=(CrudPlugin(core_shortcut),))
-
-    def import_module(package: str):
-        assert package == "digitalhub.entities.builders"
-        return core_module
 
     def list_runtime_entry_points() -> list:
         pytest.fail("Core shortcut lookup must not import runtime plugins.")
 
-    monkeypatch.setattr(registry_module, "import_module", import_module)
+    _core(monkeypatch, (CrudPlugin(core_shortcut),))
     monkeypatch.setattr(registry_module, "list_runtime_entry_points", list_runtime_entry_points)
 
-    assert registry.get_shortcut("core_shortcut") is core_shortcut
-    assert registry.get_shortcut_spec("core_shortcut").function is core_shortcut
+    assert registry.get_shortcut("core_shortcut").function is core_shortcut
 
 
 def test_project_shortcut_injects_project_and_preserves_signature() -> None:
@@ -202,7 +201,7 @@ def test_digitalhub_module_resolves_shortcuts_and_lists_them(monkeypatch) -> Non
     digitalhub_module = importlib.import_module("digitalhub")
     shortcut = lambda project, name: (project, name)
     fake_registry = SimpleNamespace(
-        get_shortcut=lambda name: shortcut,
+        get_shortcut=lambda name: CrudPlugin(shortcut),
         get_shortcut_names=lambda: ("new_function_stub",),
     )
     monkeypatch.setattr(digitalhub_module, "_registry", fake_registry)
@@ -222,10 +221,8 @@ def test_project_resolves_shortcut_and_lists_project_shortcuts(monkeypatch) -> N
     def shortcut(project: str, name: str, image: str | None = None) -> tuple[str, str, str | None]:
         return project, name, image
 
-    spec = CrudPlugin(shortcut)
     fake_registry = SimpleNamespace(
-        get_shortcut_spec=lambda name: spec,
-        get_shortcut=lambda name: shortcut,
+        get_shortcut=lambda name: CrudPlugin(shortcut),
         get_shortcut_names=lambda: ("new_function_stub",),
     )
     monkeypatch.setattr(project_module, "registry", fake_registry)
@@ -240,7 +237,6 @@ def test_project_resolves_shortcut_and_lists_project_shortcuts(monkeypatch) -> N
 
 def test_core_artifact_crud_plugins_are_discovered(monkeypatch) -> None:
     registry = BuilderRegistry()
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
     monkeypatch.setattr(registry_module, "list_runtime_entry_points", list)
 
     assert {
@@ -255,12 +251,11 @@ def test_core_artifact_crud_plugins_are_discovered(monkeypatch) -> None:
         "update_artifact",
         "delete_artifact",
     }.issubset(registry.get_shortcut_names())
-    assert registry.get_shortcut("log_artifact") is artifact_kind_crud.log_artifact
+    assert registry.get_shortcut("log_artifact").function is artifact_kind_crud.log_artifact
 
 
 def test_core_entity_crud_plugins_are_discovered(monkeypatch) -> None:
     registry = BuilderRegistry()
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
     monkeypatch.setattr(registry_module, "list_runtime_entry_points", list)
 
     assert {
@@ -280,7 +275,6 @@ def test_hasattr_on_the_package_survives_a_broken_runtime(monkeypatch) -> None:
     import digitalhub
 
     registry = BuilderRegistry()
-    registry_module = importlib.import_module(BuilderRegistry.__module__)
 
     def load_broken_runtime() -> tuple:
         raise RuntimeError("broken runtime")
@@ -289,4 +283,4 @@ def test_hasattr_on_the_package_survives_a_broken_runtime(monkeypatch) -> None:
     monkeypatch.setattr(digitalhub, "_registry", registry)
 
     assert not hasattr(digitalhub, "new_function_missing")
-    assert digitalhub.new_artifact is registry.get_shortcut("new_artifact")
+    assert digitalhub.new_artifact is registry.get_shortcut("new_artifact").function

@@ -8,7 +8,7 @@ from digitalhub.entities._commons.enums import EntityKinds, EntityTypes
 from digitalhub.entities.builders import generic_entity_builders
 from digitalhub.factory.registry import registry
 
-TriggerGenericBuilder = dict(generic_entity_builders)[EntityTypes.TRIGGER.value]
+TriggerGenericBuilder = generic_entity_builders[EntityTypes.TRIGGER.value]
 
 
 def _registered(kind: EntityKinds):
