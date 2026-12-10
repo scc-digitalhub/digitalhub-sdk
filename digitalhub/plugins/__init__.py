@@ -18,6 +18,7 @@ group of its ``pyproject.toml``::
 from __future__ import annotations
 
 from digitalhub.entities._base.context.entity import ContextEntity
+from digitalhub.entities._base.entity.definition import BuilderDef
 from digitalhub.entities._base.entity.spec import Spec
 from digitalhub.entities._base.entity.status import Status
 from digitalhub.entities._commons.enums import EntityKinds, EntityTypes, Relationship, State
@@ -29,6 +30,7 @@ from digitalhub.entities._mixin.executable.build import ExecutableBuildMixin
 from digitalhub.entities._mixin.executable.enums import ExecutableActions
 from digitalhub.entities._mixin.execution.spec import BuildSpecMixin, ServeSpecMixin
 from digitalhub.entities._mixin.material.spec import MaterialSpec
+from digitalhub.entities._mixin.runtime_entity.definition import Action, ExecFamily
 from digitalhub.entities._mixin.source.builder import SourceBuilderMixin
 from digitalhub.entities._mixin.source.entity import SourceEntityMixin
 from digitalhub.entities._mixin.source.models import HandlerSourceCode, SourceCode
@@ -38,14 +40,17 @@ from digitalhub.entities.artifact._base.entity import Artifact
 from digitalhub.entities.dataitem._base.crud import new_dataitem
 from digitalhub.entities.dataitem._base.entity import Dataitem
 from digitalhub.entities.function._base.builder import FunctionBuilder
+from digitalhub.entities.function._base.definition import FunctionDef
 from digitalhub.entities.function._base.entity import Function
 from digitalhub.entities.model._base.builder import ModelBuilder
 from digitalhub.entities.model._base.crud import log_base_model, register_base_model
+from digitalhub.entities.model._base.definition import ModelDef
 from digitalhub.entities.model._base.entity import Model
 from digitalhub.entities.model._base.spec import ModelSpec
 from digitalhub.entities.model._base.status import ModelStatus
 from digitalhub.entities.project._base.entity import Project
 from digitalhub.entities.run._base.builder import RunBuilder
+from digitalhub.entities.run._base.definition import RunDef
 from digitalhub.entities.run._base.entity import (
     BuildRun,
     BuildRunMixin,
@@ -59,11 +64,12 @@ from digitalhub.entities.run._base.entity import (
 from digitalhub.entities.run._base.spec import LocalExecutionSpecMixin, RunSpecFunction, RunSpecWorkflow
 from digitalhub.entities.run._base.status import RunStatus
 from digitalhub.entities.task._base.builder import TaskBuilder
+from digitalhub.entities.task._base.definition import TaskDef
 from digitalhub.entities.task._base.entity import Task
 from digitalhub.entities.task._base.spec import TaskSpecFunction, TaskSpecWorkflow
 from digitalhub.entities.workflow._base.builder import WorkflowBuilder
+from digitalhub.entities.workflow._base.definition import WorkflowDef
 from digitalhub.entities.workflow._base.entity import Workflow
-from digitalhub.factory.builders import Action, BuilderDef, ExecFamily
 from digitalhub.factory.plugins import CrudPlugin, EntityPlugin
 from digitalhub.runtimes._base import Runtime
 from digitalhub.runtimes.builder import RuntimeBuilder

@@ -21,18 +21,12 @@ from enum import Enum
 
 from digitalhub.plugins import (
     Action,
-    BuilderDef,
     ExecFamily,
-    Function,
-    FunctionBuilder,
-    Run,
-    RunBuilder,
+    FunctionDef,
+    RunDef,
     RunSpecFunction,
-    RunStatus,
     Spec,
-    Status,
-    Task,
-    TaskBuilder,
+    TaskDef,
     TaskSpecFunction,
 )
 
@@ -48,11 +42,11 @@ class Actions(Enum):
 
 
 fake = ExecFamily(
-    executable=BuilderDef(EntityKinds.FUNCTION, Function, Spec, Status, base=FunctionBuilder),
+    executable=FunctionDef(EntityKinds.FUNCTION, Spec),
     actions={
         Actions.JOB: Action(
-            task=BuilderDef(EntityKinds.TASK_JOB, Task, TaskSpecFunction, Status, base=TaskBuilder),
-            run=BuilderDef(EntityKinds.RUN_JOB, Run, RunSpecFunction, RunStatus, base=RunBuilder),
+            task=TaskDef(EntityKinds.TASK_JOB, TaskSpecFunction),
+            run=RunDef(EntityKinds.RUN_JOB, RunSpecFunction),
         ),
     },
     runtime_builder=RUNTIME_BUILDER,
@@ -78,7 +72,10 @@ class OrphanBuilder(FunctionBuilder):
 # The family above, with a shortcut for its function.
 FAMILY_WITH_SHORTCUT = "from .crud import new_function_fake\n" + FAMILY.replace(
     "from digitalhub.plugins import (\n", "from digitalhub.plugins import (\n    CrudPlugin,\n"
-).replace("base=FunctionBuilder)", "base=FunctionBuilder, shortcuts=(CrudPlugin(new_function_fake),))")
+).replace(
+    "FunctionDef(EntityKinds.FUNCTION, Spec)",
+    "FunctionDef(EntityKinds.FUNCTION, Spec, shortcuts=(CrudPlugin(new_function_fake),))",
+)
 
 CRUD = '''\
 def new_function_fake(project: str, name: str) -> None:

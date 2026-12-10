@@ -34,6 +34,8 @@ class SourceCode(BaseModel):
             return data
 
         normalized = dict(data)
+        if normalized.get("code") is not None and normalized.get("code_src") is not None:
+            raise EntityError("Only one of 'code' or 'code_src' can be provided.")
         if "code_src" in normalized and normalized.get("source") is None:
             normalized["source"] = normalized.pop("code_src")
         else:

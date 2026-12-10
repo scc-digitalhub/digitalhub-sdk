@@ -5,75 +5,47 @@
 from __future__ import annotations
 
 from digitalhub.entities import crud_plugins as _crud_plugins
-from digitalhub.entities._base.entity.status import Status
 from digitalhub.entities._commons.enums import EntityKinds
 from digitalhub.entities._mixin.generic.builder import GenericBuilder
 from digitalhub.entities._mixin.generic.spec import GenericSpec
 from digitalhub.entities._mixin.generic.status import GenericStatus
 from digitalhub.entities._mixin.material.spec import MaterialSpec
-from digitalhub.entities._mixin.material.status import MaterialStatus
-from digitalhub.entities.artifact._base.builder import ArtifactBuilder
-from digitalhub.entities.artifact._base.entity import Artifact
+from digitalhub.entities.artifact._base.definition import ArtifactDef
 from digitalhub.entities.artifact.artifact.spec import ArtifactSpecArtifact
-from digitalhub.entities.containerimage._base.builder import ContainerimageBuilder
-from digitalhub.entities.containerimage._base.entity import Containerimage
+from digitalhub.entities.containerimage._base.definition import ContainerimageDef
 from digitalhub.entities.containerimage._base.spec import ContainerimageSpec
-from digitalhub.entities.containerimage._base.status import ContainerimageStatus
-from digitalhub.entities.dataitem._base.builder import DataitemBuilder
-from digitalhub.entities.dataitem._base.entity import Dataitem
-from digitalhub.entities.dataitem._base.status import DataitemStatus
+from digitalhub.entities.dataitem._base.definition import DataitemDef
 from digitalhub.entities.dataitem.croissant.entity import DataitemCroissant
 from digitalhub.entities.dataitem.table.entity import DataitemTable
 from digitalhub.entities.dataitem.table.spec import DataitemSpecTable
-from digitalhub.entities.function._base.builder import FunctionBuilder
-from digitalhub.entities.function._base.entity import Function
+from digitalhub.entities.function._base.definition import FunctionDef
 from digitalhub.entities.log._base.builder import LogLogBuilder
-from digitalhub.entities.model._base.builder import ModelBuilder
-from digitalhub.entities.model._base.entity import Model
+from digitalhub.entities.model._base.definition import ModelDef
 from digitalhub.entities.model._base.spec import ModelSpec
-from digitalhub.entities.model._base.status import ModelStatus
 from digitalhub.entities.project._base.builder import ProjectProjectBuilder
-from digitalhub.entities.run._base.builder import RunBuilder
-from digitalhub.entities.run._base.entity import Run
-from digitalhub.entities.secret._base.builder import SecretBuilder
-from digitalhub.entities.secret._base.entity import Secret
+from digitalhub.entities.run._base.definition import RunDef
+from digitalhub.entities.secret._base.definition import SecretDef
 from digitalhub.entities.secret._base.spec import SecretSpec
-from digitalhub.entities.task._base.builder import TaskBuilder
-from digitalhub.entities.task._base.entity import Task
-from digitalhub.entities.trigger._base.builder import TriggerBuilder
-from digitalhub.entities.trigger._base.entity import Trigger
+from digitalhub.entities.task._base.definition import TaskDef
+from digitalhub.entities.trigger._base.definition import TriggerDef
 from digitalhub.entities.trigger.lifecycle.spec import TriggerSpecLifecycle
 from digitalhub.entities.trigger.scheduler.spec import TriggerSpecScheduler
-from digitalhub.entities.workflow._base.builder import WorkflowBuilder
-from digitalhub.entities.workflow._base.entity import Workflow
-from digitalhub.factory.builders import BuilderDef
+from digitalhub.entities.workflow._base.definition import WorkflowDef
 from digitalhub.factory.plugins import EntityPlugin
 
 crud_plugins = _crud_plugins
 
 # Kinds made only of entity, spec and status: their builders are generated.
 _definitions = (
-    BuilderDef(
-        EntityKinds.ARTIFACT_ARTIFACT,
-        Artifact,
-        ArtifactSpecArtifact,
-        MaterialStatus,
-        base=ArtifactBuilder,
-    ),
-    BuilderDef(
-        EntityKinds.CONTAINERIMAGE_CONTAINERIMAGE,
-        Containerimage,
-        ContainerimageSpec,
-        ContainerimageStatus,
-        base=ContainerimageBuilder,
-    ),
-    BuilderDef(EntityKinds.DATAITEM_CROISSANT, DataitemCroissant, MaterialSpec, DataitemStatus, base=DataitemBuilder),
-    BuilderDef(EntityKinds.DATAITEM_DATAITEM, Dataitem, MaterialSpec, DataitemStatus, base=DataitemBuilder),
-    BuilderDef(EntityKinds.DATAITEM_TABLE, DataitemTable, DataitemSpecTable, DataitemStatus, base=DataitemBuilder),
-    BuilderDef(EntityKinds.MODEL_MODEL, Model, ModelSpec, ModelStatus, base=ModelBuilder),
-    BuilderDef(EntityKinds.SECRET_SECRET, Secret, SecretSpec, Status, base=SecretBuilder),
-    BuilderDef(EntityKinds.TRIGGER_LIFECYCLE, Trigger, TriggerSpecLifecycle, Status, base=TriggerBuilder),
-    BuilderDef(EntityKinds.TRIGGER_SCHEDULER, Trigger, TriggerSpecScheduler, Status, base=TriggerBuilder),
+    ArtifactDef(EntityKinds.ARTIFACT_ARTIFACT, ArtifactSpecArtifact),
+    ContainerimageDef(EntityKinds.CONTAINERIMAGE_CONTAINERIMAGE, ContainerimageSpec),
+    DataitemDef(EntityKinds.DATAITEM_CROISSANT, MaterialSpec, entity=DataitemCroissant),
+    DataitemDef(EntityKinds.DATAITEM_DATAITEM, MaterialSpec),
+    DataitemDef(EntityKinds.DATAITEM_TABLE, DataitemSpecTable, entity=DataitemTable),
+    ModelDef(EntityKinds.MODEL_MODEL, ModelSpec),
+    SecretDef(EntityKinds.SECRET_SECRET, SecretSpec),
+    TriggerDef(EntityKinds.TRIGGER_LIFECYCLE, TriggerSpecLifecycle),
+    TriggerDef(EntityKinds.TRIGGER_SCHEDULER, TriggerSpecScheduler),
 )
 
 entity_plugins: tuple[EntityPlugin, ...] = (
@@ -89,18 +61,18 @@ entity_plugins: tuple[EntityPlugin, ...] = (
 # logs, runs of a function, download) keeps working; the spec and the status
 # keep every field as it is.
 _generic_definitions = tuple(
-    BuilderDef(EntityKinds.GENERIC, entity, GenericSpec, GenericStatus, base=base, mixins=(GenericBuilder,))
-    for entity, base in (
-        (Artifact, ArtifactBuilder),
-        (Dataitem, DataitemBuilder),
-        (Containerimage, ContainerimageBuilder),
-        (Function, FunctionBuilder),
-        (Model, ModelBuilder),
-        (Run, RunBuilder),
-        (Secret, SecretBuilder),
-        (Task, TaskBuilder),
-        (Trigger, TriggerBuilder),
-        (Workflow, WorkflowBuilder),
+    definition(EntityKinds.GENERIC, GenericSpec, status=GenericStatus, mixins=(GenericBuilder,))
+    for definition in (
+        ArtifactDef,
+        DataitemDef,
+        ContainerimageDef,
+        FunctionDef,
+        ModelDef,
+        RunDef,
+        SecretDef,
+        TaskDef,
+        TriggerDef,
+        WorkflowDef,
     )
 )
 

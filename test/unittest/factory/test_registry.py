@@ -334,7 +334,7 @@ def test_shortcut_lookup_raises_only_attribute_errors(monkeypatch) -> None:
     assert discovered == []
 
     with pytest.raises(AttributeError, match="plugin discovery failed") as error:
-        registry.get_shortcut_spec("new_function_python")
+        registry.get_shortcut_spec("log_mlflow")
 
     assert isinstance(error.value.__cause__, BuilderError)
 

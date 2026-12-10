@@ -155,6 +155,11 @@ def test_source_builder_normalizes_code_src_and_source_model_inputs():
     assert source.source == "nested.py"
 
 
+def test_source_builder_takes_code_or_code_src_not_both():
+    with pytest.raises(EntityError, match="Only one of 'code' or 'code_src' can be provided"):
+        SourceBuilder().build(code="print('hello')", code_src="main.py", handler="main")
+
+
 def test_source_entity_inlines_only_runtime_approved_files(tmp_path, monkeypatch):
     source_path = tmp_path / "main.py"
     source_path.write_text("print('hello')", encoding="utf-8")

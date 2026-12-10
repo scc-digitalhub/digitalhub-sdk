@@ -48,6 +48,8 @@ An entity has a **type** and a **kind**:
 
 The kind refines the type and decides the fields: a dataitem can be a `table` or a `croissant`, a function can be `python` or `container`. Function, workflow, task and run kinds come from the runtimes.
 
+Each type has a declaration next to it (`ArtifactDef`, `FunctionDef`, `RunDef`, …, in `entities/<type>/_base/definition.py`) that defaults to the core entity, status and builder classes; a kind is declared with it by naming its spec and any class of its own. The registry in `digitalhub/factory` collects the declarations of the core and of the runtimes.
+
 Every entity has three sections:
 
 - **metadata**: name, version, description, labels, relationships, creation and update info;
@@ -100,8 +102,8 @@ python = "digitalhub_runtime_python:entity_plugins"
 
 `entity_plugins` lists what the runtime brings:
 
-- the **kinds** it adds. An executable kind comes with its actions, and each action with its task kind and run kind. Each kind is declared once with its entity, spec and status classes (`ExecFamily`, `Action`, `BuilderDef`);
-- its **shortcut functions**, such as `new_function_python()`;
+- the **kinds** it adds. An executable kind comes with its actions, and each action with its task kind and run kind. Each kind is declared once with its entity, spec and status classes (`ExecFamily`, `Action`, `BuilderDef`). `FunctionDef`, `WorkflowDef`, `TaskDef`, `RunDef` and `ModelDef` default to the core classes, so a runtime names only the spec and the classes of its own;
+- its **shortcut functions**, such as `log_mlflow()` in modelserve. Only model kinds have them: functions and workflows are created with `new_function(kind=...)` and `new_workflow(kind=...)`;
 - the **runtime** that executes its runs in the SDK, locally or inside the container: it builds the run spec and runs it. A runtime whose runs execute only in Core, such as container, has none.
 
 Everything a runtime needs from the core is imported from `digitalhub.plugins`. The core never imports a runtime: it does not know which ones are installed.
@@ -111,7 +113,7 @@ The registry loads the runtimes on first need, after the core kinds. A few behav
 - **A runtime that fails to load is skipped.** Its kinds are then "not found", and `dh.configure_logging("DEBUG")` shows why.
 - **Kinds of missing runtimes still read.** A run of a runtime that is not installed is read as a generic run, so the user can still list and inspect it.
 - **Execution dependencies load late.** A runtime can name its runtime class by path (`"package.module:Class"`). Heavy libraries such as dbt or hera are then imported only when a run executes, and the kinds register even where those libraries are missing.
-- **Shortcuts work in three ways.** `from digitalhub_runtime_python import new_function_python` is typed. `dh.new_function_python()` and `project.new_function_python()` also work, but are resolved at runtime, so the editor cannot type them.
+- **Shortcuts work in three ways.** `from digitalhub_runtime_modelserve import log_mlflow` is typed. `dh.log_mlflow()` and `project.log_mlflow()` also work, but are resolved at runtime, so the editor cannot type them.
 - **The core works without runtimes.** Its tests use only the core kinds.
 
 ## Data and stores
