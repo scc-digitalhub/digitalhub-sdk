@@ -119,6 +119,13 @@ def test_exec_family_plugins_are_the_executable_then_task_and_run_of_each_action
     assert all(plugin.shortcuts == () for plugin in plugins[1:])
 
 
+def test_exec_family_without_runtime_registers_no_runtime_builder() -> None:
+    family = _fake_family()
+    plugins = ExecFamily(family.executable, family.actions).plugins()
+
+    assert {plugin.runtime_builder for plugin in plugins} == {None}
+
+
 def test_exec_family_builders_share_one_topology() -> None:
     executable, task, run, *_ = (plugin.builder for plugin in _fake_family().plugins())
     topology = executable.__bases__[-1]

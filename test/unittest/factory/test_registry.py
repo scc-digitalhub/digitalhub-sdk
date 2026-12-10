@@ -285,6 +285,14 @@ def test_runtime_builder_path_is_imported_on_first_use(monkeypatch) -> None:
     assert imported == ["fake_runtime.runtimes:Builder"]
 
 
+def test_a_kind_without_runtime_reports_that_its_runs_execute_in_core(monkeypatch) -> None:
+    registry = _registry_with_runtime_plugin(monkeypatch, EntityPlugin(builder=RuntimeEntityStubBuilder))
+
+    assert registry.get_entity_builder("runtime-entity").__class__ is RuntimeEntityStubBuilder
+    with pytest.raises(BuilderError, match="'runtime-entity': its runs execute only in Core"):
+        registry.get_runtime_builder("runtime-entity")
+
+
 def test_unavailable_runtime_builder_reports_its_cause(monkeypatch) -> None:
     # Runtimes used to swallow this ImportError and register no runtime, so
     # local execution failed with "not found" and no trace of the real cause.

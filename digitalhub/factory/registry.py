@@ -76,7 +76,10 @@ class BuilderRegistry:
         try:
             builder = self._runtime_builders[kind]
         except KeyError as e:
-            raise BuilderError(f"No runtime for kind '{kind}': is the runtime that provides it installed?") from e
+            raise BuilderError(
+                f"No runtime for kind '{kind}': its runs execute only in Core, "
+                "or the runtime that provides it is not installed."
+            ) from e
         if isinstance(builder, str):
             return self._load_runtime_builder(kind)
         return builder

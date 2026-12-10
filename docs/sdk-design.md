@@ -102,7 +102,7 @@ python = "digitalhub_runtime_python:entity_plugins"
 
 - the **kinds** it adds. An executable kind comes with its actions, and each action with its task kind and run kind. Each kind is declared once with its entity, spec and status classes (`ExecFamily`, `Action`, `BuilderDef`);
 - its **shortcut functions**, such as `new_function_python()`;
-- the **runtime** that executes its runs: it builds the run spec and runs it.
+- the **runtime** that executes its runs in the SDK, locally or inside the container: it builds the run spec and runs it. A runtime whose runs execute only in Core, such as container, has none.
 
 Everything a runtime needs from the core is imported from `digitalhub.plugins`. The core never imports a runtime: it does not know which ones are installed.
 

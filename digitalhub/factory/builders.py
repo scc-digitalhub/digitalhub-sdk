@@ -67,11 +67,13 @@ class Action:
 class ExecFamily:
     """
     An executable (function or workflow) and its actions.
+
+    Without ``runtime_builder``, its runs execute only in Core.
     """
 
     executable: BuilderDef
     actions: dict[Enum, Action]
-    runtime_builder: type[RuntimeBuilder] | str
+    runtime_builder: type[RuntimeBuilder] | str | None = None
 
     def plugins(self) -> tuple[EntityPlugin, ...]:
         """
