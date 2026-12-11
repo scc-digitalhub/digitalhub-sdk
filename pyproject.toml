@@ -62,7 +62,7 @@ dev = [
     "pytest-cov",
     "pytest",
     "regex",
-    "ty==1.0.0",
+    "ty==1.4.0",
 ]
 
 [project.urls]
