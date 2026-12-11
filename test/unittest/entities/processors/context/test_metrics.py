@@ -8,6 +8,7 @@ from unittest.mock import Mock
 import pytest
 
 import digitalhub.entities._processors.context.metrics as metrics_module
+from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.metrics import ContextEntityMetricsProcessor
 
 PATH = "/api/v1/-/project/runs/run-id"
@@ -38,23 +39,15 @@ def test_get_metrics_reads_the_metrics_of_the_entity(client) -> None:
     client.get.assert_called_once_with(f"{PATH}/metrics")
 
 
-def test_first_log_sets_status_metrics_with_a_patch(client) -> None:
+def test_first_log_sets_status_metrics_with_a_patch(client, monkeypatch) -> None:
     run = _run()
+    patch = Mock()
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "patch_context_entity", patch)
 
     ContextEntityMetricsProcessor().log_metrics(run, {"loss": 0.4})
 
-    client.patch.assert_called_once_with(
-        PATH,
-        payload={
-            "kind": "python+job:run",
-            "name": "run-id",
-            "project": "project",
-            "status": {"metrics": {}},
-            "extensions": None,
-        },
-    )
+    patch.assert_called_once_with(run, {"status": {"metrics": {}}})
     client.post.assert_called_once_with(f"{PATH}/metrics", payload={"loss": 0.4})
-    assert run.status.metrics == {}
 
 
 @pytest.mark.parametrize(("overwrite", "method"), [(False, "post"), (True, "put")])

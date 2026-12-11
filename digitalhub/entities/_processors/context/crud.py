@@ -36,6 +36,12 @@ class _StoredEntity(Protocol):
     @property
     def key(self) -> str: ...
 
+    @property
+    def kind(self) -> str: ...
+
+    @property
+    def name(self) -> str: ...
+
     def to_dict(self) -> dict: ...
 
     def _update_attributes(self, obj: Any) -> None: ...
@@ -157,6 +163,13 @@ class ContextEntityCRUDProcessor:
         stored = resolve_client(obj.project).put(
             context_path(obj.project, obj.ENTITY_TYPE, obj.id), payload=obj.to_dict()
         )
+        obj._update_attributes(entity_factory.build_entity_from_dict(stored, entity_type=obj.ENTITY_TYPE))
+        return obj
+
+    def patch_context_entity(self, obj: StoredEntityT, payload: dict) -> StoredEntityT:
+        """Merge ``payload`` into ``obj`` in the backend and update it with the stored state."""
+        body = {"kind": obj.kind, "name": obj.name, "project": obj.project, "extensions": None, **payload}
+        stored = resolve_client(obj.project).patch(context_path(obj.project, obj.ENTITY_TYPE, obj.id), payload=body)
         obj._update_attributes(entity_factory.build_entity_from_dict(stored, entity_type=obj.ENTITY_TYPE))
         return obj
 

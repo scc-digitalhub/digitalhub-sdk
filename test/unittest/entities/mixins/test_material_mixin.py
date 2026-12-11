@@ -38,18 +38,17 @@ def _context(monkeypatch, files_info: list[dict] | None = None) -> SimpleNamespa
     return context
 
 
+def _patch_entity(entity, payload: dict):
+    """Fake Core PATCH: count it and merge the status of ``payload`` into ``entity``."""
+    entity.update()
+    for key, value in payload.get("status", {}).items():
+        setattr(entity.status, key, value)
+    return entity
+
+
 def _configure_material_upload(monkeypatch, store) -> None:
     monkeypatch.setattr(context_material, "get_store", Mock(return_value=store))
-
-    def update_material_entity(entity):
-        entity.update()
-        return entity
-
-    monkeypatch.setattr(
-        ContextEntityCRUDProcessor,
-        "update_context_entity",
-        staticmethod(update_material_entity),
-    )
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "patch_context_entity", staticmethod(_patch_entity))
 
 
 def test_init_extensions_defaults_to_empty_list() -> None:
@@ -206,17 +205,13 @@ def test_upload_surfaces_error_status_persistence_failure(monkeypatch) -> None:
     store.upload.side_effect = RuntimeError("unexpected storage failure")
     _configure_material_upload(monkeypatch, store)
 
-    def fail_error_status_update(upload_entity):
-        upload_entity.update()
-        if upload_entity.status.state == "ERROR":
+    def fail_error_status_patch(upload_entity, payload: dict):
+        if payload["status"]["state"] == "ERROR":
+            upload_entity.update()
             raise OSError("status update failed")
-        return upload_entity
+        return _patch_entity(upload_entity, payload)
 
-    monkeypatch.setattr(
-        ContextEntityCRUDProcessor,
-        "update_context_entity",
-        staticmethod(fail_error_status_update),
-    )
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "patch_context_entity", staticmethod(fail_error_status_patch))
 
     with pytest.raises(EntityError, match="failed to persist ERROR status: status update failed") as error:
         entity.upload("/source")
@@ -247,14 +242,13 @@ def test_upload_delegates_to_material_processor(monkeypatch) -> None:
 
 def test_track_upload_runs_the_upload_between_uploading_and_ready() -> None:
     processor = context_material.ContextEntityMaterialProcessor(Mock())
-    entity = SimpleNamespace(status=SimpleNamespace(state=None, message="old"))
+    entity = SimpleNamespace(status=SimpleNamespace(state=None, message="old", files=None))
     steps = []
-    processor.crud_processor.update_context_entity.side_effect = lambda obj: steps.append(obj.status.state)
+    processor.crud_processor.patch_context_entity.side_effect = lambda obj, payload: steps.append(payload["status"])
 
     processor.track_upload(entity, lambda: steps.append("upload"))
 
-    assert steps == ["UPLOADING", "upload", "READY"]
-    assert entity.status.message is None
+    assert steps == [{"state": "UPLOADING"}, "upload", {"state": "READY", "message": None, "files": None}]
 
 
 def test_files_reads_backend_info_and_falls_back_to_status(monkeypatch) -> None:

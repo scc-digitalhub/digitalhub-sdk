@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import typing
 
+from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.stores.api import resolve_client
 from digitalhub.stores.client.paths import context_path
 
@@ -21,20 +22,10 @@ class ContextEntityMetricsProcessor:
 
     def log_metrics(self, obj: MetricsEntityProtocol, metrics: dict[str, MetricType], overwrite: bool = False) -> None:
         """Append ``metrics`` to their series, or replace them; the first write sets ``status.metrics`` for the console."""
+        if obj.status.metrics is None:
+            ContextEntityCRUDProcessor().patch_context_entity(obj, {"status": {"metrics": {}}})
         client = resolve_client(obj.project)
         path = context_path(obj.project, obj.ENTITY_TYPE, obj.id)
-        if obj.status.metrics is None:
-            client.patch(
-                path,
-                payload={
-                    "kind": obj.kind,
-                    "name": obj.name,
-                    "project": obj.project,
-                    "status": {"metrics": {}},
-                    "extensions": None,
-                },
-            )
-            obj.status.metrics = {}
         if overwrite:
             client.put(f"{path}/metrics", payload=metrics)
         else:

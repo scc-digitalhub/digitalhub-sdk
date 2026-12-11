@@ -28,6 +28,7 @@ def _run(inputs: dict | None = None, outputs: dict | None = None, local: bool = 
     return SimpleNamespace(
         spec=SimpleNamespace(inputs=inputs),
         status=SimpleNamespace(outputs=outputs),
+        metadata=SimpleNamespace(relationships=[{"type": "consumes", "dest": DATAITEM}]),
         local_execution=lambda: local,
         add_relationship=Mock(),
     )
@@ -80,10 +81,20 @@ def test_prepare_inputs_of_a_local_run_records_what_it_consumes() -> None:
 
     processor.prepare_inputs(run)
 
-    processor.crud_processor.refresh_context_entity.assert_called_once_with(run)
     run.add_relationship.assert_called_once_with(relation="consumes", dest=DATAITEM)
-    processor.crud_processor.update_context_entity.assert_called_once_with(run)
+    processor.crud_processor.patch_context_entity.assert_called_once_with(
+        run, {"metadata": {"relationships": [{"type": "consumes", "dest": DATAITEM}]}}
+    )
     assert run.spec.inputs == {"data": {"key": DATAITEM}}
+
+
+def test_prepare_inputs_of_a_local_run_without_inputs_saves_nothing() -> None:
+    processor = _processor()
+    run = _run(inputs={})
+
+    processor.prepare_inputs(run)
+
+    processor.crud_processor.patch_context_entity.assert_not_called()
 
 
 def test_prepare_inputs_of_a_remote_run_only_passes_them_as_dictionaries() -> None:
@@ -93,5 +104,5 @@ def test_prepare_inputs_of_a_remote_run_only_passes_them_as_dictionaries() -> No
     processor.prepare_inputs(run)
 
     run.add_relationship.assert_not_called()
-    processor.crud_processor.update_context_entity.assert_not_called()
+    processor.crud_processor.patch_context_entity.assert_not_called()
     assert run.spec.inputs == {"data": {"key": DATAITEM}}

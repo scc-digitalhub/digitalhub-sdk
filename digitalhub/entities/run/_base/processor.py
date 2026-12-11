@@ -70,23 +70,19 @@ class RunProcessor:
                 run._setup_execution()
                 status = self._build_runtime(run).run(run)
             except Exception as error:
-                self.crud_processor.refresh_context_entity(run)
-                run.status.message = str(error)
                 if run.local_execution():
-                    self._transition(run, State.ERROR)
+                    self._transition(run, State.ERROR, str(error))
                 else:
-                    self.crud_processor.update_context_entity(run)
+                    self.crud_processor.patch_context_entity(run, {"status": {"message": str(error)}})
                 raise
         finally:
             self.end_execution(run)
 
-        self.crud_processor.refresh_context_entity(run)
         if run.local_execution():
             self._check_transition(run, status.get("state"))
         else:
             status.pop("state", None)
-        run.set_status({**run.status.to_dict(), **status})
-        self.crud_processor.update_context_entity(run)
+        self.crud_processor.patch_context_entity(run, {"status": status})
         return run
 
     def start_execution(self, run: Run) -> None:
@@ -166,12 +162,12 @@ class RunProcessor:
         """
         return registry.get_runtime_builder(run.kind).build(project=run.project)
 
-    def _transition(self, run: Run, state: State) -> None:
-        """Move ``run`` to ``state`` and save it; a local run must allow the transition."""
+    def _transition(self, run: Run, state: State, message: str | None = None) -> None:
+        """Move ``run`` to ``state``, with an optional message; a local run must allow the transition."""
         if run.local_execution():
             self._check_transition(run, state.value)
-        run.status.state = state.value
-        self.crud_processor.update_context_entity(run)
+        status = {"state": state.value} if message is None else {"state": state.value, "message": message}
+        self.crud_processor.patch_context_entity(run, {"status": status})
 
     @staticmethod
     def _check_transition(run: Run, state: str | None) -> None:

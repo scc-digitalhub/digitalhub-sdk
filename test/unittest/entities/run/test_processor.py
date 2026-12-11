@@ -47,6 +47,13 @@ def _waiting_run(monkeypatch, action: str = "job", **status) -> SimpleNamespace:
     )
 
 
+def _fake_patch(run, payload: dict):
+    """Fake Core PATCH: merge the status of ``payload`` into ``run``, as the stored state does."""
+    for key, value in payload.get("status", {}).items():
+        setattr(run.status, key, value)
+    return run
+
+
 def _use_runtime(monkeypatch, runtime) -> None:
     builder = Mock()
     builder.build.return_value = runtime
@@ -146,7 +153,7 @@ def test_get_task_reads_the_task_by_id_through_crud() -> None:
 
 def test_build_preserves_fields_from_runtime_merge(monkeypatch) -> None:
     processor = RunProcessor(Mock())
-    processor.crud_processor.update_context_entity = Mock()
+    processor.crud_processor.patch_context_entity = Mock(side_effect=_fake_patch)
     run = SimpleNamespace(
         id="run-id",
         kind="python+run",
@@ -170,7 +177,7 @@ def test_build_preserves_fields_from_runtime_merge(monkeypatch) -> None:
 
     assert run.spec.future_backend_field == "preserved"
     assert run.status.state == State.BUILT.value
-    processor.crud_processor.update_context_entity.assert_called_once_with(run)
+    processor.crud_processor.patch_context_entity.assert_called_once_with(run, {"status": {"state": "BUILT"}})
 
 
 def test_wait_returns_without_sleep_for_terminal_state(monkeypatch) -> None:
@@ -271,13 +278,12 @@ def test_build_of_a_local_run_starts_only_from_created(monkeypatch) -> None:
         processor.build(run)
 
     get_runtime_builder.assert_not_called()
-    processor.crud_processor.update_context_entity.assert_not_called()
+    processor.crud_processor.patch_context_entity.assert_not_called()
 
 
 def test_run_marks_a_local_run_as_error_when_setup_fails() -> None:
     processor = RunProcessor(Mock())
-    processor.crud_processor.refresh_context_entity = Mock()
-    processor.crud_processor.update_context_entity = Mock()
+    processor.crud_processor.patch_context_entity = Mock(side_effect=_fake_patch)
     processor.start_execution = Mock()
     processor.end_execution = Mock()
     run = SimpleNamespace(
@@ -293,13 +299,14 @@ def test_run_marks_a_local_run_as_error_when_setup_fails() -> None:
     processor.end_execution.assert_called_once_with(run)
     assert run.status.state == State.ERROR.value
     assert run.status.message == "setup failed"
-    processor.crud_processor.update_context_entity.assert_called_once_with(run)
+    processor.crud_processor.patch_context_entity.assert_called_once_with(
+        run, {"status": {"state": "ERROR", "message": "setup failed"}}
+    )
 
 
 def test_run_ends_execution_when_runtime_fails(monkeypatch) -> None:
     processor = RunProcessor(Mock())
-    processor.crud_processor.refresh_context_entity = Mock()
-    processor.crud_processor.update_context_entity = Mock()
+    processor.crud_processor.patch_context_entity = Mock(side_effect=_fake_patch)
     processor.start_execution = Mock()
     processor.end_execution = Mock()
     run = SimpleNamespace(
@@ -339,12 +346,12 @@ def test_start_execution_validates_state_before_registration(state: str) -> None
         processor.start_execution(run)
 
     context.set_run.assert_not_called()
-    processor.crud_processor.update_context_entity.assert_not_called()
+    processor.crud_processor.patch_context_entity.assert_not_called()
 
 
 def test_start_execution_rolls_back_registration() -> None:
     processor = RunProcessor(Mock())
-    processor.crud_processor.update_context_entity = Mock(side_effect=RuntimeError("update failed"))
+    processor.crud_processor.patch_context_entity = Mock(side_effect=RuntimeError("patch failed"))
     context = Mock()
     run = SimpleNamespace(
         id="run-id",
@@ -353,7 +360,7 @@ def test_start_execution_rolls_back_registration() -> None:
         _context=Mock(return_value=context),
     )
 
-    with pytest.raises(RuntimeError, match="update failed"):
+    with pytest.raises(RuntimeError, match="patch failed"):
         processor.start_execution(run)
 
     context.set_run.assert_called_once_with(run)
@@ -369,31 +376,27 @@ def test_start_execution_rolls_back_registration() -> None:
 )
 def test_run_state_precedence(monkeypatch, local_execution: bool, expected_state: str) -> None:
     processor = RunProcessor(Mock())
-    processor.crud_processor.refresh_context_entity = Mock()
-    processor.crud_processor.update_context_entity = Mock()
+    processor.crud_processor.patch_context_entity = Mock(side_effect=_fake_patch)
     processor.start_execution = Mock()
     processor.end_execution = Mock()
     run = SimpleNamespace(
         id="run-id",
         kind="python+run",
         project="project",
-        status=SimpleNamespace(
-            state=State.RUNNING.value,
-            to_dict=Mock(return_value={"state": State.RUNNING.value}),
-        ),
+        status=SimpleNamespace(state=State.RUNNING.value),
         _setup_execution=Mock(),
         local_execution=Mock(return_value=local_execution),
         to_dict=Mock(return_value={}),
     )
     runtime = Mock()
-    runtime.run.return_value = {"state": State.COMPLETED.value}
-    run.set_status = Mock(side_effect=lambda status: setattr(run, "status", SimpleNamespace(state=status["state"])))
+    runtime.run.return_value = {"state": State.COMPLETED.value, "results": {"x": 1}}
     _use_runtime(monkeypatch, runtime)
 
     result = processor.run(run)
 
     assert result is run
-    run.set_status.assert_called_once_with({"state": expected_state})
+    sent = {"state": expected_state, "results": {"x": 1}} if local_execution else {"results": {"x": 1}}
+    processor.crud_processor.patch_context_entity.assert_called_once_with(run, {"status": sent})
     assert run.status.state == expected_state
 
 

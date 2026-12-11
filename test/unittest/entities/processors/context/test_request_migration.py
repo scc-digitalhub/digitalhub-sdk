@@ -104,6 +104,28 @@ def test_update_context_entity_puts_the_entity(monkeypatch) -> None:
     context.client.put.assert_called_once_with("/api/v1/-/demo/artifacts/artifact-id", payload=entity_dict)
 
 
+def test_patch_context_entity_sends_the_payload_with_the_identity_and_no_extensions(monkeypatch) -> None:
+    context = _context(monkeypatch)
+    context.client.patch.return_value = {"id": "artifact-id"}
+    entity = _entity({})
+    entity.kind = "artifact"
+    entity.name = "my-artifact"
+
+    ContextEntityCRUDProcessor().patch_context_entity(entity, {"status": {"state": "READY"}})
+
+    context.client.patch.assert_called_once_with(
+        "/api/v1/-/demo/artifacts/artifact-id",
+        payload={
+            "kind": "artifact",
+            "name": "my-artifact",
+            "project": "demo",
+            "extensions": None,
+            "status": {"state": "READY"},
+        },
+    )
+    entity._update_attributes.assert_called_once_with("entity")
+
+
 def test_delete_context_entity_all_versions_sends_name_and_cascade(monkeypatch) -> None:
     context = _context(monkeypatch)
     context.client.delete.return_value = {"deleted": True}

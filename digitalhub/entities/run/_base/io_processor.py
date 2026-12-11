@@ -66,15 +66,14 @@ class RunIOProcessor:
         """
         Prepare the inputs of a run about to execute.
 
-        A local run consumes its inputs, and the runtime receives them as
-        dictionaries in ``spec.inputs``.
+        A local run records the inputs it consumes, and the runtime receives
+        them as dictionaries in ``spec.inputs``.
         """
-        self.crud_processor.refresh_context_entity(run)
         inputs = self.inputs(run, as_dict=True)
-        if run.local_execution():
+        if run.local_execution() and inputs:
             for entity in inputs.values():
                 run.add_relationship(relation=Relationship.CONSUMES.value, dest=entity.get("key"))
-            self.crud_processor.update_context_entity(run)
+            self.crud_processor.patch_context_entity(run, {"metadata": {"relationships": run.metadata.relationships}})
         cast(_InputsSpec, run.spec).inputs = inputs
 
     def _read(self, key: str, as_dict: bool) -> ContextEntity | dict:

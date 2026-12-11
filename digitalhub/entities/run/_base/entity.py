@@ -15,6 +15,7 @@ from digitalhub.entities._mixin.extensions.mixin import ExtensionsMixin
 from digitalhub.entities._mixin.metrics.mixin import MetricsMixin
 from digitalhub.entities._mixin.unversioned.mixin import UnversionedMixin
 from digitalhub.entities._processors.context.control import ContextEntityControlProcessor
+from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities.run._base.io_processor import RunIOProcessor
 from digitalhub.entities.run._base.processor import RunProcessor
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
@@ -348,6 +349,30 @@ class Run(ContextEntity[RunSpecT_co, RunStatusT_co], UnversionedMixin, MetricsMi
         """
         # The factory builds the status class of the kind, typed as the base one.
         self.status = typing.cast("RunStatusT_co", entity_factory.build_status(self.kind, **status))
+
+    def update_status(self, status: dict) -> Run:
+        """
+        Update the run status in the backend, merging ``status`` into the stored one.
+
+        Only the given fields change: nested dictionaries are merged, lists are
+        replaced and a field set to None is removed. A new ``state`` goes through
+        the run lifecycle. The run is then updated with the stored state.
+
+        Parameters
+        ----------
+        status : dict
+            Status fields to update.
+
+        Returns
+        -------
+        Run
+            Run updated.
+
+        Examples
+        --------
+        >>> run.update_status({"results": {"accuracy": 0.9}})
+        """
+        return ContextEntityCRUDProcessor().patch_context_entity(self, {"status": status})
 
 
 class BuildRun(BuildRunMixin, Run):

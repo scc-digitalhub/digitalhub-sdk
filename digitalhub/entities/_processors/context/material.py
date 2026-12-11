@@ -67,12 +67,10 @@ class ContextEntityMaterialProcessor:
     def track_upload(self, obj: MaterialProtocol, upload: Callable[[], object]) -> None:
         """Run ``upload`` with the entity UPLOADING, then READY, or ERROR if it fails."""
         try:
-            obj.status.state = State.UPLOADING.value
-            self.crud_processor.update_context_entity(obj)
+            self.crud_processor.patch_context_entity(obj, {"status": {"state": State.UPLOADING.value}})
             upload()
-            obj.status.message = None
-            obj.status.state = State.READY.value
-            self.crud_processor.update_context_entity(obj)
+            status = {"state": State.READY.value, "message": None, "files": obj.status.files}
+            self.crud_processor.patch_context_entity(obj, {"status": status})
         except Exception as error:
             if isinstance(error, (FileNotFoundError, EntityErrorFileNotFound)):
                 msg = f"Upload failed: {error}. Please verify that the specified source files are correct and exist."
@@ -84,7 +82,7 @@ class ContextEntityMaterialProcessor:
             obj.status.message = msg
             obj.status.state = State.ERROR.value
             try:
-                self.crud_processor.update_context_entity(obj)
+                self.crud_processor.patch_context_entity(obj, {"status": {"state": State.ERROR.value, "message": msg}})
             except Exception as status_error:
                 msg = f"{msg}; failed to persist ERROR status: {status_error}"
                 obj.status.message = msg
@@ -161,8 +159,7 @@ class ContextEntityMaterialProcessor:
             obj.status.files = files_info
             return
 
-        obj.status.files = []
-        self.crud_processor.update_context_entity(obj)
+        self.crud_processor.patch_context_entity(obj, {"status": {"files": []}})
         resolve_client(obj.project).put(
             f"{context_path(obj.project, obj.ENTITY_TYPE, obj.id)}/files/info", payload=files_info
         )

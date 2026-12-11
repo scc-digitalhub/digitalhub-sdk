@@ -4,6 +4,7 @@
 
 from unittest.mock import Mock
 
+from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities.run._base.entity import (
     BuildRun,
     EntityIORunMixin,
@@ -23,6 +24,15 @@ def test_build_delegates_to_executable_processor(monkeypatch) -> None:
 
     assert run.build() is None
     build_run.assert_called_once_with(run)
+
+
+def test_update_status_patches_only_the_status(monkeypatch) -> None:
+    run = object.__new__(Run)
+    patch = Mock(return_value=run)
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "patch_context_entity", patch)
+
+    assert run.update_status({"results": {"x": 1}}) is run
+    patch.assert_called_once_with(run, {"status": {"results": {"x": 1}}})
 
 
 def test_run_delegates_to_executable_processor(monkeypatch) -> None:
