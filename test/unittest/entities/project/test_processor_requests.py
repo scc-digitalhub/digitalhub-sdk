@@ -70,7 +70,7 @@ def test_update_project_entity_puts_the_project(monkeypatch) -> None:
 
     assert processor.update_project_entity(project) is project
 
-    client.put.assert_called_once_with("/api/v1/projects/demo", payload={"name": "updated"})
+    client.put.assert_called_once_with("/api/v1/projects/demo", payload={"name": "updated", "extensions": None})
     processor._registered.assert_called_once_with({"name": "updated"})
     project._update_attributes.assert_called_once_with("registered")
 

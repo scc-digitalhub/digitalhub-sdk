@@ -403,7 +403,7 @@ def test_update_artifact_updates_the_passed_entity(monkeypatch) -> None:
 
     assert context_crud.update_artifact(entity) is entity
     assert entity.metadata.description == "stored"
-    assert context.client.put.call_args.kwargs["payload"] == payload
+    assert context.client.put.call_args.kwargs["payload"] == {**payload, "extensions": None}
 
 
 def test_register_artifact_creates_the_entity_ready(monkeypatch) -> None:
@@ -430,3 +430,25 @@ def test_artifact_state_is_not_a_parameter(monkeypatch) -> None:
         )
     with pytest.raises(TypeError, match="state"):
         artifact_crud.register_artifact(project="my-project", source=source, name="my-model", state="ERROR")
+
+
+def test_update_leaves_the_stored_extensions_of_an_entity_read_from_a_list(monkeypatch) -> None:
+    # Lists come back from Core with empty extensions: sending them would delete the stored ones.
+    obj = {
+        "project": "my-project",
+        "kind": "artifact",
+        "name": "artifact",
+        "id": "artifact-id",
+        "metadata": {"project": "my-project", "name": "artifact"},
+        "spec": {"path": "s3://bucket/artifact"},
+        "status": {"state": "READY"},
+        "extensions": [],
+    }
+    entity = entity_factory.build_entity_from_dict(obj)
+    client = Mock()
+    client.put.return_value = obj
+    monkeypatch.setattr(crud_processor_module, "resolve_client", Mock(return_value=client))
+
+    entity.save(update=True)
+
+    assert client.put.call_args.kwargs["payload"]["extensions"] is None

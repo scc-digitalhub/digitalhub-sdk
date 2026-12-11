@@ -159,10 +159,11 @@ class ContextEntityCRUDProcessor:
         return [entity_factory.build_entity_from_dict(o, entity_type=entity_type) for o in objs]
 
     def update_context_entity(self, obj: StoredEntityT) -> StoredEntityT:
-        """Update ``obj`` in the backend and update it with the stored state."""
-        stored = resolve_client(obj.project).put(
-            context_path(obj.project, obj.ENTITY_TYPE, obj.id), payload=obj.to_dict()
-        )
+        """Update ``obj`` in the backend, leaving its stored extensions, and update it with the stored state."""
+        payload = obj.to_dict()
+        if "extensions" in payload:
+            payload["extensions"] = None
+        stored = resolve_client(obj.project).put(context_path(obj.project, obj.ENTITY_TYPE, obj.id), payload=payload)
         obj._update_attributes(entity_factory.build_entity_from_dict(stored, entity_type=obj.ENTITY_TYPE))
         return obj
 

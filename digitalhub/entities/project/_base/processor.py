@@ -223,8 +223,9 @@ class ProjectProcessor:
         return metadata_embedded or not (no_status and no_spec)
 
     def update_project_entity(self, project: Project) -> Project:
-        """Update ``project`` in the backend, register its context and update it with the stored state."""
-        stored = resolve_client().put(base_path(project.ENTITY_TYPE, project.name), payload=project.to_dict())
+        """Update ``project`` in the backend, leaving its stored extensions, register its context and update it."""
+        payload = {**project.to_dict(), "extensions": None}
+        stored = resolve_client().put(base_path(project.ENTITY_TYPE, project.name), payload=payload)
         project._update_attributes(self._registered(stored))
         return project
 
