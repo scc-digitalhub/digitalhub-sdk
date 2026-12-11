@@ -14,7 +14,6 @@ from digitalhub.entities._commons.enums import State
 from digitalhub.entities.log._base.entity import Log
 from digitalhub.entities.run._base.processor import RunProcessor
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
-from digitalhub.entities.run._base.spec import RunSpec
 from digitalhub.utils.exceptions import EntityError
 from digitalhub.utils.generic_utils import encode_string
 
@@ -103,81 +102,32 @@ def test_execute_waits_for_backend_run_when_requested() -> None:
     processor.wait.assert_called_once_with(run, log_info=False)
 
 
-def test_get_executable_reads_reference_through_crud(monkeypatch) -> None:
-    executable = Mock()
-    executable.to_dict.return_value = {"kind": "python-function"}
-    crud_processor = Mock()
-    crud_processor.read_context_entity.return_value = executable
-    processor = RunProcessor(crud_processor)
-    monkeypatch.setattr(
-        run_processor_module.entity_factory,
-        "get_executable_kind",
-        Mock(return_value="python-function"),
-    )
-    monkeypatch.setattr(run_processor_module.entity_factory, "get_entity_type_from_kind", Mock(return_value="function"))
-    run = SimpleNamespace(
-        kind="python-run",
-        project="project",
-        spec=SimpleNamespace(function="python-function://project/model:version"),
-    )
-
-    result = processor.get_executable(run)
-
-    assert result == {"kind": "python-function"}
-    crud_processor.read_context_entity.assert_called_once_with(
-        "model",
-        entity_type="function",
-        project="project",
-        entity_id="version",
-    )
-
-
-def test_get_task_reads_the_task_by_id_through_crud() -> None:
-    task = Mock()
-    task.to_dict.return_value = {"kind": "python-task"}
-    crud_processor = Mock()
-    crud_processor.read_context_entity.return_value = task
-    processor = RunProcessor(crud_processor)
-    run = SimpleNamespace(project="project", spec=SimpleNamespace(task="task://project/task-id"))
-
-    result = processor.get_task(run)
-
-    assert result == {"kind": "python-task"}
-    crud_processor.read_context_entity.assert_called_once_with(
-        "task-id",
-        entity_type="task",
-        project="project",
-        entity_id="task-id",
-    )
-
-
-def test_build_preserves_fields_from_runtime_merge(monkeypatch) -> None:
+def test_build_only_moves_the_run_to_built_and_core_builds_the_spec(monkeypatch) -> None:
     processor = RunProcessor(Mock())
-    processor.crud_processor.patch_context_entity = Mock(side_effect=_fake_patch)
+    built = {"task": "task://project/task-id", "function": "function-ref", "source": {"code": "..."}}
+
+    def core_patch(run, payload):
+        _fake_patch(run, payload)
+        run.spec = built
+        return run
+
+    processor.crud_processor.patch_context_entity = Mock(side_effect=core_patch)
+    get_runtime_builder = Mock()
+    monkeypatch.setattr(run_processor_module.registry, "get_runtime_builder", get_runtime_builder)
     run = SimpleNamespace(
         id="run-id",
-        kind="python+run",
-        project="project",
-        spec=RunSpec(task="task://project/task-id"),
+        spec={"task": "task://project/task-id"},
         status=SimpleNamespace(state=State.CREATED.value),
         local_execution=Mock(return_value=True),
-        to_dict=Mock(return_value={"spec": {"task": "task://project/task-id"}}),
     )
-    processor.get_executable = Mock(return_value={"spec": {"function": "function-ref"}})
-    processor.get_task = Mock(return_value={"spec": {"instructions": ["build"]}})
-    runtime = Mock()
-    runtime.build.return_value = {
-        "task": "task://project/task-id",
-        "function": "function-ref",
-        "future_backend_field": "preserved",
-    }
-    _use_runtime(monkeypatch, runtime)
 
     processor.build(run)
 
-    assert run.spec.future_backend_field == "preserved"
     assert run.status.state == State.BUILT.value
+    assert run.spec == built
     processor.crud_processor.patch_context_entity.assert_called_once_with(run, {"status": {"state": "BUILT"}})
+    processor.crud_processor.read_context_entity.assert_not_called()
+    get_runtime_builder.assert_not_called()
 
 
 def test_wait_returns_without_sleep_for_terminal_state(monkeypatch) -> None:
@@ -263,11 +213,8 @@ def test_wait_hands_a_serve_run_to_the_serve_processor(monkeypatch) -> None:
     processor.crud_processor.refresh_context_entity.assert_not_called()
 
 
-def test_build_of_a_local_run_starts_only_from_created(monkeypatch) -> None:
+def test_build_of_a_local_run_starts_only_from_created() -> None:
     processor = RunProcessor(Mock())
-    processor.crud_processor.update_context_entity = Mock()
-    get_runtime_builder = Mock()
-    monkeypatch.setattr(run_processor_module.registry, "get_runtime_builder", get_runtime_builder)
     run = SimpleNamespace(
         id="run-id",
         status=SimpleNamespace(state=State.COMPLETED.value),
@@ -277,7 +224,6 @@ def test_build_of_a_local_run_starts_only_from_created(monkeypatch) -> None:
     with pytest.raises(EntityError, match="cannot go from COMPLETED to BUILT"):
         processor.build(run)
 
-    get_runtime_builder.assert_not_called()
     processor.crud_processor.patch_context_entity.assert_not_called()
 
 

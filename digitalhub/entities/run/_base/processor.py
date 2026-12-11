@@ -6,8 +6,7 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.entities._commons.enums import EntityKinds, EntityTypes, State
-from digitalhub.entities._commons.keys import EntityRef
+from digitalhub.entities._commons.enums import EntityKinds, State
 from digitalhub.entities._commons.utils import ensure_instance
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities.log._base.entity import Log
@@ -49,16 +48,7 @@ class RunProcessor:
         return self.run(run)
 
     def build(self, run: Run) -> None:
-        """Build a run specification with its executable, task, and runtime."""
-        if run.local_execution():
-            self._check_transition(run, State.BUILT.value)
-        runtime = self._build_runtime(run)
-        spec = runtime.build(
-            self.get_executable(run),
-            self.get_task(run),
-            run.to_dict(),
-        )
-        run.spec = run.spec.from_dict(spec)
+        """Move a run to BUILT; Core builds its spec from the executable and the task."""
         self._transition(run, State.BUILT)
 
     def run(self, run: Run) -> Run:
@@ -174,27 +164,3 @@ class RunProcessor:
         """Raise if a local run cannot go from its state to ``state``."""
         if state not in LOCAL_RUN_TRANSITIONS.get(run.status.state, frozenset()):
             raise EntityError(f"Local run {run.id} cannot go from {run.status.state} to {state}.")
-
-    def get_executable(self, run: Run) -> dict:
-        """Read the executable related to a run."""
-        exec_kind = entity_factory.get_executable_kind(run.kind)
-        entity_type = entity_factory.get_entity_type_from_kind(exec_kind)
-        ref = EntityRef.parse(getattr(run.spec, entity_type))
-        if ref.name is None:
-            raise ValueError(f"Run executable reference for '{entity_type}' must contain a name and id.")
-        return self.crud_processor.read_context_entity(
-            ref.name,
-            entity_type=entity_type,
-            project=run.project,
-            entity_id=ref.id,
-        ).to_dict()
-
-    def get_task(self, run: Run) -> dict:
-        """Read the task related to a run."""
-        task_id = EntityRef.parse(run.spec.task).id
-        return self.crud_processor.read_context_entity(
-            task_id,
-            entity_type=EntityTypes.TASK.value,
-            project=run.project,
-            entity_id=task_id,
-        ).to_dict()

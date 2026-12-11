@@ -40,16 +40,6 @@ class Runtime(ABC, Generic[RunSpecT]):
     def __init__(self, project: str) -> None:
         self.project = project
 
-    def build(self, executable: dict, task: dict, run: dict) -> dict:
-        """
-        Build run specification from executable, task and run configurations.
-        """
-        return {
-            **executable.get("spec", {}),
-            **task.get("spec", {}),
-            **run.get("spec", {}),
-        }
-
     @abstractmethod
     def run(self, run: Run[RunSpecT]) -> dict:
         """
