@@ -5,64 +5,63 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
+
 import digitalhub.entities._processors.context.metrics as metrics_module
 from digitalhub.entities._processors.context.metrics import ContextEntityMetricsProcessor
 
-
-def _context() -> tuple[SimpleNamespace, Mock, object]:
-    client = Mock()
-    context = SimpleNamespace(name="context-project", client=client)
-    return context, client, object()
+PATH = "/api/v1/-/project/runs/run-id"
 
 
-def _run() -> SimpleNamespace:
+def _run(metrics: dict | None = None) -> SimpleNamespace:
     return SimpleNamespace(
         project="project",
         ENTITY_TYPE="run",
+        kind="python+job:run",
+        name="run-id",
         id="run-id",
-        status=SimpleNamespace(metrics=None),
-        _entity_has_metrics=True,
+        status=SimpleNamespace(metrics=metrics),
     )
 
 
-def test_get_metrics_reads_the_metrics_of_the_entity(monkeypatch) -> None:
-    context, client, _ = _context()
+@pytest.fixture
+def client(monkeypatch) -> Mock:
+    client = Mock()
+    monkeypatch.setattr(metrics_module, "resolve_client", Mock(return_value=client))
+    return client
+
+
+def test_get_metrics_reads_the_metrics_of_the_entity(client) -> None:
     client.get.return_value = {"accuracy": 0.9}
-    monkeypatch.setattr(metrics_module, "resolve_client", Mock(return_value=context.client))
 
-    result = ContextEntityMetricsProcessor().get_metrics(_run())
-
-    assert result == {"accuracy": 0.9}
-    client.get.assert_called_once_with("/api/v1/-/project/runs/run-id/metrics")
+    assert ContextEntityMetricsProcessor().get_metrics(_run()) == {"accuracy": 0.9}
+    client.get.assert_called_once_with(f"{PATH}/metrics")
 
 
-def test_log_metric_puts_one_metric(monkeypatch) -> None:
-    context, client, _ = _context()
-    client.get.return_value = {"accuracy": [0.8]}
-    monkeypatch.setattr(metrics_module, "resolve_client", Mock(return_value=context.client))
+def test_first_log_sets_status_metrics_with_a_patch(client) -> None:
+    run = _run()
 
-    result = ContextEntityMetricsProcessor(Mock()).log_metric(_run(), "accuracy", 0.9)
+    ContextEntityMetricsProcessor().log_metrics(run, {"loss": 0.4})
 
-    assert result is None
-    client.put.assert_called_once_with("/api/v1/-/project/runs/run-id/metrics/accuracy", payload=[0.8, 0.9])
-
-
-def test_log_metrics_reads_the_stored_metrics_once(monkeypatch) -> None:
-    context, client, _ = _context()
-    client.get.return_value = {"loss": [0.5]}
-    monkeypatch.setattr(metrics_module, "resolve_client", Mock(return_value=context.client))
-    model = SimpleNamespace(
-        project="project",
-        ENTITY_TYPE="model",
-        id="model-id",
-        status=SimpleNamespace(metrics=None),
-        _entity_has_metrics=False,
+    client.patch.assert_called_once_with(
+        PATH,
+        payload={
+            "kind": "python+job:run",
+            "name": "run-id",
+            "project": "project",
+            "status": {"metrics": {}},
+            "extensions": None,
+        },
     )
+    client.post.assert_called_once_with(f"{PATH}/metrics", payload={"loss": 0.4})
+    assert run.status.metrics == {}
 
-    ContextEntityMetricsProcessor().log_metrics(model, {"loss": 0.4, "accuracy": 0.9})
 
-    client.get.assert_called_once()
-    assert [(c.args[0].rsplit("/", 1)[1], c.kwargs["payload"]) for c in client.put.call_args_list] == [
-        ("loss", [0.5, 0.4]),
-        ("accuracy", 0.9),
-    ]
+@pytest.mark.parametrize(("overwrite", "method"), [(False, "post"), (True, "put")])
+def test_log_metrics_appends_or_replaces_in_one_request(client, overwrite: bool, method: str) -> None:
+    metrics = {"loss": [{"step": 1, "value": 0.4}], "accuracy": 0.9}
+
+    ContextEntityMetricsProcessor().log_metrics(_run({}), metrics, overwrite)
+
+    client.patch.assert_not_called()
+    getattr(client, method).assert_called_once_with(f"{PATH}/metrics", payload=metrics)

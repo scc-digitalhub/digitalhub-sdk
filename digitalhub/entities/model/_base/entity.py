@@ -35,5 +35,4 @@ class Model(ContextEntity[ModelSpec, ModelStatus], VersionedMixin, MaterialMixin
     ) -> None:
         super().__init__(project, kind, metadata, spec, status, user)
         self._init_versioned_identity(project, name, uuid, kind)
-        self._init_metrics_state()
         self._init_extensions(extensions)

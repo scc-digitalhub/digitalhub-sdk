@@ -225,7 +225,6 @@ class Run(ContextEntity[RunSpecT_co, RunStatusT_co], UnversionedMixin, MetricsMi
         self._init_unversioned_identity(project, uuid, kind)
 
         self.name = name
-        self._init_metrics_state()
 
         self._init_extensions(extensions)
 

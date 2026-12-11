@@ -24,18 +24,19 @@ class MetricsMixin:
     id: str
     key: str
 
-    def _init_metrics_state(self) -> None:
-        self._entity_has_metrics: bool | None = None
-
     @property
     def metrics(self: MetricsEntityProtocol) -> dict[str, MetricType]:
         """
-        Get metrics from entity status.
+        Get the metrics of the entity.
+
+        A series whose points were written together, with steps 0..n-1, is returned
+        as a number or a list of numbers; any other series as a point or a list of
+        points (``{"_time": ..., "step": ..., "value": ...}``).
 
         Returns
         -------
         dict[str, MetricType]
-            Metrics dictionary.
+            Metrics by name.
         """
         return ContextEntityMetricsProcessor().get_metrics(self)
 
@@ -47,31 +48,31 @@ class MetricsMixin:
         single_value: bool = False,
     ) -> None:
         """
-        Log metric into entity status.
-        A metric is named by a key and value (single number or list of numbers).
-        The metric by default is put in a list or appended to an existing list.
-        If single_value is True, the value will be a single number.
+        Log a metric of the entity.
+
+        A metric is a series of points named by ``key``. The value is a number, a list
+        of numbers, a point or a list of points. A point is a dict with ``value`` and
+        optionally ``step`` and ``_time`` (epoch milliseconds, the write time when
+        missing). Numbers get the next steps of the series. By default the value is
+        appended to the series.
 
         Parameters
         ----------
         key : str
-            Key of the metric.
+            Name of the metric.
         value : MetricType
             Value of the metric.
         overwrite : bool
-            If True, overwrite existing metric.
+            If True, replace the series.
         single_value : bool
-            If True, value is a single value.
+            If True, replace the series, as with ``overwrite``.
 
         Examples
         --------
-        Log a new value in a list
+        Append a value
         >>> entity.log_metric("loss", 0.002)
 
-        Append a new value in a list
-        >>> entity.log_metric("loss", 0.0019)
-
-        Log a list of values and append them to existing metric:
+        Append a list of values
         >>> entity.log_metric(
         ...     "loss",
         ...     [
@@ -80,21 +81,20 @@ class MetricsMixin:
         ...     ],
         ... )
 
-        Log a single value (not represented as list):
+        Append a point with an explicit step
+        >>> entity.log_metric(
+        ...     "loss",
+        ...     {"step": 100, "value": 0.0012},
+        ... )
+
+        Replace the series with a single value
         >>> entity.log_metric(
         ...     "accuracy",
         ...     0.9,
-        ...     single_value=True,
-        ... )
-
-        Log a list of values and overwrite existing metric:
-        >>> entity.log_metric(
-        ...     "accuracy",
-        ...     [0.8, 0.9],
         ...     overwrite=True,
         ... )
         """
-        ContextEntityMetricsProcessor().log_metric(self, key, value, overwrite, single_value)
+        ContextEntityMetricsProcessor().log_metrics(self, {key: value}, overwrite or single_value)
 
     def log_metrics(
         self: MetricsEntityProtocol,
@@ -102,19 +102,20 @@ class MetricsMixin:
         overwrite: bool = False,
     ) -> None:
         """
-        Log metrics into entity status. If a metric is a list, it will be logged as a list.
-        Otherwise, it will be logged as a single value.
+        Log many metrics of the entity in one request.
+
+        Each value is appended to its series, as in ``log_metric``.
 
         Parameters
         ----------
         metrics : dict[str, MetricType]
-            Dict of metrics to log.
+            Metrics to log, by name.
         overwrite : bool
-            If True, overwrite existing metrics.
+            If True, replace the series.
 
         Examples
         --------
-        Log multiple metrics at once
+        Append to many metrics
         >>> entity.log_metrics(
         ...     {
         ...         "loss": 0.002,
@@ -122,26 +123,18 @@ class MetricsMixin:
         ...     }
         ... )
 
-        Log metrics with lists and single values
+        Append points
         >>> entity.log_metrics(
         ...     {
         ...         "loss": [
-        ...             0.1,
-        ...             0.05,
+        ...             {"step": 1, "value": 0.1},
+        ...             {"step": 2, "value": 0.05},
         ...         ],
         ...         "epoch": 10,
         ...     }
         ... )
 
-        Append to existing metrics (default behavior)
-        >>> entity.log_metrics(
-        ...     {
-        ...         "loss": 0.001,
-        ...         "accuracy": 0.96,
-        ...     }
-        ... )  # Appends to existing
-
-        Overwrite existing metrics
+        Replace the series
         >>> entity.log_metrics(
         ...     {
         ...         "loss": 0.0005,
