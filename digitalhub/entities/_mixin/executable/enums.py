@@ -13,4 +13,5 @@ class ExecutableActions(Enum):
     """
 
     BUILD = "build"
+    JOB = "job"
     SERVE = "serve"
