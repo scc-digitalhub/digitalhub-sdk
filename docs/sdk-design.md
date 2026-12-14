@@ -106,7 +106,7 @@ python = "digitalhub_runtime_python:entity_plugins"
 - its **shortcut functions**, such as `log_mlflow()` in modelserve. Only model kinds have them: functions and workflows are created with `new_function(kind=...)` and `new_workflow(kind=...)`;
 - the **runtime** that executes its runs in the SDK, locally or inside the container: it builds the run spec and runs it. A runtime whose runs execute only in Core, such as container, has none.
 
-Everything a runtime needs from the core is imported from `digitalhub.plugins`. The core never imports a runtime: it does not know which ones are installed.
+A runtime imports from the core only `digitalhub.plugins` and the user API of `digitalhub`, such as `get_function`. A runtime built on another one, such as hydra and ray on python, does the same with that runtime: it imports its `plugins` (`digitalhub_runtime_python.plugins`) and its package, never its other modules. The contract check in each runtime's tests fails on any other import, so the core and the base runtimes can move their internals without breaking the others. The core never imports a runtime: it does not know which ones are installed.
 
 The registry loads the runtimes on first need, after the core kinds. A few behaviors follow from this:
 
@@ -152,7 +152,7 @@ Nothing else is configurable. Timeouts and page sizes are constants in the modul
 ## Design principles
 
 - **Core is the authority.** Mirror Core's models. Do not repeat a check Core already makes; before adding one, look at whether Core does it. Validate in the SDK only what Core cannot see, or what would otherwise fail silently or with an unreadable error.
-- **Runtimes are plugins.** They use only `digitalhub.plugins`, and the core never depends on them.
+- **Runtimes are plugins.** They use only `digitalhub.plugins` and the user API of `digitalhub`, and the core never depends on them.
 - **Plain, explicit code.** Prefer class statements, `isinstance` and direct calls to generated types, attribute lookups by name and wrappers around a single call. Comments explain why, not what.
 - **Build for current use cases.** No option, parameter or feature without a caller that needs it today. New public API is discussed before it is added.
 - **Processors are created where they are used.** No shared instances. Composition, not inheritance. A processor used by a single type or kind lives next to that entity; only the shared ones stay in `entities/_processors`.

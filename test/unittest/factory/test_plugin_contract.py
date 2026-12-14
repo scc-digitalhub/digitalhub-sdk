@@ -204,14 +204,18 @@ def test_a_wrong_runtime_builder_path_is_reported_even_without_its_dependencies(
         check_plugin_package(package, kinds=ALL_KINDS)
 
 
-def test_imports_from_private_core_modules_are_reported(make_package: MakePackage) -> None:
+def test_imports_of_core_modules_other_than_plugins_are_reported(make_package: MakePackage) -> None:
     package = make_package(
         extra={
             "utils.py": (
-                "import typing\n\n"
+                "import typing\n"
+                "import digitalhub\n"
+                "from digitalhub import get_function\n"
+                "from digitalhub.plugins import Spec\n"
                 "if typing.TYPE_CHECKING:\n"
                 "    from digitalhub.entities._base.entity.spec import Spec\n"
                 "from digitalhub.utils.logger.logger import get_logger\n"
+                "import digitalhub.stores.api\n"
             )
         }
     )
@@ -220,8 +224,33 @@ def test_imports_from_private_core_modules_are_reported(make_package: MakePackag
         check_plugin_package(package, kinds=ALL_KINDS)
 
     message = str(error.value)
-    assert f"{package}/utils.py:4 imports the private core module 'digitalhub.entities._base.entity.spec'" in message
-    assert "digitalhub.utils.logger" not in message
+    use = "use digitalhub.plugins or the digitalhub API"
+    assert f"{package}/utils.py:6 imports the core module 'digitalhub.entities._base.entity.spec': {use}" in message
+    assert f"{package}/utils.py:7 imports the core module 'digitalhub.utils.logger.logger': {use}" in message
+    assert f"{package}/utils.py:8 imports the core module 'digitalhub.stores.api': {use}" in message
+    assert message.count("imports the core module") == 3
+
+
+def test_imports_of_modules_inside_another_runtime_are_reported(make_package: MakePackage) -> None:
+    package = make_package(
+        extra={
+            "utils.py": (
+                "from digitalhub_runtime_other import handler\n"
+                "from digitalhub_runtime_other.plugins import RunBaseRun\n"
+                "from digitalhub_runtime_other.entities.run import RunBaseRun\n"
+                "import digitalhub_runtime_other.utils\n"
+            )
+        }
+    )
+
+    with pytest.raises(AssertionError) as error:
+        check_plugin_package(package, kinds=ALL_KINDS)
+
+    message = str(error.value)
+    use = "use digitalhub_runtime_other.plugins"
+    assert f"{package}/utils.py:3 imports 'digitalhub_runtime_other.entities.run' of another runtime: {use}" in message
+    assert f"{package}/utils.py:4 imports 'digitalhub_runtime_other.utils' of another runtime: {use}" in message
+    assert message.count("of another runtime") == 2
 
 
 def test_a_package_without_entry_point_is_reported(make_package: MakePackage) -> None:

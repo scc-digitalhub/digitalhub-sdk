@@ -48,8 +48,9 @@ def check_plugin_package(
     - a runtime builder cannot be imported or is not a ``RuntimeBuilder``; when
       only an execution dependency is missing (``psycopg2`` for ``dbt``), its
       module must still define the class;
-    - a module of the package imports a private core module
-      (``digitalhub.<...>._<...>``) instead of ``digitalhub.plugins``;
+    - a module of the package imports a core module other than ``digitalhub.plugins``
+      and the public API of ``digitalhub``, or a module of another runtime other
+      than its ``plugins`` module and its package;
     - a shortcut is not exported by the package: ``dh.<name>`` resolves it at
       runtime, so editors and type checkers see its types only there;
     - no entry point in the ``digitalhub.runtimes`` group loads the package's
@@ -84,7 +85,7 @@ def check_plugin_package(
         _check_kinds(kinds, registered, problems)
     _check_families(registered, problems)
     _check_runtime_builders(module, plugins, problems)
-    _check_private_imports(module, problems)
+    _check_imports(module, problems)
     _check_exported_shortcuts(module, plugins, problems)
     _check_entry_point(module, plugins, problems)
 
@@ -211,7 +212,8 @@ def _defines(path: str) -> bool:
     return any(isinstance(node, ast.ClassDef) and node.name == attribute for node in tree.body)
 
 
-def _check_private_imports(module: ModuleType, problems: list[str]) -> None:
+def _check_imports(module: ModuleType, problems: list[str]) -> None:
+    own = module.__name__.split(".")[0]
     paths = getattr(module, "__path__", None) or [str(Path(module.__file__).parent)]
     for root in paths:
         for path in sorted(Path(root).rglob("*.py")):
@@ -222,11 +224,16 @@ def _check_private_imports(module: ModuleType, problems: list[str]) -> None:
                     imported = [alias.name for alias in node.names]
                 else:
                     continue
+                location = f"{path.relative_to(Path(root).parent)}:{node.lineno}"
                 for name in imported:
-                    parts = name.split(".")
-                    if parts[0] == "digitalhub" and any(part.startswith("_") for part in parts[1:]):
-                        location = f"{path.relative_to(Path(root).parent)}:{node.lineno}"
-                        problems.append(f"{location} imports the private core module '{name}'; use digitalhub.plugins")
+                    package = name.split(".")[0]
+                    other_runtime = package.startswith("digitalhub_runtime_") and package != own
+                    if name.startswith("digitalhub.") and name != "digitalhub.plugins":
+                        problems.append(
+                            f"{location} imports the core module '{name}': use digitalhub.plugins or the digitalhub API"
+                        )
+                    elif other_runtime and name not in (package, f"{package}.plugins"):
+                        problems.append(f"{location} imports '{name}' of another runtime: use {package}.plugins")
 
 
 def _check_exported_shortcuts(module: ModuleType, plugins: tuple[EntityPlugin, ...], problems: list[str]) -> None:

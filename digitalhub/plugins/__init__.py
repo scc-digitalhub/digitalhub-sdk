@@ -5,9 +5,9 @@
 """
 Interface between the core SDK and runtime packages.
 
-Runtimes import the base classes, mixins and helpers they extend from this
-module instead of the private modules that define them, so the core can move
-its internals without breaking them. A runtime registers its kinds by exposing
+Runtimes import the base classes, mixins and helpers they use from this module,
+and the user API from ``digitalhub``, instead of the modules that define them, so
+the core can move its internals without breaking them. A runtime registers its kinds by exposing
 a tuple of ``EntityPlugin`` through an entry point in the ``digitalhub.runtimes``
 group of its ``pyproject.toml``::
 
@@ -17,6 +17,7 @@ group of its ``pyproject.toml``::
 
 from __future__ import annotations
 
+from digitalhub.context.api import get_context
 from digitalhub.entities._base.context.entity import ContextEntity
 from digitalhub.entities._base.entity.definition import BuilderDef
 from digitalhub.entities._base.entity.spec import Spec
@@ -39,6 +40,7 @@ from digitalhub.entities._mixin.source.source import fetch_source
 from digitalhub.entities.artifact._base.entity import Artifact
 from digitalhub.entities.dataitem._base.crud import new_dataitem
 from digitalhub.entities.dataitem._base.entity import Dataitem
+from digitalhub.entities.dataitem.table.entity import DataitemTable
 from digitalhub.entities.function._base.builder import FunctionBuilder
 from digitalhub.entities.function._base.definition import FunctionDef
 from digitalhub.entities.function._base.entity import Function
@@ -70,6 +72,27 @@ from digitalhub.entities.task._base.spec import TaskSpecFunction, TaskSpecWorkfl
 from digitalhub.entities.workflow._base.builder import WorkflowBuilder
 from digitalhub.entities.workflow._base.definition import WorkflowDef
 from digitalhub.entities.workflow._base.entity import Workflow
+from digitalhub.factory.entity import entity_factory
 from digitalhub.factory.plugins import CrudPlugin, EntityPlugin
 from digitalhub.runtimes._base import Runtime
 from digitalhub.runtimes.builder import RuntimeBuilder
+from digitalhub.runtimes.enums import RuntimeEnvVar
+from digitalhub.stores.api import get_credentials_and_config
+from digitalhub.stores.client.common.enums import ConfigurationVars, CredentialsVars
+from digitalhub.stores.data.api import get_store
+from digitalhub.stores.readers.data.api import get_supported_dataframes
+from digitalhub.utils.data_utils import build_preview, check_preview_size
+from digitalhub.utils.exceptions import EntityError, EntityNotExistsError
+from digitalhub.utils.file_utils import eval_py_type, eval_text_type, eval_zip_type, get_file_mime_type
+from digitalhub.utils.generic_utils import (
+    decode_base64_string,
+    encode_source,
+    encode_string,
+    import_function,
+    read_source,
+)
+from digitalhub.utils.git_utils import clone_repository
+from digitalhub.utils.io_utils import write_text
+from digitalhub.utils.logger.logger import get_logger
+from digitalhub.utils.types import SourcesOrListOfSources
+from digitalhub.utils.uri_utils import has_git_scheme, has_local_scheme

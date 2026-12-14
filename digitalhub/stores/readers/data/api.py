@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.stores.readers.data.factory import readers
 from digitalhub.utils.exceptions import ReaderError
 
 if typing.TYPE_CHECKING:
@@ -14,16 +13,20 @@ if typing.TYPE_CHECKING:
     from digitalhub.utils.types import Dataframe
 
 
-def _check_readers() -> None:
+def _installed_readers() -> dict[str, type[DataframeReader]]:
+    """Return the readers of the installed engines, imported on first use; ReaderError if there are none."""
+    from digitalhub.stores.readers.data.factory import readers
+
     if not readers:
         raise ReaderError("No dataframe readers are installed. Install 'digitalhub[pandas]' or 'digitalhub[polars]'.")
+    return readers
 
 
 def get_reader_by_engine(engine: str | None = None) -> DataframeReader:
     """
     Return the reader of an engine, or of the first installed engine (pandas, then polars) when none is given.
     """
-    _check_readers()
+    readers = _installed_readers()
     if engine is None:
         engine = next(iter(readers))
     try:
@@ -36,7 +39,7 @@ def get_reader_by_object(obj: Dataframe) -> DataframeReader:
     """
     Return the reader that handles the type of a dataframe.
     """
-    _check_readers()
+    readers = _installed_readers()
     for reader in readers.values():
         if isinstance(obj, reader.DATAFRAME_CLASS):
             return reader()
@@ -45,6 +48,8 @@ def get_reader_by_object(obj: Dataframe) -> DataframeReader:
 
 def get_supported_dataframes() -> list[Dataframe]:
     """
-    Get supported dataframes.
+    Return the dataframe classes of the installed engines.
     """
+    from digitalhub.stores.readers.data.factory import readers
+
     return [reader.DATAFRAME_CLASS for reader in readers.values()]
