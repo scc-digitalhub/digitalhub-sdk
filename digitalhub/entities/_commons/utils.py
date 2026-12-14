@@ -4,28 +4,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from functools import wraps
 from pathlib import Path
-from typing import ClassVar, Concatenate, ParamSpec, Protocol, TypeVar
+from typing import ClassVar, Protocol, TypeVar
 from urllib.parse import unquote, urlparse
 
-from digitalhub.utils.exceptions import EntityError, EntityNotExistsError
+from digitalhub.utils.exceptions import EntityError
 from digitalhub.utils.file_utils import eval_zip_sources
 from digitalhub.utils.generic_utils import slugify_string
-from digitalhub.utils.logger.logger import get_logger
 from digitalhub.utils.uri_utils import SchemeCategory, map_uri_scheme, parse_sql_path
 
-logger = get_logger(__name__)
-
-
-class _Refreshable(Protocol):
-    def refresh(self) -> object: ...
-
-
-_RefreshableT = TypeVar("_RefreshableT", bound=_Refreshable)
-_P = ParamSpec("_P")
-_R = TypeVar("_R")
 _T = TypeVar("_T")
 
 
@@ -138,28 +125,6 @@ def build_zip_path(entity: _ZipTarget, filename: str, *, default_store: str) -> 
     """
     base_path = _get_base_path(default_store, entity.project, entity.ENTITY_TYPE, entity.name, entity.id)
     return f"zip+{base_path}/{filename}"
-
-
-def refresh_decorator(
-    fn: Callable[Concatenate[_RefreshableT, _P], _R],
-) -> Callable[Concatenate[_RefreshableT, _P], _R]:
-    """
-    Refresh the entity from the backend before the method; an entity not saved yet is left as it is.
-    """
-
-    @wraps(fn)
-    def wrapper(self: _RefreshableT, *args: _P.args, **kwargs: _P.kwargs) -> _R:
-        # Prevent rising error if entity is not yet created in backend
-        try:
-            self.refresh()
-        except EntityNotExistsError:
-            logger.debug(
-                f"Refresh skipped for {getattr(self, 'id', 'unknown')} (entity may not exist in backend yet).",
-                exc_info=True,
-            )
-        return fn(self, *args, **kwargs)
-
-    return wrapper
 
 
 def ensure_instance(entity: object, cls: type[_T]) -> _T:

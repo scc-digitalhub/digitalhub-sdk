@@ -10,10 +10,13 @@ import pytest
 
 import digitalhub.entities._mixin.material.files as material_files
 import digitalhub.entities._mixin.material.utils as material_utils
+import digitalhub.entities._processors.context.crud as context_crud
 import digitalhub.entities._processors.context.material as context_material
+import digitalhub.entities.dataitem.table.processor as table_processor
 from digitalhub.entities._mixin.material.mixin import MaterialMixin
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
+from digitalhub.factory.entity import entity_factory
 from digitalhub.stores.data.sql.store import SqlStore
 from digitalhub.utils.exceptions import BackendError, EntityError, EntityErrorFileNotFound
 
@@ -26,7 +29,6 @@ class MaterialEntityForTest(MaterialMixin):
         self.id = "entity-id"
         self.status = SimpleNamespace(files=None)
         self.update = Mock()
-        self.refresh = Mock()
 
 
 def _context(monkeypatch, files_info: list[dict] | None = None) -> SimpleNamespace:
@@ -387,3 +389,73 @@ def test_build_sql_path_rejects_other_forms(monkeypatch, path) -> None:
 
     with pytest.raises(ValueError, match="Invalid SQL path"):
         material_utils.build_sql_path("my-project", path)
+
+
+def _stored(entity_type: str, kind: str, path: str) -> dict:
+    """An entity as Core stores it, without the local changes of the tests."""
+    return {
+        "project": "my-project",
+        "kind": kind,
+        "name": "data",
+        "id": "entity-id",
+        "key": f"store://my-project/{entity_type}/{kind}/data:entity-id",
+        "metadata": {"project": "my-project"},
+        "spec": {"path": path},
+        "status": {"state": "READY"},
+    }
+
+
+def _core(monkeypatch, stored: dict) -> Mock:
+    """Fake Core client: reads return ``stored``, PATCHes merge their status into it."""
+    client = Mock()
+    client.get.return_value = stored
+    client.patch.side_effect = lambda path, payload: {**stored, "status": {**stored["status"], **payload["status"]}}
+    monkeypatch.setattr(context_crud, "resolve_client", Mock(return_value=client))
+    return client
+
+
+def test_download_keeps_local_changes_without_reading_the_entity(monkeypatch, tmp_path) -> None:
+    stored = _stored("artifact", "artifact", "s3://bucket/data.csv")
+    client = _core(monkeypatch, stored)
+    store = Mock()
+    store.download.return_value = str(tmp_path / "data.csv")
+    monkeypatch.setattr(context_material, "get_store", Mock(return_value=store))
+    artifact = entity_factory.build_entity_from_dict(stored, entity_type="artifact")
+    artifact.set_description("not saved yet")
+
+    artifact.download(destination=str(tmp_path))
+
+    client.get.assert_not_called()
+    assert artifact.metadata.description == "not saved yet"
+
+
+def test_as_df_keeps_local_changes_without_reading_the_entity(monkeypatch) -> None:
+    stored = _stored("dataitem", "table", "s3://bucket/data.parquet")
+    client = _core(monkeypatch, stored)
+    store = Mock()
+    monkeypatch.setattr(table_processor, "get_store", Mock(return_value=store))
+    table = entity_factory.build_entity_from_dict(stored, entity_type="dataitem")
+    table.set_description("not saved yet")
+
+    table.as_df()
+
+    client.get.assert_not_called()
+    assert table.metadata.description == "not saved yet"
+
+
+def test_upload_saves_its_status_without_reading_the_entity_first(monkeypatch, tmp_path) -> None:
+    stored = _stored("artifact", "artifact", "s3://bucket/data.csv")
+    client = _core(monkeypatch, stored)
+    store = Mock()
+    store.upload.return_value = [("s3://bucket/data.csv", "data.csv")]
+    store.get_file_info.return_value = [{"path": "data.csv", "size": 1}]
+    monkeypatch.setattr(context_material, "get_store", Mock(return_value=store))
+    artifact = entity_factory.build_entity_from_dict(stored, entity_type="artifact")
+    source = tmp_path / "data.csv"
+    source.write_text("a")
+
+    artifact.upload(str(source))
+
+    client.get.assert_not_called()
+    assert [c.kwargs["payload"]["status"]["state"] for c in client.patch.call_args_list] == ["UPLOADING", "READY"]
+    assert artifact.status.files == [{"path": "data.csv", "size": 1}]

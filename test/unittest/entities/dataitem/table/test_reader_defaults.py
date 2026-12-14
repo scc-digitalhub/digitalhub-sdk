@@ -15,7 +15,6 @@ def test_as_df_uses_factory_default_engine_when_omitted(monkeypatch) -> None:
     entity = object.__new__(DataitemTable)
     entity.spec = SimpleNamespace(path="s3://bucket/table.csv")
     entity.project = "demo"
-    entity.refresh = Mock()
     store = Mock()
     get_store = Mock(return_value=store)
     monkeypatch.setattr(table_processor_module, "get_store", get_store)

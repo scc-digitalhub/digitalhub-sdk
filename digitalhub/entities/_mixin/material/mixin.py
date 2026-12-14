@@ -9,7 +9,6 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from typing import ClassVar
 
-from digitalhub.entities._commons.utils import refresh_decorator
 from digitalhub.entities._mixin.extensions.mixin import ExtensionsMixin
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
 from digitalhub.utils.types import SourcesOrListOfSources
@@ -29,7 +28,6 @@ class MaterialMixin(ExtensionsMixin):
     id: str
     key: str
 
-    @refresh_decorator
     @contextmanager
     def as_file(self: MaterialProtocol) -> Generator[str, None, None]:
         """Temporarily download the entity's files.
@@ -42,7 +40,6 @@ class MaterialMixin(ExtensionsMixin):
         with ContextEntityMaterialProcessor().as_file(self) as files:
             yield files
 
-    @refresh_decorator
     def download(
         self: MaterialProtocol,
         destination: str | None = None,
@@ -69,7 +66,6 @@ class MaterialMixin(ExtensionsMixin):
             overwrite=overwrite,
         )
 
-    @refresh_decorator
     def upload(
         self: MaterialProtocol,
         source: SourcesOrListOfSources,

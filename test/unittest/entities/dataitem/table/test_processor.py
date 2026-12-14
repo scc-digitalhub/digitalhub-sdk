@@ -5,7 +5,6 @@ import digitalhub.entities.dataitem.table.crud as table_crud
 import digitalhub.entities.dataitem.table.processor as table_processor_module
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
-from digitalhub.entities.dataitem.table.entity import DataitemTable
 from digitalhub.entities.dataitem.table.processor import DataitemTableProcessor
 from digitalhub.factory.entity import entity_factory
 
@@ -58,7 +57,6 @@ def test_write_df_of_a_table_saves_the_written_file_through_the_upload_states(mo
     store.write_df.return_value = "s3://bucket/project/table.parquet"
     store.get_file_info.return_value = [{"path": "table.parquet", "size": 10}]
     monkeypatch.setattr(table_processor_module, "get_store", Mock(return_value=store))
-    monkeypatch.setattr(DataitemTable, "refresh", Mock())
     sent = []
     monkeypatch.setattr(
         ContextEntityCRUDProcessor, "patch_context_entity", lambda self, obj, payload: sent.append(payload["status"])

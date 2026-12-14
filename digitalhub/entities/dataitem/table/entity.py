@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from digitalhub.entities._commons.utils import refresh_decorator
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
 from digitalhub.entities.dataitem._base.entity import Dataitem
 from digitalhub.entities.dataitem._base.status import DataitemStatus
@@ -19,7 +18,6 @@ class DataitemTable(Dataitem[DataitemSpecTable, DataitemStatus]):
     DataitemTable class.
     """
 
-    @refresh_decorator
     def as_df(
         self,
         file_format: str | None = None,
@@ -49,7 +47,6 @@ class DataitemTable(Dataitem[DataitemSpecTable, DataitemStatus]):
         """
         return DataitemTableProcessor().read_df(self, file_format, engine, **kwargs)
 
-    @refresh_decorator
     def write_df(
         self,
         df: Any,
