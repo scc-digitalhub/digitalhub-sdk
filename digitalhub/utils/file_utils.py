@@ -55,17 +55,17 @@ def get_file_info_from_local(path: str, src_path: str) -> dict | None:
 def get_file_info_from_s3(path: str, metadata: dict) -> dict | None:
     """
     Return the info of an S3 object from its metadata, or None if it cannot be read.
+
+    The ETag is the MD5 of the content unless the object was uploaded in parts: then it ends with ``-<parts>``.
     """
     try:
-        size = metadata["ContentLength"]
-        # Below 20 MB an object is uploaded in one part, so its ETag is the MD5 of its content.
-        hash_type = "md5" if size < 20 * 1024 * 1024 else "ETag"
+        etag = metadata["ETag"][1:-1]
         return {
             "path": path,
             "name": Path(path).name,
             "content_type": metadata["ContentType"],
-            "size": size,
-            "hash": f"{hash_type}:{metadata['ETag'][1:-1]}",
+            "size": metadata["ContentLength"],
+            "hash": f"ETag:{etag}" if "-" in etag else f"md5:{etag}",
             "last_modified": metadata["LastModified"].isoformat(),
         }
     except Exception:
