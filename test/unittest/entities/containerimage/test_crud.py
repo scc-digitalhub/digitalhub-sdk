@@ -40,6 +40,7 @@ def test_new_containerimage_delegates_to_context_processor(monkeypatch) -> None:
         description="API image",
         labels=["production"],
         embedded=True,
+        extensions=None,
         entity_type=EntityTypes.CONTAINERIMAGE.value,
         image="registry.example.com/api:1.2.3",
         architecture="amd64",

@@ -64,7 +64,7 @@ def test_run_generic_builder_builds_entity_without_runtime_configuration() -> No
         uuid="run-id",
         task="task-id",
         local_execution=True,
-        extensions=[{"key": "value"}],
+        extensions=[{"kind": "autoscaler", "auto_stop": 60}],
     )
 
     assert run.project == "my-project"
@@ -72,7 +72,7 @@ def test_run_generic_builder_builds_entity_without_runtime_configuration() -> No
     assert run.kind == "python-run"
     assert run.spec.task == "task-id"
     assert run.spec.local_execution is True
-    assert run.extensions == [{"key": "value"}]
+    assert [extension.spec.to_dict() for extension in run.extensions] == [{"auto_stop": 60}]
 
 
 def test_run_builder_only_accepts_local_execution_for_capable_specs() -> None:

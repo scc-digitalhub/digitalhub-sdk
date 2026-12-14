@@ -54,7 +54,8 @@ def new_dataitem(
         Entity path on the local file system or remote storage. It is also the
         destination path for uploads.
     extensions : list[dict], optional
-        Entity extensions.
+        Extensions that Core creates with the entity, as ``{name, kind, **spec}``:
+        the name is optional and every other field goes in the spec.
     **kwargs : dict
         Additional entity specification parameters.
 

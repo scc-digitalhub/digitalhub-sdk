@@ -15,6 +15,7 @@ class EntityTypes(Enum):
     ARTIFACT = "artifact"
     CONTAINERIMAGE = "containerimage"
     DATAITEM = "dataitem"
+    EXTENSION = "extension"
     FUNCTION = "function"
     LOG = "log"
     MODEL = "model"

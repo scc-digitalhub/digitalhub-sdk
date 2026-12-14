@@ -31,10 +31,11 @@ def test_artifact_builder_keeps_extensions_and_requires_path() -> None:
         project="my-project",
         name="my-artifact",
         path="artifact.bin",
-        extensions=[{"key": "value"}],
+        extensions=[{"kind": "autoscaler", "auto_stop": 60}],
     )
 
-    assert artifact.extensions == [{"key": "value"}]
-    assert artifact.to_dict()["extensions"] == [{"key": "value"}]
+    (extension,) = artifact.to_dict()["extensions"]
+    assert extension["kind"] == "autoscaler"
+    assert extension["spec"] == {"auto_stop": 60}
     with pytest.raises(EntityError, match="Path must be provided"):
         ArtifactGenericBuilder().build(kind="artifact", project="my-project", name="my-artifact")

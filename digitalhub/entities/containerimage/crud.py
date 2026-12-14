@@ -20,6 +20,7 @@ def new_containerimage(
     labels: list[str] | None = None,
     embedded: bool = False,
     image: str | None = None,
+    extensions: list[dict] | None = None,
     **kwargs,
 ) -> Containerimage:
     """
@@ -45,6 +46,9 @@ def new_containerimage(
         Whether to embed the entity specification in the project specification.
     image : str, optional
         Container image URI or registry reference.
+    extensions : list[dict], optional
+        Extensions that Core creates with the entity, as ``{name, kind, **spec}``:
+        the name is optional and every other field goes in the spec.
     **kwargs : dict
         Additional entity specification parameters.
 
@@ -78,6 +82,7 @@ def new_containerimage(
         labels=labels,
         embedded=embedded,
         image=image,
+        extensions=extensions,
         **kwargs,
     )
 

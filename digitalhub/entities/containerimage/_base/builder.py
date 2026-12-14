@@ -5,12 +5,13 @@
 from __future__ import annotations
 
 from digitalhub.entities._commons.enums import EntityTypes
+from digitalhub.entities._mixin.extensions.builder import ExtensionsBuilder
 from digitalhub.entities._mixin.versioned.builder import VersionedBuilder
 from digitalhub.entities.containerimage._base.entity import Containerimage
 from digitalhub.utils.exceptions import EntityError
 
 
-class ContainerimageBuilder(VersionedBuilder[Containerimage]):
+class ContainerimageBuilder(ExtensionsBuilder[Containerimage], VersionedBuilder[Containerimage]):
     """
     Containerimage builder.
     """

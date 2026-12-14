@@ -28,7 +28,8 @@ class ExecutableRunMixin(ExecutableBaseMixin):
         action : str
             Action implemented by the task.
         extensions : list[dict], optional
-            Additional run extensions.
+            Extensions that Core creates with the run, as ``{name, kind, **spec}``:
+            the name is optional and every other field goes in the spec.
         **kwargs : dict
             Run construction parameters.
 

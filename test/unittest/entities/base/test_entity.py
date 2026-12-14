@@ -143,8 +143,18 @@ def _artifact_dict(**fields) -> dict:
     }
 
 
+def _extension_dict(name: str) -> dict:
+    return {
+        "id": f"{name}-id",
+        "name": name,
+        "kind": "autoscaler",
+        "project": "project",
+        "parent": "artifact://project/artifact:artifact-id",
+    }
+
+
 def test_from_dict_keeps_unknown_top_level_fields() -> None:
-    obj = _artifact_dict(extensions=[{"name": "extension"}], added_by_core={"enabled": True})
+    obj = _artifact_dict(extensions=[_extension_dict("extension")], added_by_core={"enabled": True})
 
     artifact = entity_factory.build_entity_from_dict(obj)
 
@@ -153,14 +163,14 @@ def test_from_dict_keeps_unknown_top_level_fields() -> None:
 
 
 def test_update_attributes_takes_every_serialized_field() -> None:
-    artifact = entity_factory.build_entity_from_dict(_artifact_dict(extensions=[{"name": "old"}]))
+    artifact = entity_factory.build_entity_from_dict(_artifact_dict(extensions=[_extension_dict("old")]))
     backend = entity_factory.build_entity_from_dict(
-        _artifact_dict(extensions=[{"name": "added-elsewhere"}], added_by_core=1)
+        _artifact_dict(extensions=[_extension_dict("added-elsewhere")], added_by_core=1)
     )
 
     artifact._update_attributes(backend)
 
-    assert artifact.extensions == [{"name": "added-elsewhere"}]
+    assert [extension.name for extension in artifact.extensions] == ["added-elsewhere"]
     assert artifact.to_dict() == backend.to_dict()
 
 

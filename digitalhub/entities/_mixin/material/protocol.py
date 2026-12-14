@@ -14,11 +14,12 @@ if typing.TYPE_CHECKING:
     from digitalhub.entities._mixin.material.files import MaterialFile
     from digitalhub.entities._mixin.material.spec import MaterialSpec
     from digitalhub.entities._mixin.material.status import MaterialStatus
+    from digitalhub.entities.extension._base.entity import Extension
     from digitalhub.utils.types import SourcesOrListOfSources
 
 
 class MaterialProtocol(ContextEntityProtocol, Protocol):
-    extensions: list[dict]
+    extensions: list[Extension]
 
     @property
     def spec(self) -> MaterialSpec: ...

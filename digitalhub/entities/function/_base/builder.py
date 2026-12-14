@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing_extensions import TypeVar
 
 from digitalhub.entities._commons.enums import EntityTypes
+from digitalhub.entities._mixin.extensions.builder import ExtensionsBuilder
 from digitalhub.entities._mixin.runtime_entity.builder import RuntimeEntityBuilder
 from digitalhub.entities._mixin.versioned.builder import VersionedBuilder
 from digitalhub.entities.function._base.entity import Function
@@ -16,7 +17,7 @@ from digitalhub.entities.function._base.entity import Function
 FunctionT_co = TypeVar("FunctionT_co", bound=Function, default=Function, covariant=True)
 
 
-class FunctionBuilder(VersionedBuilder[FunctionT_co], RuntimeEntityBuilder):
+class FunctionBuilder(ExtensionsBuilder[FunctionT_co], VersionedBuilder[FunctionT_co], RuntimeEntityBuilder):
     """
     Function builder.
     """

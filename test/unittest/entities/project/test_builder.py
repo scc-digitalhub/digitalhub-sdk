@@ -9,27 +9,17 @@ import pytest
 from digitalhub.entities.project._base.builder import ProjectProjectBuilder
 
 
-def test_project_builder_preserves_extensions(monkeypatch) -> None:
-    builder = ProjectProjectBuilder()
-    build_entity = Mock(return_value="project")
-    monkeypatch.setattr(builder, "build_entity", build_entity)
-    extensions = [{"key": "value"}]
-
-    result = builder.build(
+def test_project_builder_preserves_extensions() -> None:
+    project = ProjectProjectBuilder().build(
         name="project",
-        kind="project/project",
-        extensions=extensions,
+        kind="project",
+        extensions=[{"kind": "project-compliance", "name": "compliance", "scope": "all"}],
     )
 
-    assert result == "project"
-    build_entity.assert_called_once_with(
-        name="project",
-        kind="project/project",
-        metadata=build_entity.call_args.kwargs["metadata"],
-        spec=build_entity.call_args.kwargs["spec"],
-        status=build_entity.call_args.kwargs["status"],
-        extensions=extensions,
-    )
+    (extension,) = project.extensions
+    assert extension.name == "compliance"
+    assert extension.parent == "project://project/project:project"
+    assert extension.spec.to_dict() == {"scope": "all"}
 
 
 def test_project_builder_parses_extensions_from_dict(monkeypatch) -> None:

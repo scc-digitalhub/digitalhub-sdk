@@ -35,8 +35,9 @@ class ExecutableMixin(ExecutableTaskMixin, ExecutableRunMixin, ExecutableTrigger
             Flag to wait for execution to finish.
         log_info : bool
             Flag to log information while waiting.
-        extensions : list[dict] | None
-            List of extensions to apply.
+        extensions : list[dict], optional
+            Extensions that Core creates with the run, as ``{name, kind, **spec}``:
+            the name is optional and every other field goes in the spec.
         **kwargs : dict
             Keyword arguments passed to Run construction.
 

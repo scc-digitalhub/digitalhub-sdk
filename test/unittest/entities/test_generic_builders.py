@@ -64,14 +64,14 @@ def test_task_and_run_generic_builders_preserve_arbitrary_spec_fields() -> None:
     run = GENERIC_BUILDERS[EntityTypes.RUN.value]().build(
         project="project",
         kind="generic",
-        extensions=[{"name": "extension"}],
+        extensions=[{"kind": "autoscaler", "name": "extension"}],
         future_backend_field="run-value",
     )
 
     assert task.spec.future_backend_field == "task-value"
     assert task.metadata.labels == ["task"]
     assert run.spec.future_backend_field == "run-value"
-    assert run.extensions == [{"name": "extension"}]
+    assert [extension.name for extension in run.extensions] == ["extension"]
 
 
 def _unknown_run() -> Run:

@@ -131,6 +131,7 @@ class ProjectShortcuts:
         labels: list[str] | None = None,
         embedded: bool = False,
         image: str | None = None,
+        extensions: list[dict] | None = None,
         **kwargs,
     ) -> Containerimage:
         """Create a new container image entity in the backend."""
@@ -360,6 +361,7 @@ class ProjectShortcuts:
         description: str | None = None,
         labels: list[str] | None = None,
         embedded: bool = False,
+        extensions: list[dict] | None = None,
         **kwargs,
     ) -> Function:
         """Create a new function entity in the backend."""
@@ -769,6 +771,7 @@ class ProjectShortcuts:
         description: str | None = None,
         labels: list[str] | None = None,
         embedded: bool = False,
+        extensions: list[dict] | None = None,
         **kwargs,
     ) -> Workflow:
         """Create a new workflow entity in the backend."""

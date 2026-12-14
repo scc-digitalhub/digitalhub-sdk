@@ -41,6 +41,7 @@ def test_new_function_delegates_to_context_processor(monkeypatch) -> None:
         description="A function",
         labels=["production"],
         embedded=True,
+        extensions=None,
         entity_type=EntityTypes.FUNCTION.value,
         code_src="function.py",
         handler="handler",

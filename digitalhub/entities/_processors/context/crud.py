@@ -15,6 +15,7 @@ from digitalhub.stores.api import resolve_client
 from digitalhub.stores.client.paths import context_path, list_params
 from digitalhub.utils.exceptions import BuilderError, EntityAlreadyExistsError, EntityError, EntityNotExistsError
 from digitalhub.utils.io_utils import read_yaml, write_yaml
+from digitalhub.utils.logger.logger import get_logger
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.context.entity import ContextEntity
@@ -49,11 +50,28 @@ class _StoredEntity(Protocol):
 
 StoredEntityT = TypeVar("StoredEntityT", bound=_StoredEntity)
 
+logger = get_logger(__name__)
+
+
+def warn_discarded_extensions(sent: dict, stored: dict) -> None:
+    """Warn about the extensions sent with an entity that Core did not create: it drops them without an error."""
+    created = {extension.get("id") for extension in stored.get("extensions") or []}
+    discarded = [
+        extension.get("name") or extension["kind"]
+        for extension in sent.get("extensions") or []
+        if extension.get("id") not in created
+    ]
+    if discarded:
+        names = ", ".join(discarded)
+        logger.warning(f"Core did not create the extensions {names} of {sent.get('key')}: check kind and spec.")
+
 
 class ContextEntityCRUDProcessor:
     def create_context_entity(self, obj: StoredEntityT) -> StoredEntityT:
         """Create ``obj`` in the backend and update it with the stored state."""
-        stored = resolve_client(obj.project).post(context_path(obj.project, obj.ENTITY_TYPE), payload=obj.to_dict())
+        payload = obj.to_dict()
+        stored = resolve_client(obj.project).post(context_path(obj.project, obj.ENTITY_TYPE), payload=payload)
+        warn_discarded_extensions(payload, stored)
         obj._update_attributes(entity_factory.build_entity_from_dict(stored, entity_type=obj.ENTITY_TYPE))
         return obj
 

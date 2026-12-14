@@ -13,7 +13,7 @@ from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._commons.keys import EntityKey
 from digitalhub.entities._commons.utils import ensure_instance
 from digitalhub.entities._constructors.uuid import build_uuid
-from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
+from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor, warn_discarded_extensions
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
 from digitalhub.entities.function._base.entity import Function
 from digitalhub.entities.workflow._base.entity import Workflow
@@ -80,7 +80,9 @@ class ProjectProcessor:
 
     def create_project_entity(self, project: Project) -> Project:
         """Create ``project`` in the backend, register its context and update it with the stored state."""
-        stored = resolve_client().post(base_path(project.ENTITY_TYPE), payload=project.to_dict())
+        payload = project.to_dict()
+        stored = resolve_client().post(base_path(project.ENTITY_TYPE), payload=payload)
+        warn_discarded_extensions(payload, stored)
         project._update_attributes(self._registered(stored))
         return project
 

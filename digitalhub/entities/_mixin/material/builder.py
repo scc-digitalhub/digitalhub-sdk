@@ -4,17 +4,13 @@
 
 from __future__ import annotations
 
-import typing
-
 from digitalhub.entities._base.context.builder import ContextEntityT_co
+from digitalhub.entities._mixin.extensions.builder import ExtensionsBuilder
 from digitalhub.entities._mixin.versioned.builder import VersionedBuilder
 from digitalhub.utils.exceptions import EntityError
 
-if typing.TYPE_CHECKING:
-    from digitalhub.entities._mixin.material.protocol import MaterialProtocol
 
-
-class MaterialBuilder(VersionedBuilder[ContextEntityT_co]):
+class MaterialBuilder(ExtensionsBuilder[ContextEntityT_co], VersionedBuilder[ContextEntityT_co]):
     """
     Builder of the material entities: artifact, dataitem and model.
     """
@@ -26,7 +22,6 @@ class MaterialBuilder(VersionedBuilder[ContextEntityT_co]):
         name: str,
         *,
         path: str | None = None,
-        extensions: list[dict] | None = None,
         **kwargs,
     ) -> ContextEntityT_co:
         """
@@ -34,13 +29,4 @@ class MaterialBuilder(VersionedBuilder[ContextEntityT_co]):
         """
         if path is None:
             raise EntityError("Path must be provided.")
-        entity = super().build(kind, project, name, path=path, **kwargs)
-        if extensions is not None:
-            typing.cast("MaterialProtocol", entity).extensions.extend(extensions)
-        return entity
-
-    def _parse_dict(self, obj: dict) -> dict:
-        """
-        Add the extensions to the versioned fields.
-        """
-        return {**super()._parse_dict(obj), "extensions": obj.get("extensions", [])}
+        return super().build(kind, project, name, path=path, **kwargs)

@@ -19,6 +19,7 @@ def new_function(
     description: str | None = None,
     labels: list[str] | None = None,
     embedded: bool = False,
+    extensions: list[dict] | None = None,
     **kwargs,
 ) -> Function:
     """
@@ -42,6 +43,9 @@ def new_function(
         Entity labels.
     embedded : bool, default=False
         Whether to embed the entity specification in the project specification.
+    extensions : list[dict], optional
+        Extensions that Core creates with the entity, as ``{name, kind, **spec}``:
+        the name is optional and every other field goes in the spec.
     **kwargs : dict
         Additional entity specification parameters.
 
@@ -75,6 +79,7 @@ def new_function(
         description=description,
         labels=labels,
         embedded=embedded,
+        extensions=extensions,
         **kwargs,
     )
 

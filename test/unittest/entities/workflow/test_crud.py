@@ -41,6 +41,7 @@ def test_new_workflow_delegates_to_context_processor(monkeypatch) -> None:
         description="A workflow",
         labels=["production"],
         embedded=True,
+        extensions=None,
         entity_type=EntityTypes.WORKFLOW.value,
         code_src="pipeline.py",
         handler="pipeline",

@@ -14,6 +14,7 @@ from digitalhub.entities._processors.context.executable import ContextEntityExec
 from digitalhub.entities.run._base.processor import RunProcessor
 from digitalhub.entities.task._base.processor import TaskProcessor
 from digitalhub.entities.trigger._base.entity import Trigger
+from digitalhub.factory.entity import entity_factory
 from digitalhub.utils.exceptions import EntityAlreadyExistsError, EntityError, EntityNotExistsError
 
 
@@ -207,8 +208,7 @@ def test_create_run_applies_extensions(monkeypatch) -> None:
     executable.key = "function-key"
     executable.kind = "python"
     task = Mock()
-    run = Mock()
-    run.extensions = [{"name": "task-extension"}]
+    run = entity_factory.build_entity_from_params(entity_type="run", project="p", kind="custom+run", task="task-ref")
     build_run = Mock(return_value=run)
     monkeypatch.setattr(TaskProcessor, "build_run", build_run)
     processor.get_or_create_task = Mock(return_value=task)
@@ -221,7 +221,7 @@ def test_create_run_applies_extensions(monkeypatch) -> None:
     result = processor.create_run(
         executable,
         "execute",
-        extensions=[{"name": "run-extension"}],
+        extensions=[{"kind": "autoscaler", "auto_stop": 60}],
         parameter="value",
     )
 
@@ -229,9 +229,9 @@ def test_create_run_applies_extensions(monkeypatch) -> None:
     processor.get_or_create_task.assert_called_once_with(executable, "execute")
     build_run.assert_called_once_with(task, "python+run", save=False, parameter="value")
     task.run.assert_not_called()
-    assert run.extensions == [{"name": "task-extension"}, {"name": "run-extension"}]
+    (extension,) = run.to_dict()["extensions"]
+    assert (extension["kind"], extension["spec"]) == ("autoscaler", {"auto_stop": 60})
     crud_processor.create_context_entity.assert_called_once_with(run)
-    run.save.assert_not_called()
 
 
 def test_delete_executable_run_checks_relationship_before_deleting() -> None:

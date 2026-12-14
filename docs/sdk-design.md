@@ -69,6 +69,8 @@ Most types are **versioned**: every save under the same name adds a version, and
 
 `build_spec` validates with a build context that turns the strict checks on; reads have none. Models nested in a section derive from `SectionModel`, and the contract check in each runtime's tests fails on a nested model that does not.
 
+**Extensions belong to an entity.** An extension is a typed sheet attached to a project, material, executable, run or container image, with a kind, a spec, a status and optionally files: instructions for Core (such as `autoscaler` on a run) or reports for the console (such as `security-report`). Its kinds are defined by Core or by the deploy, so the SDK does not model them: `Extension` (`entities/extension/`) is a plain class with a generic spec and status, outside the factory, and the only fields it knows are `spec.path` and `status.files`. Extensions are passed at creation as `{name, kind, **spec}`, or added and removed later on the saved parent with `add_extension` and `delete_extension`; `Extension.upload` stores files in the extension folder of the parent. Updates of the parent send `extensions: null`, so they never touch saved extensions.
+
 ## Executions
 
 A function is executed through one of its actions:

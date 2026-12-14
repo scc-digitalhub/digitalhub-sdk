@@ -43,7 +43,8 @@ def new_project(
     setup_kwargs : dict, optional
         Keyword arguments passed to ``setup_project``.
     extensions : list[dict], optional
-        Extensions to apply to the project.
+        Extensions that Core creates with the entity, as ``{name, kind, **spec}``:
+        the name is optional and every other field goes in the spec.
 
     Returns
     -------
@@ -219,7 +220,8 @@ def get_or_create_project(
     setup_kwargs : dict, optional
         Keyword arguments passed to ``setup_project``.
     extensions : list[dict], optional
-        Extensions to apply when creating the project.
+        Extensions that Core creates with the entity, as ``{name, kind, **spec}``:
+        the name is optional and every other field goes in the spec.
 
     Returns
     -------

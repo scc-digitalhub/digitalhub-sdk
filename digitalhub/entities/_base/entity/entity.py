@@ -187,6 +187,8 @@ class BaseEntity(Generic[SpecT_co, StatusT_co]):
                 value = value.to_dict()
                 if not value:
                     continue
+            elif isinstance(value, list):
+                value = [item.to_dict() if hasattr(item, "to_dict") else item for item in value]
             obj[name] = value
         return {**obj, **self._extra}
 

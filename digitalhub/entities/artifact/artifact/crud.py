@@ -50,7 +50,8 @@ def register_artifact(
     embedded : bool, default=False
         Whether to embed the entity specification in the project specification.
     extensions : list[dict], optional
-        Entity extensions.
+        Extensions that Core creates with the entity, as ``{name, kind, **spec}``:
+        the name is optional and every other field goes in the spec.
     src_path : str, optional
         Original source path stored in the artifact specification.
     **kwargs : dict

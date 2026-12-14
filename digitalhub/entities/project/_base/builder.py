@@ -51,14 +51,15 @@ class ProjectProjectBuilder(EntityBuilder[Project]):
             **kwargs,
         )
         status = self.build_status()
-        return self.build_entity(
+        project = self.build_entity(
             name=name,
             kind=kind,
             metadata=metadata,
             spec=spec,
             status=status,
-            extensions=extensions,
         )
+        project._extend_extensions(extensions or [])
+        return project
 
     def _parse_dict(self, obj: dict) -> dict:
         """

@@ -259,7 +259,8 @@ def register_table(
     embedded : bool, default=False
         Whether to embed the entity specification in the project specification.
     extensions : list[dict], optional
-        Entity extensions.
+        Extensions that Core creates with the entity, as ``{name, kind, **spec}``:
+        the name is optional and every other field goes in the spec.
     schema : dict, optional
         Table schema.
     **kwargs : dict

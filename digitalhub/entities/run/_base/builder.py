@@ -49,7 +49,7 @@ class RunBuilder(UnversionedBuilder[Run], RuntimeEntityBuilder):
             name = metadata.name
         spec = self.build_spec(task=task, **kwargs)
         status = self.build_status()
-        return self.build_entity(
+        run = self.build_entity(
             project=project,
             name=name,
             uuid=uuid,
@@ -57,8 +57,9 @@ class RunBuilder(UnversionedBuilder[Run], RuntimeEntityBuilder):
             metadata=metadata,
             spec=spec,
             status=status,
-            extensions=extensions,
         )
+        run._extend_extensions(extensions or [])
+        return run
 
     def _check_kind_validity(self, task: str) -> None:
         """
