@@ -18,6 +18,7 @@ group of its ``pyproject.toml``::
 from __future__ import annotations
 
 from digitalhub.context.api import get_context
+from digitalhub.entities._base._base.section import SectionModel
 from digitalhub.entities._base.context.entity import ContextEntity
 from digitalhub.entities._base.entity.definition import BuilderDef
 from digitalhub.entities._base.entity.spec import Spec

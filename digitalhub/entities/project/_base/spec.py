@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from pydantic import Field, field_validator
+from pydantic import Field, ValidationInfo, field_validator
 
 from digitalhub.entities._base.entity.spec import Spec
 from digitalhub.entities.project._base.models import ProfileConfig
@@ -38,9 +38,9 @@ class ProjectSpec(Spec):
 
     @field_validator("config", mode="before")
     @classmethod
-    def normalize_config(cls, value: ProfileConfig | dict | None) -> dict:
+    def normalize_config(cls, value: ProfileConfig | dict | None, info: ValidationInfo) -> dict:
         if value is None:
             return {}
         if isinstance(value, ProfileConfig):
             return value.model_dump(by_alias=True, exclude_none=True)
-        return ProfileConfig.model_validate(value).model_dump(by_alias=True, exclude_none=True)
+        return ProfileConfig.model_validate(value, context=info.context).model_dump(by_alias=True, exclude_none=True)

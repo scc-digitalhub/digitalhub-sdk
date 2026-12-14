@@ -64,8 +64,10 @@ Most types are **versioned**: every save under the same name adds a version, and
 
 **Sections mirror Core.** Spec and status are Pydantic models whose fields follow Core's Java classes, not only its JSON schemas (some fields, like those a run inherits from its function, are hidden from the schemas). Two rules keep the SDK and Core compatible:
 
-- reading is lenient: unknown fields coming from Core are kept and sent back on save, so an older SDK does not drop fields added by a newer Core;
-- building from user parameters is strict: an unknown parameter raises `TypeError`, so a typo fails at once instead of being ignored.
+- reading is lenient: unknown fields coming from Core are kept and sent back on save, also inside nested models such as volumes and sources, and enum values the SDK does not know are kept as read. An older SDK neither drops nor rejects what a newer Core adds;
+- building from user parameters is strict: an unknown parameter raises `TypeError`, and an unknown field of a nested model, an unknown enum value or an invalid source raises an error, so a typo fails at once instead of being ignored.
+
+`build_spec` validates with a build context that turns the strict checks on; reads have none. Models nested in a section derive from `SectionModel`, and the contract check in each runtime's tests fails on a nested model that does not.
 
 ## Executions
 

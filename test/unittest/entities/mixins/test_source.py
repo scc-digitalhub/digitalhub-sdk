@@ -11,6 +11,7 @@ import pytest
 from pydantic import BaseModel
 
 import digitalhub.entities._mixin.source.entity as source_entity_module
+from digitalhub.entities._base._base.section import BUILD_CONTEXT
 from digitalhub.entities._mixin.source.builder import SourceBuilderMixin
 from digitalhub.entities._mixin.source.entity import SourceEntityMixin
 from digitalhub.entities._mixin.source.models import HandlerSourceCode
@@ -85,10 +86,10 @@ def test_source_code_normalizes_inline_code_and_validates_required_fields():
     assert "code" not in source.model_dump()
 
     with pytest.raises(EntityError, match="Handler must be provided"):
-        PythonSourceCode(source="main.py")
+        PythonSourceCode.model_validate({"source": "main.py"}, context=BUILD_CONTEXT)
 
     with pytest.raises(EntityError, match="Language must be one of: python"):
-        PythonSourceCode(source="main.py", handler="main", lang="sql")
+        PythonSourceCode.model_validate({"source": "main.py", "handler": "main", "lang": "sql"}, context=BUILD_CONTEXT)
 
 
 def test_source_property_prefers_base64_to_inline_code(tmp_path):

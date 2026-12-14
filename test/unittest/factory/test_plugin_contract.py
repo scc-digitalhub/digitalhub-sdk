@@ -253,6 +253,42 @@ def test_imports_of_modules_inside_another_runtime_are_reported(make_package: Ma
     assert message.count("of another runtime") == 2
 
 
+NESTED_SPECS = """\
+from pydantic import BaseModel
+
+from digitalhub.plugins import SectionModel, Spec
+
+
+class Plain(BaseModel):
+    name: str
+
+
+class Nested(SectionModel):
+    name: str
+    inner: dict[str, Plain] | None = None
+
+
+class FakeSpec(Spec):
+    plain: list[Plain] | None = None
+    nested: Nested | None = None
+"""
+
+
+def test_nested_models_that_are_not_section_models_are_reported(make_package: MakePackage) -> None:
+    family = "from .specs import FakeSpec\n" + FAMILY.replace(
+        "FunctionDef(EntityKinds.FUNCTION, Spec)", "FunctionDef(EntityKinds.FUNCTION, FakeSpec)"
+    )
+    package = make_package(family=family, extra={"entities/specs.py": NESTED_SPECS})
+
+    with pytest.raises(AssertionError) as error:
+        check_plugin_package(package, kinds=ALL_KINDS)
+
+    message = str(error.value)
+    assert "FakeSpec.plain uses Plain, which does not derive from SectionModel" in message
+    assert "Nested.inner uses Plain, which does not derive from SectionModel" in message
+    assert message.count("does not derive from SectionModel") == 2
+
+
 def test_a_package_without_entry_point_is_reported(make_package: MakePackage) -> None:
     package = make_package(entry_point=False)
 

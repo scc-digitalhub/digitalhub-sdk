@@ -4,10 +4,10 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from digitalhub.entities._base._base.section import SectionModel
 
 
-class ProfileConfig(BaseModel):
+class ProfileConfig(SectionModel):
     """
     Configuration profiles.
     """

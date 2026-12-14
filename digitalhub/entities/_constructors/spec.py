@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import typing
 
+from digitalhub.entities._base._base.section import BUILD_CONTEXT
+
 if typing.TYPE_CHECKING:
     from digitalhub.entities._base.entity.spec import Spec
 
@@ -29,4 +31,4 @@ def build_spec(
             names = ", ".join(unknown_fields)
             raise TypeError(f"Unexpected spec parameter(s) for {spec_cls.__name__}: {names}")
 
-    return spec_cls(**kwargs)
+    return spec_cls.model_validate(kwargs, context=BUILD_CONTEXT)

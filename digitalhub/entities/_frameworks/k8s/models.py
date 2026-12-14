@@ -7,7 +7,9 @@ from __future__ import annotations
 from enum import Enum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
+
+from digitalhub.entities._base._base.section import SectionModel
 
 RESOURCE_REGEX = r"[\d]+|^([0-9])+([a-zA-Z])+$"
 
@@ -19,45 +21,20 @@ class VolumeType(Enum):
     EMPTY_DIR = "empty_dir"
     EPHEMERAL = "ephemeral"
     SHARED_VOLUME = "shared_volume"
+    IMAGE = "image"
+    WORKFLOW_VOLUME = "workflow_volume"
 
 
-class SpecEmptyDir(BaseModel):
-    """Spec empty dir model."""
-
-    size_limit: str | None = None
-    medium: str | None = None
-
-
-class SpecPVC(BaseModel):
-    """Spec PVC model."""
-
-    size: str | None = None
-
-
-class SpecEphemeral(BaseModel):
-    """Ephemeral volume model."""
-
-    size: str | None = None
-
-
-class SharedVolumeSpec(BaseModel):
-    """Shared volume spec model."""
-
-    size: str | None = None
-
-
-class Volume(BaseModel):
-    """Volume model."""
-
-    model_config = ConfigDict(use_enum_values=True)
+class Volume(SectionModel):
+    """Volume model; ``spec`` holds the options of the volume type, such as ``size``."""
 
     volume_type: VolumeType
     name: str
     mount_path: str
-    spec: SpecEmptyDir | SpecPVC | SpecEphemeral | SharedVolumeSpec | None = None
+    spec: dict[str, str] | None = None
 
 
-class Resource(BaseModel):
+class Resource(SectionModel):
     """Resource model."""
 
     cpu: Annotated[str, Field(pattern=RESOURCE_REGEX)] | int | None = None
@@ -66,7 +43,7 @@ class Resource(BaseModel):
     disk: Annotated[str, Field(pattern=RESOURCE_REGEX)] | int | None = None
 
 
-class Env(BaseModel):
+class Env(SectionModel):
     """Environment variable model."""
 
     name: str
@@ -83,11 +60,21 @@ class K8s(BaseModel):
     profile: str | None = None
 
 
-class CorePort(BaseModel):
+class AppProtocol(Enum):
+    """Application protocol of a port."""
+
+    HTTP = "http"
+    WWW = "www"
+    OPENINFERENCE_V2 = "openinference_v2"
+    OPENAI = "openai"
+
+
+class CorePort(SectionModel):
     """Port mapper model."""
 
     port: int
     target_port: int
+    app_protocol: AppProtocol | None = None
 
 
 class CoreServiceType(Enum):

@@ -5,8 +5,11 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
+
+from digitalhub.entities._base._base.section import SectionModel
 
 
 class FieldType(Enum):
@@ -31,12 +34,10 @@ class FieldType(Enum):
     ANY = "any"
 
 
-class TableSchemaFieldEntry(BaseModel):
+class TableSchemaFieldEntry(SectionModel):
     """
     Table schema field entry model.
     """
-
-    model_config = ConfigDict(use_enum_values=True)
 
     name: str
     """Field name."""
@@ -56,8 +57,11 @@ class TableSchemaFieldEntry(BaseModel):
     description: str | None = None
     """Field description."""
 
+    constraints: dict[str, Any] | None = None
+    """Field constraints, such as ``minimum`` or ``enum``."""
 
-class TableSchema(BaseModel):
+
+class TableSchema(SectionModel):
     """
     Table schema model.
     """

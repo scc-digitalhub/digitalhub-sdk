@@ -6,17 +6,16 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import Field, ValidationInfo, model_validator
 from typing_extensions import Self
 
+from digitalhub.entities._base._base.section import SectionModel, is_building
 from digitalhub.utils.exceptions import EntityError
 from digitalhub.utils.generic_utils import encode_string
 
 
-class SourceCode(BaseModel):
-    """Base source code model for executables."""
-
-    model_config = ConfigDict(use_enum_values=True, extra="forbid")
+class SourceCode(SectionModel):
+    """Base source code model for executables; source, language and handler are checked when built."""
 
     DEFAULT_LANG: ClassVar[str | None] = None
     LANGS: ClassVar[tuple[str, ...] | None] = None
@@ -51,14 +50,14 @@ class SourceCode(BaseModel):
         return normalized
 
     @model_validator(mode="after")
-    def _validate_source_presence(self) -> Self:
-        if self.REQUIRE_SOURCE and self.source is None and self.base64 is None:
+    def _validate_source_presence(self, info: ValidationInfo) -> Self:
+        if is_building(info) and self.REQUIRE_SOURCE and self.source is None and self.base64 is None:
             raise EntityError("Source must be provided.")
         return self
 
     @model_validator(mode="after")
-    def _validate_lang(self) -> Self:
-        if self.LANGS is not None and self.lang not in self.LANGS:
+    def _validate_lang(self, info: ValidationInfo) -> Self:
+        if is_building(info) and self.LANGS is not None and self.lang not in self.LANGS:
             raise EntityError(f"Language must be one of: {', '.join(self.LANGS)}.")
         return self
 
@@ -71,7 +70,7 @@ class HandlerSourceCode(SourceCode):
     handler: str | None = None
 
     @model_validator(mode="after")
-    def _validate_handler_presence(self) -> Self:
-        if self.REQUIRE_HANDLER and not self.handler:
+    def _validate_handler_presence(self, info: ValidationInfo) -> Self:
+        if is_building(info) and self.REQUIRE_HANDLER and not self.handler:
             raise EntityError("Handler must be provided.")
         return self

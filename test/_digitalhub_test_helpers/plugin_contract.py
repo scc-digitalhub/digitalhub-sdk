@@ -16,12 +16,16 @@ import importlib
 import importlib.util
 import inspect
 import pkgutil
+import typing
 from collections.abc import Iterable
 from enum import Enum
 from importlib.metadata import entry_points
 from pathlib import Path
 from types import ModuleType
 
+from pydantic import BaseModel
+
+from digitalhub.entities._base._base.section import EntitySection, SectionModel
 from digitalhub.entities._base.entity.builder import EntityBuilder
 from digitalhub.entities._mixin.runtime_entity.builder import RuntimeEntityBuilder
 from digitalhub.factory.plugins import EntityPlugin
@@ -51,6 +55,9 @@ def check_plugin_package(
     - a module of the package imports a core module other than ``digitalhub.plugins``
       and the public API of ``digitalhub``, or a module of another runtime other
       than its ``plugins`` module and its package;
+    - a model nested in a registered spec or status does not derive from
+      ``SectionModel``, so it would drop fields Core adds or fail on its new
+      enum values when read;
     - a shortcut is not exported by the package: ``dh.<name>`` resolves it at
       runtime, so editors and type checkers see its types only there;
     - no entry point in the ``digitalhub.runtimes`` group loads the package's
@@ -86,6 +93,7 @@ def check_plugin_package(
     _check_families(registered, problems)
     _check_runtime_builders(module, plugins, problems)
     _check_imports(module, problems)
+    _check_nested_models(registered, problems)
     _check_exported_shortcuts(module, plugins, problems)
     _check_entry_point(module, plugins, problems)
 
@@ -234,6 +242,39 @@ def _check_imports(module: ModuleType, problems: list[str]) -> None:
                         )
                     elif other_runtime and name not in (package, f"{package}.plugins"):
                         problems.append(f"{location} imports '{name}' of another runtime: use {package}.plugins")
+
+
+def _check_nested_models(registered: dict[str, type], problems: list[str]) -> None:
+    sections = {section for builder in registered.values() for section in _sections(builder)}
+    checked: set[type[BaseModel]] = set()
+    pending = sorted(sections, key=lambda model: model.__qualname__)
+    while pending:
+        model = pending.pop()
+        if model in checked:
+            continue
+        checked.add(model)
+        for name, field in model.model_fields.items():
+            for nested in _models_in(field.annotation):
+                if issubclass(nested, (SectionModel, EntitySection)):
+                    pending.append(nested)
+                else:
+                    problems.append(
+                        f"{model.__qualname__}.{name} uses {nested.__qualname__}, which does not derive from SectionModel"
+                    )
+
+
+def _sections(builder: type) -> list[type[BaseModel]]:
+    return [
+        section
+        for section in (getattr(builder, "ENTITY_SPEC_CLASS", None), getattr(builder, "ENTITY_STATUS_CLASS", None))
+        if isinstance(section, type) and issubclass(section, BaseModel)
+    ]
+
+
+def _models_in(annotation: object) -> list[type[BaseModel]]:
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return [annotation]
+    return [model for argument in typing.get_args(annotation) for model in _models_in(argument)]
 
 
 def _check_exported_shortcuts(module: ModuleType, plugins: tuple[EntityPlugin, ...], problems: list[str]) -> None:
