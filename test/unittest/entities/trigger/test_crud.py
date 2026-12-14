@@ -185,7 +185,12 @@ def test_trigger_operations_delegate_to_processor(
             {"file": "trigger.yaml", "key": "trigger-key", "reset_id": True, "context": "project"},
             ("trigger.yaml", "trigger-key", True, "project"),
         ),
-        ("load_trigger", "load_context_entity", {"file": "trigger.yaml"}, ("trigger.yaml",)),
+        (
+            "load_trigger",
+            "load_context_entity",
+            {"file": "trigger.yaml", "context": "project"},
+            ("trigger.yaml", "project"),
+        ),
     ],
 )
 def test_trigger_import_and_load_delegate_to_processor(

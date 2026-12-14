@@ -311,12 +311,15 @@ class ContextEntityExecutableProcessor:
         self,
         entity_class: type[ExecutableT],
         file: str,
+        context: str | None = None,
     ) -> ExecutableT:
         # The executable followed by its tasks
         exec_dict, *tsk_dicts = read_yaml_documents(file)
 
         entity_type = EntityKey.parse(exec_dict["key"]).entity_type
         obj = ensure_instance(entity_factory.build_entity_from_dict(exec_dict, entity_type=entity_type), entity_class)
+        if context is not None:
+            update_entity_identity(obj, context)
         self._upload_local_source(obj)
 
         try:

@@ -118,7 +118,7 @@ def test_get_secret_by_name_raises_when_missing(monkeypatch) -> None:
             {"file": "secret.yaml", "key": "secret-key", "reset_id": True, "context": "project"},
             None,
         ),
-        ("load_secret", "load_context_entity", {"file": "secret.yaml"}, None),
+        ("load_secret", "load_context_entity", {"file": "secret.yaml", "context": "my-project"}, None),
         (
             "delete_secret",
             "delete_context_entity",
@@ -161,7 +161,7 @@ def test_secret_operations_delegate_to_processor(
             kwargs["context"],
         )
     elif function_name == "load_secret":
-        processor.assert_called_once_with(kwargs["file"])
+        processor.assert_called_once_with(kwargs["file"], kwargs["context"])
     else:
         processor.assert_called_once_with(**expected_kwargs)
 

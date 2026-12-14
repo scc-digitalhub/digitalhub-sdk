@@ -101,7 +101,7 @@ def test_new_containerimage_delegates_to_context_processor(monkeypatch) -> None:
             {"file": "image.yaml", "key": "image-key", "reset_id": True, "context": "project"},
             None,
         ),
-        ("load_containerimage", "load_context_entity", {"file": "image.yaml"}, None),
+        ("load_containerimage", "load_context_entity", {"file": "image.yaml", "context": "my-project"}, None),
         (
             "delete_containerimage",
             "delete_context_entity",
@@ -146,7 +146,7 @@ def test_containerimage_operations_delegate_to_processor(
             kwargs["context"],
         )
     elif function_name == "load_containerimage":
-        processor.assert_called_once_with(kwargs["file"])
+        processor.assert_called_once_with(kwargs["file"], kwargs["context"])
     else:
         processor.assert_called_once_with(**expected_kwargs)
 

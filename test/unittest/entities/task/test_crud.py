@@ -132,7 +132,7 @@ def test_task_operations_delegate_to_processor(
             {"file": "task.yaml", "key": "task-key", "reset_id": True, "context": "project"},
             ("task.yaml", "task-key", True, "project"),
         ),
-        ("load_task", "load_context_entity", {"file": "task.yaml"}, ("task.yaml",)),
+        ("load_task", "load_context_entity", {"file": "task.yaml", "context": "project"}, ("task.yaml", "project")),
     ],
 )
 def test_task_import_and_load_delegate_to_processor(

@@ -338,7 +338,7 @@ def test_log_artifact_warns_and_delegates_to_base(monkeypatch) -> None:
             {"file": "artifact.yaml", "key": "artifact-key", "reset_id": True, "context": "project"},
             None,
         ),
-        ("load_artifact", "load_context_entity", {"file": "artifact.yaml"}, None),
+        ("load_artifact", "load_context_entity", {"file": "artifact.yaml", "context": "my-project"}, None),
         (
             "delete_artifact",
             "delete_context_entity",
@@ -378,7 +378,7 @@ def test_artifact_operations_delegate_to_processor(
     if function_name == "import_artifact":
         processor.assert_called_once_with(kwargs["file"], kwargs["key"], kwargs["reset_id"], kwargs["context"])
     elif function_name == "load_artifact":
-        processor.assert_called_once_with(kwargs["file"])
+        processor.assert_called_once_with(kwargs["file"], kwargs["context"])
     else:
         processor.assert_called_once_with(**expected_kwargs)
 

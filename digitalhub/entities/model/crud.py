@@ -189,7 +189,7 @@ def import_model(
     return _crud.import_entity(file, key, reset_id, context)
 
 
-def load_model(file: str) -> Model:
+def load_model(file: str, context: str | None = None) -> Model:
     """
     Load a model entity from a YAML file.
 
@@ -197,6 +197,9 @@ def load_model(file: str) -> Model:
     ----------
     file : str
         Path to a YAML file containing the entity descriptor.
+    context : str, optional
+        Project name used for context resolution. If omitted, the project from
+        the entity descriptor is used.
 
     Returns
     -------
@@ -214,7 +217,7 @@ def load_model(file: str) -> Model:
     model = dh.load_model("my-model.yaml")
     ```
     """
-    return _crud.load(file)
+    return _crud.load(file, context)
 
 
 def update_model(entity: Model) -> Model:

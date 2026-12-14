@@ -193,7 +193,7 @@ def import_dataitem(
     return _crud.import_entity(file, key, reset_id, context)
 
 
-def load_dataitem(file: str) -> Dataitem:
+def load_dataitem(file: str, context: str | None = None) -> Dataitem:
     """
     Load a dataitem entity from a YAML file.
 
@@ -201,6 +201,9 @@ def load_dataitem(file: str) -> Dataitem:
     ----------
     file : str
         Path to a YAML file containing the entity descriptor.
+    context : str, optional
+        Project name used for context resolution. If omitted, the project from
+        the entity descriptor is used.
 
     Returns
     -------
@@ -218,7 +221,7 @@ def load_dataitem(file: str) -> Dataitem:
     dataitem = dh.load_dataitem("my-dataitem.yaml")
     ```
     """
-    return _crud.load(file)
+    return _crud.load(file, context)
 
 
 def update_dataitem(entity: Dataitem) -> Dataitem:

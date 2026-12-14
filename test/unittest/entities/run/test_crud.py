@@ -128,7 +128,7 @@ def test_run_operations_delegate_to_processor(
             {"file": "run.yaml", "key": "run-key", "reset_id": True, "context": "project"},
             ("run.yaml", "run-key", True, "project"),
         ),
-        ("load_run", "load_context_entity", {"file": "run.yaml"}, ("run.yaml",)),
+        ("load_run", "load_context_entity", {"file": "run.yaml", "context": "project"}, ("run.yaml", "project")),
     ],
 )
 def test_run_import_and_load_delegate_to_processor(

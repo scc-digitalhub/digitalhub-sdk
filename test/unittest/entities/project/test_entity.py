@@ -3,19 +3,22 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import inspect
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+import yaml
 
+import digitalhub.entities._processors.context.crud as crud_module
 from digitalhub.entities.artifact import crud as artifact_crud
 from digitalhub.entities.artifact.artifact import crud as artifact_kind_crud
 from digitalhub.entities.project._base.entity import Project
 from digitalhub.entities.project._base.processor import ProjectProcessor
 
 
-def _project_for_shortcuts() -> Project:
+def _project_for_shortcuts(name: str = "project") -> Project:
     project = object.__new__(Project)
-    object.__setattr__(project, "name", "project")
+    object.__setattr__(project, "name", name)
     object.__setattr__(project, "refresh", Mock())
     return project
 
@@ -35,6 +38,7 @@ def test_project_resolves_artifact_crud_plugins_dynamically() -> None:
     assert "project" not in inspect.signature(log_artifact).parameters
     assert "project" not in inspect.signature(get_artifact).parameters
     assert "context" not in inspect.signature(import_artifact).parameters
+    assert "context" not in inspect.signature(load_artifact).parameters
     assert "file" in inspect.signature(load_artifact).parameters
 
 
@@ -132,3 +136,54 @@ def test_export_delegates_to_the_project_processor(monkeypatch) -> None:
     assert project.export() == "projects-project.yaml"
 
     export.assert_called_once_with(project)
+
+
+def _echo_client(monkeypatch) -> Mock:
+    """Replace the client of the entity requests with one that stores what it receives."""
+    client = Mock()
+    client.put.side_effect = lambda path, payload: payload
+    monkeypatch.setattr(crud_module, "resolve_client", Mock(return_value=client))
+    return client
+
+
+def _entity(entity_type: str, kind: str, entity_id: str, spec: dict, name: str | None = None) -> dict:
+    """An entity of project ``a`` as an export writes it."""
+    identity = f"{name}:{entity_id}" if name is not None else entity_id
+    return {
+        "project": "a",
+        "kind": kind,
+        "name": name or entity_id,
+        "id": entity_id,
+        "key": f"store://a/{entity_type}/{kind}/{identity}",
+        "metadata": {"project": "a"},
+        "spec": spec,
+        "status": {"state": "READY"},
+    }
+
+
+def test_a_project_loads_an_entity_of_another_project_into_itself(monkeypatch, tmp_path: Path) -> None:
+    client = _echo_client(monkeypatch)
+    file = tmp_path / "artifact.yaml"
+    file.write_text(yaml.safe_dump(_entity("artifact", "artifact", "artifact-id", {"path": "s3://b/f.csv"}, "data")))
+
+    artifact = _project_for_shortcuts("b").load_artifact(str(file))
+
+    assert client.put.call_args.args == ("/api/v1/-/b/artifacts/artifact-id",)
+    assert client.put.call_args.kwargs["payload"]["project"] == "b"
+    assert artifact.key == "store://b/artifact/artifact/data:artifact-id"
+    assert artifact.status.state == "READY"
+
+
+def test_a_project_loads_a_function_of_another_project_with_its_tasks(monkeypatch, tmp_path: Path) -> None:
+    client = _echo_client(monkeypatch)
+    function = _entity("function", "custom", "fn-id", {}, "fn")
+    task = _entity("task", "custom+job", "task-id", {"function": "custom://a/fn:fn-id"})
+    file = tmp_path / "function.yaml"
+    file.write_text(yaml.safe_dump_all([function, task]))
+
+    _project_for_shortcuts("b").load_function(str(file))
+
+    function_put, task_put = client.put.call_args_list
+    assert function_put.args == ("/api/v1/-/b/functions/fn-id",)
+    assert task_put.args == ("/api/v1/-/b/tasks/task-id",)
+    assert task_put.kwargs["payload"]["spec"]["function"] == "custom://b/fn:fn-id"

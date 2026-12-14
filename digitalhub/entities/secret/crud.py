@@ -195,7 +195,7 @@ def import_secret(
     return _crud.import_entity(file, key, reset_id, context)
 
 
-def load_secret(file: str) -> Secret:
+def load_secret(file: str, context: str | None = None) -> Secret:
     """
     Load a secret entity from a YAML file.
 
@@ -203,6 +203,9 @@ def load_secret(file: str) -> Secret:
     ----------
     file : str
         Path to a YAML file containing the entity descriptor.
+    context : str, optional
+        Project name used for context resolution. If omitted, the project from
+        the entity descriptor is used.
 
     Returns
     -------
@@ -210,7 +213,7 @@ def load_secret(file: str) -> Secret:
         Loaded secret entity. An existing entity is updated when it can be
         identified; otherwise, a new entity is created.
     """
-    return _crud.load(file)
+    return _crud.load(file, context)
 
 
 def update_secret(entity: Secret) -> Secret:

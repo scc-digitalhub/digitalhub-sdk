@@ -144,7 +144,12 @@ def test_function_operations_delegate_to_processor(
             {"file": "function.yaml", "key": "function-key", "reset_id": True, "context": "project"},
             (Function, "function.yaml", "function-key", True, "project"),
         ),
-        ("load_function", "load_executable_entity", {"file": "function.yaml"}, (Function, "function.yaml")),
+        (
+            "load_function",
+            "load_executable_entity",
+            {"file": "function.yaml", "context": "project"},
+            (Function, "function.yaml", "project"),
+        ),
     ],
 )
 def test_function_import_and_load_delegate_to_executable_processor(

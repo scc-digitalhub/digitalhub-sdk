@@ -193,7 +193,7 @@ def import_artifact(
     return _crud.import_entity(file, key, reset_id, context)
 
 
-def load_artifact(file: str) -> Artifact:
+def load_artifact(file: str, context: str | None = None) -> Artifact:
     """
     Load an artifact entity from a YAML file.
 
@@ -201,6 +201,9 @@ def load_artifact(file: str) -> Artifact:
     ----------
     file : str
         Path to a YAML file containing the entity descriptor.
+    context : str, optional
+        Project name used for context resolution. If omitted, the project from
+        the entity descriptor is used.
 
     Returns
     -------
@@ -218,7 +221,7 @@ def load_artifact(file: str) -> Artifact:
     artifact = dh.load_artifact("my-artifact.yaml")
     ```
     """
-    return _crud.load(file)
+    return _crud.load(file, context)
 
 
 def update_artifact(entity: Artifact) -> Artifact:

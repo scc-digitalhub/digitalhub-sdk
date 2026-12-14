@@ -72,7 +72,10 @@ class BaseEntity(Generic[SpecT_co, StatusT_co]):
 
     def set_name(self, value: str) -> None:
         """
-        Set name in entity metadata. It overwrites the existing name if already set.
+        Set the name that Core shows for the entity, in its metadata.
+
+        The entity keeps its name, id and key: Core does not rename entities.
+        Without a name in the metadata, Core shows the entity name.
 
         Parameters
         ----------
@@ -85,7 +88,10 @@ class BaseEntity(Generic[SpecT_co, StatusT_co]):
 
     def set_version(self, value: str) -> None:
         """
-        Set version in entity metadata. It overwrites the existing version if already set.
+        Set the version label that Core shows for the entity, in its metadata.
+
+        The entity keeps its id and key. Without a label, or with the id as
+        label, Core generates one when it creates the entity.
 
         Parameters
         ----------

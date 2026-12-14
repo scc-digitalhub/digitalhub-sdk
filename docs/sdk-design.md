@@ -58,7 +58,7 @@ Every entity has three sections:
 
 Most types are **versioned**: every save under the same name adds a version, and a read without a version returns the latest. Tasks and runs only have an id.
 
-**An entity is a local copy of an object in Core.** The user changes it locally, then calls `save()` or `update()`, or rereads it with `refresh()`. Entities can also be exported to YAML (`export()`) and created again from it (`import_*`, `load_*`). Entity classes stay small: every method delegates to a processor.
+**An entity is a local copy of an object in Core.** The user changes it locally, then calls `save()` or `update()`, or rereads it with `refresh()`. Entities can also be exported to YAML (`export()`) and created again from it: `import_*` creates a copy, with an empty status and optionally a new id, while `load_*` creates or updates the entity as it is. Both take a target project as `context`, and a project's shortcuts pass their own, so `project.load_artifact(file)` loads into that project. Entity classes stay small: every method delegates to a processor.
 
 **A project does not hold its entities.** Core sends the latest version of the project's artifacts, dataitems, models, functions and workflows inside its spec. The SDK drops them, so those lists in the spec are always empty. `project.functions` and the other properties ask Core at every access, with no cache, and a project's shortcuts, such as `project.log_artifact()`, do not read the project again. Only the project's `export()` reads its entities, listing each type: embedded entities go whole in the project file, the others in their own files, which the project file references. `import_project` and `load_project` create them from those files.
 

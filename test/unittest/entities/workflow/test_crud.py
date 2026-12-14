@@ -144,7 +144,12 @@ def test_workflow_operations_delegate_to_processor(
             {"file": "workflow.yaml", "key": "workflow-key", "reset_id": True, "context": "project"},
             (Workflow, "workflow.yaml", "workflow-key", True, "project"),
         ),
-        ("load_workflow", "load_executable_entity", {"file": "workflow.yaml"}, (Workflow, "workflow.yaml")),
+        (
+            "load_workflow",
+            "load_executable_entity",
+            {"file": "workflow.yaml", "context": "project"},
+            (Workflow, "workflow.yaml", "project"),
+        ),
     ],
 )
 def test_workflow_import_and_load_delegate_to_executable_processor(

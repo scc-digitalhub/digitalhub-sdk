@@ -414,7 +414,12 @@ def test_update_dataitem_updates_the_passed_entity(monkeypatch) -> None:
             {"file": "data.yaml", "key": "data-key", "reset_id": True, "context": "project"},
             {"file": "data.yaml", "key": "data-key", "reset_id": True, "context": "project"},
         ),
-        ("load_dataitem", "load_context_entity", {"file": "data.yaml"}, {"file": "data.yaml"}),
+        (
+            "load_dataitem",
+            "load_context_entity",
+            {"file": "data.yaml", "context": "my-project"},
+            {"file": "data.yaml", "context": "my-project"},
+        ),
     ],
 )
 def test_dataitem_read_operations_delegate_to_processor(
@@ -440,7 +445,7 @@ def test_dataitem_read_operations_delegate_to_processor(
             expected_kwargs["context"],
         )
     elif function_name == "load_dataitem":
-        processor.assert_called_once_with(expected_kwargs["file"])
+        processor.assert_called_once_with(expected_kwargs["file"], expected_kwargs["context"])
     else:
         processor.assert_called_once_with(**expected_kwargs)
 

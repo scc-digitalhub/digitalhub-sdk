@@ -271,7 +271,7 @@ def import_function(
     return _crud.import_entity(file, key, reset_id, context)
 
 
-def load_function(file: str) -> Function:
+def load_function(file: str, context: str | None = None) -> Function:
     """
     Load a function entity from a YAML file.
 
@@ -279,6 +279,9 @@ def load_function(file: str) -> Function:
     ----------
     file : str
         Path to a YAML file containing the entity descriptor.
+    context : str, optional
+        Project name used for context resolution. If omitted, the project from
+        the entity descriptor is used.
 
     Returns
     -------
@@ -286,7 +289,7 @@ def load_function(file: str) -> Function:
         Loaded function entity. An existing entity is updated when it can be
         identified; otherwise, a new entity is created.
     """
-    return _crud.load(file)
+    return _crud.load(file, context)
 
 
 def update_function(entity: Function) -> Function:

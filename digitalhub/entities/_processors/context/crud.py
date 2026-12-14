@@ -140,10 +140,13 @@ class ContextEntityCRUDProcessor:
     def load_context_entity(
         self,
         file: str,
+        context: str | None = None,
     ) -> ContextEntity:
         dict_obj: dict = read_yaml(file)
         entity_type = EntityKey.parse(dict_obj["key"]).entity_type
         obj: ContextEntity = entity_factory.build_entity_from_dict(dict_obj, entity_type=entity_type)
+        if context is not None:
+            update_entity_identity(obj, context)
         try:
             return self.update_context_entity(obj)
         except EntityNotExistsError:

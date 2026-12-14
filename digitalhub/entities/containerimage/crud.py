@@ -274,7 +274,7 @@ def import_containerimage(
     return _crud.import_entity(file, key, reset_id, context)
 
 
-def load_containerimage(file: str) -> Containerimage:
+def load_containerimage(file: str, context: str | None = None) -> Containerimage:
     """
     Load a container image entity from a YAML file.
 
@@ -282,6 +282,9 @@ def load_containerimage(file: str) -> Containerimage:
     ----------
     file : str
         Path to a YAML file containing the entity descriptor.
+    context : str, optional
+        Project name used for context resolution. If omitted, the project from
+        the entity descriptor is used.
 
     Returns
     -------
@@ -299,7 +302,7 @@ def load_containerimage(file: str) -> Containerimage:
     image = dh.load_containerimage("my-image.yaml")
     ```
     """
-    return _crud.load(file)
+    return _crud.load(file, context)
 
 
 def update_containerimage(entity: Containerimage) -> Containerimage:

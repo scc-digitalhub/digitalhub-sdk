@@ -250,7 +250,7 @@ def import_trigger(
     return _crud.import_entity(file, key, reset_id, context)
 
 
-def load_trigger(file: str) -> Trigger:
+def load_trigger(file: str, context: str | None = None) -> Trigger:
     """
     Load a trigger entity from a YAML file.
 
@@ -258,6 +258,9 @@ def load_trigger(file: str) -> Trigger:
     ----------
     file : str
         Path to a YAML file containing the entity descriptor.
+    context : str, optional
+        Project name used for context resolution. If omitted, the project from
+        the entity descriptor is used.
 
     Returns
     -------
@@ -265,7 +268,7 @@ def load_trigger(file: str) -> Trigger:
         Loaded trigger entity. An existing entity is updated when it can be
         identified; otherwise, a new entity is created.
     """
-    return _crud.load(file)
+    return _crud.load(file, context)
 
 
 def update_trigger(entity: Trigger) -> Trigger:

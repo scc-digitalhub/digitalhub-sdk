@@ -100,8 +100,8 @@ class ContextEntityCRUD(Generic[EntityT]):
         entity = ContextEntityCRUDProcessor().import_context_entity(file, key, reset_id, context)
         return ensure_instance(entity, self.entity_class)
 
-    def load(self, file: str) -> EntityT:
-        return ensure_instance(ContextEntityCRUDProcessor().load_context_entity(file), self.entity_class)
+    def load(self, file: str, context: str | None = None) -> EntityT:
+        return ensure_instance(ContextEntityCRUDProcessor().load_context_entity(file, context), self.entity_class)
 
     def update(self, entity: EntityT) -> EntityT:
         return ContextEntityCRUDProcessor().update_context_entity(entity)
@@ -138,8 +138,8 @@ class ExecutableEntityCRUD(ContextEntityCRUD[ExecutableEntityT]):
             self.entity_class, file, key, reset_id, context
         )
 
-    def load(self, file: str) -> ExecutableEntityT:
-        return ContextEntityExecutableProcessor().load_executable_entity(self.entity_class, file)
+    def load(self, file: str, context: str | None = None) -> ExecutableEntityT:
+        return ContextEntityExecutableProcessor().load_executable_entity(self.entity_class, file, context)
 
 
 class MaterialEntityCRUD(ContextEntityCRUD[MaterialEntityT]):

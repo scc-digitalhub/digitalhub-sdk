@@ -271,7 +271,7 @@ def import_workflow(
     return _crud.import_entity(file, key, reset_id, context)
 
 
-def load_workflow(file: str) -> Workflow:
+def load_workflow(file: str, context: str | None = None) -> Workflow:
     """
     Load a workflow entity from a YAML file.
 
@@ -279,6 +279,9 @@ def load_workflow(file: str) -> Workflow:
     ----------
     file : str
         Path to a YAML file containing the entity descriptor.
+    context : str, optional
+        Project name used for context resolution. If omitted, the project from
+        the entity descriptor is used.
 
     Returns
     -------
@@ -286,7 +289,7 @@ def load_workflow(file: str) -> Workflow:
         Loaded workflow entity. An existing entity is updated when it can be
         identified; otherwise, a new entity is created.
     """
-    return _crud.load(file)
+    return _crud.load(file, context)
 
 
 def update_workflow(entity: Workflow) -> Workflow:

@@ -262,8 +262,8 @@ def test_log_model_specialized_delegates_to_base(crud_module, log_name, kind, mo
         (
             "load_model",
             "load_context_entity",
-            {"file": "model.yaml"},
-            {"file": "model.yaml"},
+            {"file": "model.yaml", "context": "my-project"},
+            {"file": "model.yaml", "context": "my-project"},
         ),
     ],
 )
@@ -290,7 +290,7 @@ def test_model_read_operations_delegate_to_processor(
             expected_kwargs["context"],
         )
     elif function_name == "load_model":
-        processor.assert_called_once_with(expected_kwargs["file"])
+        processor.assert_called_once_with(expected_kwargs["file"], expected_kwargs["context"])
     else:
         processor.assert_called_once_with(**expected_kwargs)
 

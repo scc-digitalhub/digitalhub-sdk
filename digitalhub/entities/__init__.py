@@ -120,8 +120,8 @@ def _update(function: FunctionType) -> CrudPlugin:
     return CrudPlugin(function, validate_entity_project=True)
 
 
-def _import(function: FunctionType) -> CrudPlugin:
-    """Bound to the project; the project context replaces the target project."""
+def _with_context(function: FunctionType) -> CrudPlugin:
+    """Bound to the project as context: the entity goes into the project."""
     return CrudPlugin(function, inject_context=True)
 
 
@@ -133,8 +133,8 @@ crud_plugins: tuple[CrudPlugin, ...] = (
     CrudPlugin(get_artifact),
     CrudPlugin(get_artifact_versions),
     CrudPlugin(list_artifacts),
-    _import(import_artifact),
-    CrudPlugin(load_artifact),
+    _with_context(import_artifact),
+    _with_context(load_artifact),
     _update(update_artifact),
     CrudPlugin(delete_artifact),
     # Container image
@@ -142,8 +142,8 @@ crud_plugins: tuple[CrudPlugin, ...] = (
     CrudPlugin(get_containerimage),
     CrudPlugin(get_containerimage_versions),
     CrudPlugin(list_containerimages),
-    _import(import_containerimage),
-    CrudPlugin(load_containerimage),
+    _with_context(import_containerimage),
+    _with_context(load_containerimage),
     _update(update_containerimage),
     CrudPlugin(delete_containerimage),
     # Dataitem
@@ -157,8 +157,8 @@ crud_plugins: tuple[CrudPlugin, ...] = (
     CrudPlugin(get_dataitem),
     CrudPlugin(get_dataitem_versions),
     CrudPlugin(list_dataitems),
-    _import(import_dataitem),
-    CrudPlugin(load_dataitem),
+    _with_context(import_dataitem),
+    _with_context(load_dataitem),
     _update(update_dataitem),
     CrudPlugin(delete_dataitem),
     # Function
@@ -166,8 +166,8 @@ crud_plugins: tuple[CrudPlugin, ...] = (
     CrudPlugin(get_function),
     CrudPlugin(get_function_versions),
     CrudPlugin(list_functions),
-    _import(import_function),
-    CrudPlugin(load_function),
+    _with_context(import_function),
+    _with_context(load_function),
     _update(update_function),
     CrudPlugin(delete_function),
     # Model
@@ -177,40 +177,40 @@ crud_plugins: tuple[CrudPlugin, ...] = (
     CrudPlugin(get_model),
     CrudPlugin(get_model_versions),
     CrudPlugin(list_models),
-    _import(import_model),
-    CrudPlugin(load_model),
+    _with_context(import_model),
+    _with_context(load_model),
     _update(update_model),
     CrudPlugin(delete_model),
     # Run
     CrudPlugin(new_run),
     CrudPlugin(get_run),
     CrudPlugin(list_runs),
-    _import(import_run),
-    CrudPlugin(load_run),
+    _with_context(import_run),
+    _with_context(load_run),
     _update(update_run),
     CrudPlugin(delete_run),
     # Secret
     CrudPlugin(new_secret),
     CrudPlugin(get_secret),
     CrudPlugin(list_secrets),
-    _import(import_secret),
-    CrudPlugin(load_secret),
+    _with_context(import_secret),
+    _with_context(load_secret),
     _update(update_secret),
     CrudPlugin(delete_secret),
     # Task
     CrudPlugin(new_task),
     CrudPlugin(get_task),
     CrudPlugin(list_tasks),
-    _import(import_task),
-    CrudPlugin(load_task),
+    _with_context(import_task),
+    _with_context(load_task),
     _update(update_task),
     CrudPlugin(delete_task),
     # Trigger
     CrudPlugin(new_trigger),
     CrudPlugin(get_trigger),
     CrudPlugin(list_triggers),
-    _import(import_trigger),
-    CrudPlugin(load_trigger),
+    _with_context(import_trigger),
+    _with_context(load_trigger),
     _update(update_trigger),
     CrudPlugin(delete_trigger),
     # Workflow
@@ -218,8 +218,8 @@ crud_plugins: tuple[CrudPlugin, ...] = (
     CrudPlugin(get_workflow),
     CrudPlugin(get_workflow_versions),
     CrudPlugin(list_workflows),
-    _import(import_workflow),
-    CrudPlugin(load_workflow),
+    _with_context(import_workflow),
+    _with_context(load_workflow),
     _update(update_workflow),
     CrudPlugin(delete_workflow),
 )
