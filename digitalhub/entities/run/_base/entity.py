@@ -235,18 +235,37 @@ class Run(ContextEntity[RunSpecT_co, RunStatusT_co], UnversionedMixin, MetricsMi
 
     def build(self) -> None:
         """
-        Build run.
+        Move a local run to BUILT, the step before ``run()``.
+
+        Core builds the run spec from the executable and the task. This does
+        not build images: ``function.build()`` executes the build action.
+
+        Raises
+        ------
+        BuilderError
+            If the run kind has no runtime in the SDK, as for runs that only
+            Core executes.
         """
         RunProcessor().build(self)
 
     def run(self) -> Run:
         """
-        Run run.
+        Execute the run in this process.
+
+        A local run must be built first with ``build()``, then goes from BUILT
+        to COMPLETED or ERROR, with each state saved in Core. Inside the
+        container of a run that Core executes, the state is left to Core.
 
         Returns
         -------
         Run
-            Run object.
+            The executed run.
+
+        Raises
+        ------
+        BuilderError
+            If the run kind has no runtime in the SDK, as for runs that only
+            Core executes.
         """
         return RunProcessor().run(self)
 

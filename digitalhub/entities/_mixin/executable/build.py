@@ -35,7 +35,9 @@ class ExecutableBuildMixin:
         **kwargs,
     ) -> Run:
         """
-        Execute the build action.
+        Execute the build action: create a build run and execute it, as ``run("build")``.
+
+        Not to be confused with ``run.build()``, a step of a local run.
 
         Parameters
         ----------

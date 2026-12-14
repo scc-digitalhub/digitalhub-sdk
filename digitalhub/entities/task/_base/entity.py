@@ -47,19 +47,25 @@ class Task(ContextEntity, UnversionedMixin):
         **kwargs,
     ) -> Run:
         """
-        Run task.
+        Create a run of the task, without executing it.
+
+        ``run.run()`` executes the run, after ``run.build()`` for a local run.
+        ``function.run()`` and ``workflow.run()`` create the run and execute it
+        in one call.
 
         Parameters
         ----------
         run_kind : str
-            Kind the object.
+            Kind of the run.
+        save : bool
+            Whether to save the run in Core; otherwise it is only built locally.
         **kwargs : dict
-            Keyword arguments.
+            Fields of the run, such as ``local_execution`` or the run parameters.
 
         Returns
         -------
         Run
-            Run object.
+            The new run.
         """
         return TaskProcessor().build_run(self, run_kind, save=save, **kwargs)
 

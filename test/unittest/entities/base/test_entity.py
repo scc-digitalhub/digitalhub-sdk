@@ -88,6 +88,20 @@ def test_entity_mutators_update_metadata_without_duplicates() -> None:
     }
 
 
+def test_add_relationship_skips_a_relationship_already_there() -> None:
+    entity = _build_entity()
+
+    entity.add_relationship("produced_by", "run-key")
+    entity.add_relationship("produced_by", "run-key")
+    entity.add_relationship("produced_by", "run-key", source="entity-key")
+    entity.add_relationship("consumes", "run-key")
+
+    assert entity.metadata.relationships == [
+        {"type": "produced_by", "dest": "run-key"},
+        {"type": "consumes", "dest": "run-key"},
+    ]
+
+
 @pytest.mark.parametrize(
     ("method_name", "value", "message"),
     [

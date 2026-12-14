@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.entities._commons.enums import EntityTypes
+from digitalhub.entities._commons.enums import EntityTypes, Relationship
+from digitalhub.entities._commons.keys import EntityKey, EntityRef
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.factory.entity import entity_factory
 
@@ -28,7 +29,7 @@ class TaskProcessor:
         save: bool = True,
         **kwargs,
     ) -> Run:
-        """Build a run from a task, optionally persisting it."""
+        """Build a run from a task, related to the executable of the task, optionally persisting it."""
         exec_kind = entity_factory.get_executable_kind(task.kind)
         exec_type = entity_factory.get_entity_type_from_kind(exec_kind)
         kwargs[exec_type] = getattr(task.spec, exec_type)
@@ -39,6 +40,10 @@ class TaskProcessor:
             "kind": run_kind,
             "entity_type": EntityTypes.RUN.value,
         }
+        run = typing.cast("Run", self.crud_processor.build_context_entity_from_params(**params))
+        ref = EntityRef.parse(kwargs[exec_type])
+        executable_key = EntityKey(ref.project, exec_type, ref.kind, ref.name, ref.id)
+        run.add_relationship(Relationship.RUN_OF.value, str(executable_key))
         if save:
-            return typing.cast("Run", self.crud_processor.create_context_entity_from_params(**params))
-        return typing.cast("Run", entity_factory.build_entity_from_params(**params))
+            self.crud_processor.create_context_entity(run)
+        return run

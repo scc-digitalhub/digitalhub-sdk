@@ -8,7 +8,6 @@ from unittest.mock import Mock
 import pytest
 
 import digitalhub.entities._processors.context.executable as executable_module
-from digitalhub.entities._commons.enums import Relationship
 from digitalhub.entities._mixin.source.entity import SourceEntityMixin
 from digitalhub.entities._mixin.versioned.mixin import VersionedMixin
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
@@ -201,7 +200,7 @@ def test_get_executable_run_matches_id_or_key() -> None:
         processor.get_executable_run(executable, "missing")
 
 
-def test_create_run_applies_relationship_and_extensions(monkeypatch) -> None:
+def test_create_run_applies_extensions(monkeypatch) -> None:
     crud_processor = Mock()
     processor = ContextEntityExecutableProcessor(crud_processor)
     executable = _executable()
@@ -231,7 +230,6 @@ def test_create_run_applies_relationship_and_extensions(monkeypatch) -> None:
     build_run.assert_called_once_with(task, "python+run", save=False, parameter="value")
     task.run.assert_not_called()
     assert run.extensions == [{"name": "task-extension"}, {"name": "run-extension"}]
-    run.add_relationship.assert_called_once_with(Relationship.RUN_OF.value, "function-key")
     crud_processor.create_context_entity.assert_called_once_with(run)
     run.save.assert_not_called()
 

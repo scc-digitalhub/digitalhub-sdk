@@ -119,6 +119,9 @@ class BaseEntity(Generic[SpecT_co, StatusT_co]):
         """
         Add relationship to entity metadata.
 
+        A relationship of the same type to the same target is added once,
+        as Core keeps one per type and target.
+
         Parameters
         ----------
         relation : str
@@ -130,6 +133,9 @@ class BaseEntity(Generic[SpecT_co, StatusT_co]):
         """
         if self.metadata.relationships is None:
             self.metadata.relationships = []
+        for existing in self.metadata.relationships:
+            if existing.get("type") == relation and existing.get("dest") == dest:
+                return
         obj = {"type": relation, "dest": dest}
         if source is not None:
             obj["source"] = source

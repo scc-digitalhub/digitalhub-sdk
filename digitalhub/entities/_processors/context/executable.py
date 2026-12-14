@@ -7,7 +7,7 @@ from __future__ import annotations
 import typing
 from typing import TypeVar
 
-from digitalhub.entities._commons.enums import EntityTypes, Relationship
+from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._commons.keys import EntityKey
 from digitalhub.entities._commons.utils import ensure_instance
 from digitalhub.entities._constructors.uuid import build_uuid
@@ -164,7 +164,6 @@ class ContextEntityExecutableProcessor:
         run = TaskProcessor(self.crud_processor).build_run(task, run_kind, save=False, **kwargs)
         if extensions is not None:
             run.extensions.extend(extensions)
-        run.add_relationship(Relationship.RUN_OF.value, executable.key)
         self.crud_processor.create_context_entity(run)
         return run
 
