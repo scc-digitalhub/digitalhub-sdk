@@ -167,7 +167,7 @@ def test_a_rejected_request_is_sent_again_with_the_refreshed_credentials(client,
 
     assert client.post("/api/v1/projects", payload={}) == {"result": "ok"}
 
-    identity.invalidate.assert_called_once_with(BEARER)
+    identity.invalidate.assert_called_once_with(BEARER, False)
     assert transport.send.call_args_list[1] == call(
         "POST",
         f"{ENDPOINT}/api/v1/projects",

@@ -116,17 +116,18 @@ class Identity:
             self._exchanged = True
         return self._headers()
 
-    def invalidate(self, rejected: dict[str, str]) -> bool:
+    def invalidate(self, rejected: dict[str, str], check_token_validity: bool = False) -> bool:
         """
-        Refresh the credentials Core rejected, given as the headers ``authenticate`` returned.
+        Refresh the rejected credentials, given as the headers ``authenticate`` returned.
 
-        True if the request can be sent again, False if no credentials work.
+        True if the request can be sent again, False if no credentials work. With ``check_token_validity``,
+        credentials Core still accepts are kept and give False: someone else rejected the request.
         """
         with self._lock:
             if self._headers() != rejected:
                 return True
             try:
-                return self._refresh()
+                return self._refresh(check_token_validity)
             except (BackendError, ClientError) as error:
                 logger.warning(f"Core rejected the credentials, and they could not be refreshed: {error}")
                 return False

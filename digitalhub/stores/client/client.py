@@ -96,12 +96,18 @@ class Client:
         raise_for_response_error(response)
         return parse_response_json(response)
 
-    def _authorized(self, method: str, url: str, headers: dict | None = None, **kwargs: Any) -> Response:
-        """Send a request with the credentials; after a 401 they are refreshed and the request is sent once more."""
+    def _authorized(
+        self, method: str, url: str, headers: dict | None = None, *, check_token_validity: bool = False, **kwargs: Any
+    ) -> Response:
+        """
+        Send a request with the credentials; after a 401 they are refreshed and the request is sent once more.
+
+        With ``check_token_validity``, it is sent again only if Core no longer accepts the credentials.
+        """
         headers = headers or {}
         credentials = self._identity.authenticate()
         response = self._transport.send(method, url, headers={**headers, **credentials}, **kwargs)
-        if response.status_code != 401 or not self._identity.invalidate(credentials):
+        if response.status_code != 401 or not self._identity.invalidate(credentials, check_token_validity):
             return response
         credentials = self._identity.authenticate()
         return self._transport.send(method, url, attempt=2, headers={**headers, **credentials}, **kwargs)
@@ -124,7 +130,8 @@ class Client:
         The request goes to ``path`` on the proxy configured with ``DHCORE_PROXY``, with the
         client's credentials and the service (``host:port``) in the ``X-Proxy-Host`` header.
         ``kwargs`` go to ``requests.request()``, and the response is returned without processing.
-        Raise ClientError if no proxy is configured.
+        After a 401 the request is sent again only if Core no longer accepts the credentials:
+        otherwise the 401 came from the service. Raise ClientError if no proxy is configured.
         """
         proxy = self._identity.get_proxy()
         if proxy is None:
@@ -133,7 +140,7 @@ class Client:
                 f"set {ConfigurationVars.DHCORE_PROXY.value}."
             )
         headers = {**(kwargs.pop("headers", None) or {}), PROXY_HOST_HEADER: host}
-        return self._authorized(method, f"{proxy}{path}", headers=headers, **kwargs)
+        return self._authorized(method, f"{proxy}{path}", headers=headers, check_token_validity=True, **kwargs)
 
     def get_k8s_resource_profiles(self) -> builtins.list[str]:
         """

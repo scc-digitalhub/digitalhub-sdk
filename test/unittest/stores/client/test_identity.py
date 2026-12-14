@@ -209,6 +209,28 @@ def test_invalidate_does_not_refresh_credentials_replaced_after_the_request(ini)
     assert len(core.token_requests()) == 1
 
 
+def test_invalidate_with_a_token_check_keeps_credentials_core_still_accepts(ini) -> None:
+    ini(**OAUTH, dhcore_access_token="A0", dhcore_refresh_token="R0")
+    core = FakeCore(access={"A0"}, refresh={"R0"})
+    identity = Identity(core)
+
+    assert identity.invalidate(identity.authenticate(), check_token_validity=True) is False
+
+    assert _token(identity) == "Bearer A0"
+    assert core.token_requests() == []
+    assert [sent.operation for sent in core.requests] == [OpsType.AUTH_VALIDATE]
+
+
+def test_invalidate_with_a_token_check_refreshes_credentials_core_rejects(ini) -> None:
+    ini(**OAUTH, dhcore_access_token="A0", dhcore_refresh_token="R0")
+    core = FakeCore(refresh={"R0"})
+    identity = Identity(core)
+
+    assert identity.invalidate(identity.authenticate(), check_token_validity=True) is True
+
+    assert _token(identity) == "Bearer A1"
+
+
 def test_token_response_fields_are_saved_under_the_sdk_names(ini) -> None:
     path = ini(**OAUTH, dhcore_access_token="A0", dhcore_refresh_token="R0")
     core = FakeCore(refresh={"R0"})

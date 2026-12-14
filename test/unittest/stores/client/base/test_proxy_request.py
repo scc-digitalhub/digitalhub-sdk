@@ -12,12 +12,14 @@ from digitalhub.utils.exceptions import ClientError
 
 
 class TokenIdentity:
-    """Auth provider whose token changes when the backend rejects it."""
+    """Auth provider whose token changes when the backend rejects it, unless Core still accepts it."""
 
-    def __init__(self, proxy: str | None = "https://proxy.test") -> None:
+    def __init__(self, proxy: str | None = "https://proxy.test", core_accepts_token: bool = False) -> None:
         self.proxy = proxy
+        self.core_accepts_token = core_accepts_token
         self.token = "expired"
         self.rejected: list[dict[str, str]] = []
+        self.checks: list[bool] = []
 
     def get_endpoint(self) -> str:
         return "https://core.test"
@@ -28,7 +30,10 @@ class TokenIdentity:
     def authenticate(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.token}"}
 
-    def invalidate(self, rejected: dict[str, str]) -> bool:
+    def invalidate(self, rejected: dict[str, str], check_token_validity: bool = False) -> bool:
+        self.checks.append(check_token_validity)
+        if check_token_validity and self.core_accepts_token:
+            return False
         self.rejected.append(rejected)
         self.token = "refreshed"
         return True
@@ -72,9 +77,23 @@ def test_proxy_request_refreshes_the_credentials_once_when_rejected() -> None:
     response = client.proxy_request("model.ns:8080", "GET", "/health")
 
     assert response.status_code == 401
+    assert identity.checks == [True]
     assert identity.rejected == [{"Authorization": "Bearer expired"}]
     assert transport.send.call_count == 2
     assert transport.send.call_args.kwargs["headers"]["Authorization"] == "Bearer refreshed"
+
+
+def test_proxy_request_returns_a_401_of_the_service_when_core_accepts_the_token() -> None:
+    identity = TokenIdentity(core_accepts_token=True)
+    transport = Mock()
+    transport.send.return_value = _response(401)
+    client = Client(transport, identity)
+
+    response = client.proxy_request("model.ns:8080", "POST", "/v2/models/model/infer", json={"inputs": []})
+
+    assert response is transport.send.return_value
+    transport.send.assert_called_once()
+    assert identity.rejected == []
 
 
 def test_proxy_request_without_a_proxy_raises() -> None:
