@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 from digitalhub.entities._commons.utils import refresh_decorator
+from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
 from digitalhub.entities.dataitem._base.entity import Dataitem
 from digitalhub.entities.dataitem._base.status import DataitemStatus
 from digitalhub.entities.dataitem.table.processor import DataitemTableProcessor
@@ -63,6 +64,9 @@ class DataitemTable(Dataitem[DataitemSpecTable, DataitemStatus]):
         keep the index, you can pass index=True as a keyword argument.
         If the dataitem path is a SQL scheme, the dataframe will be written to the
         table specified in the path (sql://<database>/<schema>/<table>).
+        As with upload(), the dataitem is UPLOADING while the dataframe is
+        written, then READY with the written file in its status, or ERROR if
+        the write fails.
 
         Parameters
         ----------
@@ -77,6 +81,11 @@ class DataitemTable(Dataitem[DataitemSpecTable, DataitemStatus]):
         -------
         str
             Path to the written dataframe.
+
+        Raises
+        ------
+        EntityError
+            If the dataframe cannot be written.
 
         Examples
         --------
@@ -97,4 +106,6 @@ class DataitemTable(Dataitem[DataitemSpecTable, DataitemStatus]):
         ... )
         's3://my-bucket/my-data.parquet'
         """
-        return DataitemTableProcessor().write_df(self, df, extension=extension, **kwargs)
+        return ContextEntityMaterialProcessor().track_upload(
+            self, lambda: DataitemTableProcessor().write_df(self, df, extension=extension, **kwargs)
+        )

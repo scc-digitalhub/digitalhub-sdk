@@ -33,6 +33,7 @@ logger = get_logger(__name__)
 MAX_FILES_IN_STATUS = 100
 
 EntityT = TypeVar("EntityT", bound="ContextEntityProtocol")
+T = TypeVar("T")
 
 
 class ContextEntityMaterialProcessor:
@@ -71,13 +72,14 @@ class ContextEntityMaterialProcessor:
         """Upload ``source`` to the entity path and record its files, tracking the upload state."""
         self.track_upload(obj, lambda: self._upload_files(obj, source, keep_dir_structure))
 
-    def track_upload(self, obj: MaterialProtocol, upload: Callable[[], object]) -> None:
-        """Run ``upload`` with the entity UPLOADING, then READY, or ERROR if it fails."""
+    def track_upload(self, obj: MaterialProtocol, upload: Callable[[], T]) -> T:
+        """Run ``upload`` with the entity UPLOADING, then READY, or ERROR if it fails; return what ``upload`` returns."""
         try:
             self.crud_processor.patch_context_entity(obj, {"status": {"state": State.UPLOADING.value}})
-            upload()
+            result = upload()
             status = {"state": State.READY.value, "message": None, "files": obj.status.files}
             self.crud_processor.patch_context_entity(obj, {"status": status})
+            return result
         except Exception as error:
             if isinstance(error, (FileNotFoundError, EntityErrorFileNotFound)):
                 msg = f"Upload failed: {error}. Please verify that the specified source files are correct and exist."

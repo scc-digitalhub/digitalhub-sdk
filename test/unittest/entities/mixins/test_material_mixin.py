@@ -246,9 +246,10 @@ def test_track_upload_runs_the_upload_between_uploading_and_ready() -> None:
     steps = []
     processor.crud_processor.patch_context_entity.side_effect = lambda obj, payload: steps.append(payload["status"])
 
-    processor.track_upload(entity, lambda: steps.append("upload"))
+    result = processor.track_upload(entity, lambda: steps.append("upload") or "written")
 
     assert steps == [{"state": "UPLOADING"}, "upload", {"state": "READY", "message": None, "files": None}]
+    assert result == "written"
 
 
 def test_files_reads_backend_info_and_falls_back_to_status(monkeypatch) -> None:

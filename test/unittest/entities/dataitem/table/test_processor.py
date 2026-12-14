@@ -3,8 +3,11 @@ from unittest.mock import Mock
 
 import digitalhub.entities.dataitem.table.crud as table_crud
 import digitalhub.entities.dataitem.table.processor as table_processor_module
+from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
+from digitalhub.entities.dataitem.table.entity import DataitemTable
 from digitalhub.entities.dataitem.table.processor import DataitemTableProcessor
+from digitalhub.factory.entity import entity_factory
 
 
 def test_log_table_writes_the_dataframe_as_parquet_through_the_table_processor(monkeypatch) -> None:
@@ -48,3 +51,25 @@ def test_write_df_records_the_written_file(monkeypatch) -> None:
     )
     assert written == "s3://bucket/project/table.parquet"
     assert dataitem.status.files == [{"path": "table.parquet", "size": 10}]
+
+
+def test_write_df_of_a_table_saves_the_written_file_through_the_upload_states(monkeypatch) -> None:
+    store = Mock()
+    store.write_df.return_value = "s3://bucket/project/table.parquet"
+    store.get_file_info.return_value = [{"path": "table.parquet", "size": 10}]
+    monkeypatch.setattr(table_processor_module, "get_store", Mock(return_value=store))
+    monkeypatch.setattr(DataitemTable, "refresh", Mock())
+    sent = []
+    monkeypatch.setattr(
+        ContextEntityCRUDProcessor, "patch_context_entity", lambda self, obj, payload: sent.append(payload["status"])
+    )
+    table = entity_factory.build_entity_from_params(
+        entity_type="dataitem", kind="table", project="project", name="table", path="s3://bucket/project/table.parquet"
+    )
+
+    assert table.write_df("df") == "s3://bucket/project/table.parquet"
+
+    assert sent == [
+        {"state": "UPLOADING"},
+        {"state": "READY", "message": None, "files": [{"path": "table.parquet", "size": 10}]},
+    ]
