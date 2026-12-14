@@ -41,10 +41,17 @@ class ContextEntityMaterialProcessor:
 
     def create_material_entity(self, entity_class: type[EntityT], drop_existing: bool = False, **kwargs) -> EntityT:
         """Create a material entity of ``entity_class`` in the backend, without uploading anything."""
+        return self.create_built_entity(self.build_material_entity(entity_class, **kwargs), drop_existing)
+
+    def build_material_entity(self, entity_class: type[EntityT], **kwargs) -> EntityT:
+        """Build a material entity of ``entity_class`` from parameters, related to the active run if any."""
         check_kind_type(kwargs["kind"], entity_class.ENTITY_TYPE)
         obj = ensure_instance(entity_factory.build_entity_from_params(**kwargs), entity_class)
         get_context(obj.project).register_entity(obj)
+        return obj
 
+    def create_built_entity(self, obj: EntityT, drop_existing: bool = False) -> EntityT:
+        """Create ``obj`` in the backend; with ``drop_existing``, all the versions of its name are deleted first."""
         if drop_existing:
             self.crud_processor.delete_context_entity(
                 obj.name,

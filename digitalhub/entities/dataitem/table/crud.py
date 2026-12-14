@@ -7,16 +7,17 @@ from __future__ import annotations
 import typing
 
 from digitalhub.context.api import get_default_store
-from digitalhub.entities._commons.enums import EntityKinds
+from digitalhub.entities._commons.enums import EntityKinds, State
 from digitalhub.entities._commons.utils import build_log_name_from_source, ensure_instance
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
 from digitalhub.entities.dataitem._base.crud import register_base_dataitem
 from digitalhub.entities.dataitem.table.entity import DataitemTable
 from digitalhub.entities.dataitem.table.processor import DataitemTableProcessor
 from digitalhub.entities.dataitem.table.utils import (
+    build_sql_table_path,
+    create_sql_table,
     post_process,
     process_data_kwargs,
-    process_sql_kwargs,
     read_data_sample,
 )
 from digitalhub.utils.enums import FileExtensions
@@ -204,25 +205,20 @@ def log_table(
     if sql is not None:
         if name is None:
             raise ValueError("A name is required when logging a table from SQL.")
-        kwargs = process_sql_kwargs(
-            name,
-            sql=sql,
-            path=path,
-            project=project,
-            **kwargs,
-        )
-        obj = ContextEntityMaterialProcessor().create_material_entity(
+        processor = ContextEntityMaterialProcessor()
+        obj = processor.build_material_entity(
             DataitemTable,
-            drop_existing,
-            sql=sql,
             project=project,
             name=name,
             kind=EntityKinds.DATAITEM_TABLE.value,
             description=description,
             labels=labels,
+            path=build_sql_table_path(project, name, path),
             **kwargs,
         )
-        return obj
+        obj.spec.schema_ = create_sql_table(project, obj.spec.path, sql)
+        obj.status.state = State.READY.value
+        return processor.create_built_entity(obj, drop_existing)
 
     raise ValueError("Either source, data, or sql must be provided.")
 

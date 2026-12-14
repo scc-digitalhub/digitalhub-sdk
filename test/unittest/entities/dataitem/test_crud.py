@@ -13,6 +13,7 @@ import digitalhub.entities.dataitem.croissant.crud as croissant_crud
 import digitalhub.entities.dataitem.crud as context_crud
 import digitalhub.entities.dataitem.dataitem.crud as dataitem_crud
 import digitalhub.entities.dataitem.table.crud as table_crud
+import digitalhub.entities.dataitem.table.utils as table_utils
 from digitalhub.entities._commons.enums import EntityKinds, EntityTypes, State
 from digitalhub.entities._processors import crud_factory
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
@@ -20,6 +21,7 @@ from digitalhub.entities._processors.context.material import ContextEntityMateri
 from digitalhub.entities.dataitem._base.entity import Dataitem
 from digitalhub.entities.dataitem.croissant.entity import DataitemCroissant
 from digitalhub.entities.dataitem.table.entity import DataitemTable
+from digitalhub.entities.dataitem.table.models import TableSchema
 from digitalhub.stores.data.sql.store import SqlStore
 
 
@@ -239,17 +241,56 @@ def test_log_table_requires_a_name_for_data_and_sql(data, sql, message) -> None:
         table_crud.log_table("my-project", data=data, sql=sql)
 
 
-def test_log_table_from_sql_creates_the_entity_without_upload(monkeypatch) -> None:
-    entity = Mock(spec=Dataitem)
-    create_entity = Mock(return_value=entity)
-    monkeypatch.setattr(ContextEntityMaterialProcessor, "create_material_entity", create_entity)
-    monkeypatch.setattr(table_crud, "process_sql_kwargs", Mock(return_value={"path": "sql://db/data"}))
+def _sql_store(monkeypatch) -> SqlStore:
+    store = object.__new__(SqlStore)
+    monkeypatch.setattr(SqlStore, "database", "digitalhub")
+    monkeypatch.setattr(material_utils, "get_store", Mock(return_value=store))
+    monkeypatch.setattr(table_utils, "get_store", Mock(return_value=store))
+    store.create_vector_table = Mock(return_value=("my-project", "sales"))
+    store.get_schema_from_table = Mock(return_value={"fields": [{"name": "id", "type": "integer"}]})
+    return store
 
-    assert table_crud.log_table("my-project", sql="select * from data", name="data") is entity
 
-    assert create_entity.call_args.kwargs["sql"] == "select * from data"
-    assert create_entity.call_args.kwargs["path"] == "sql://db/data"
-    assert create_entity.call_args.kwargs["kind"] == EntityKinds.DATAITEM_TABLE.value
+def test_log_table_from_sql_creates_a_ready_table_with_the_schema_of_the_new_table(monkeypatch) -> None:
+    store = _sql_store(monkeypatch)
+    create_entity = Mock(side_effect=lambda obj: obj)
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity", create_entity)
+
+    table = table_crud.log_table("my-project", sql="CREATE TABLE sales (id int)", name="sales")
+
+    store.create_vector_table.assert_called_once_with(
+        "sql://digitalhub/my-project/sales", "CREATE TABLE sales (id int)"
+    )
+    create_entity.assert_called_once_with(table)
+    assert table.kind == EntityKinds.DATAITEM_TABLE.value
+    assert table.spec.path == "sql://digitalhub/my-project/sales"
+    assert table.spec.schema_ == TableSchema.model_validate({"fields": [{"name": "id", "type": "integer"}]})
+    assert table.status.state == State.READY.value
+
+
+def test_log_table_from_sql_checks_the_parameters_before_creating_the_table(monkeypatch) -> None:
+    store = _sql_store(monkeypatch)
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity", Mock(side_effect=lambda obj: obj))
+
+    with pytest.raises(TypeError, match="unknown"):
+        table_crud.log_table("my-project", sql="CREATE TABLE sales (id int)", name="sales", unknown=1)
+    store.create_vector_table.assert_not_called()
+
+
+def test_log_table_from_sql_drops_the_existing_versions_after_creating_the_table(monkeypatch) -> None:
+    store = _sql_store(monkeypatch)
+    calls = Mock()
+    store.create_vector_table = calls.create_table
+    store.create_vector_table.return_value = ("my-project", "sales")
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "delete_context_entity", calls.delete_entity)
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity", calls.create_entity)
+
+    table_crud.log_table("my-project", sql="CREATE TABLE sales (id int)", name="sales", drop_existing=True)
+
+    assert [call[0] for call in calls.mock_calls] == ["create_table", "delete_entity", "create_entity"]
+    calls.delete_entity.assert_called_once_with(
+        "sales", project="my-project", entity_type=EntityTypes.DATAITEM.value, delete_all_versions=True
+    )
 
 
 @pytest.mark.parametrize(

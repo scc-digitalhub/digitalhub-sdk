@@ -9,6 +9,7 @@ import pytest
 import digitalhub.entities._mixin.material.utils as material_utils
 import digitalhub.entities.dataitem.table.utils as table_utils
 import digitalhub.stores.readers.data.api as reader_api
+from digitalhub.entities.dataitem.table.models import TableSchema
 from digitalhub.stores.data.sql.store import SqlStore
 
 
@@ -123,27 +124,37 @@ def test_process_data_kwargs_completes_a_table_of_the_project(monkeypatch) -> No
     assert result["path"] == "sql://digitalhub/my-project/sales"
 
 
-def test_process_sql_kwargs_creates_the_table_in_the_project_schema(monkeypatch) -> None:
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [(None, "sql://digitalhub/my-project/sales"), ("sql://orders", "sql://digitalhub/my-project/orders")],
+)
+def test_build_sql_table_path_completes_a_table_of_the_project(monkeypatch, path, expected) -> None:
+    _sql_store(monkeypatch)
+
+    assert table_utils.build_sql_table_path("my-project", "sales", path) == expected
+
+
+@pytest.mark.parametrize("path", ["sql://digitalhub/analytics/sales", "s3://bucket/sales"])
+def test_build_sql_table_path_accepts_only_a_table_name(monkeypatch, path) -> None:
+    _sql_store(monkeypatch)
+
+    with pytest.raises(ValueError, match=r"sql://<table>"):
+        table_utils.build_sql_table_path("my-project", "sales", path)
+
+
+def test_create_sql_table_creates_the_table_and_returns_its_schema(monkeypatch) -> None:
     store = _sql_store(monkeypatch)
     store.create_vector_table = Mock(return_value=("my-project", "sales"))
-    store.get_schema_from_table = Mock(return_value={"fields": []})
+    store.get_schema_from_table = Mock(return_value={"fields": [{"name": "id", "type": "integer"}]})
     store.get_engine = Mock()
 
-    result = table_utils.process_sql_kwargs("sales", sql="CREATE TABLE sales (id int)", project="my-project")
+    schema = table_utils.create_sql_table(
+        "my-project", "sql://digitalhub/my-project/sales", "CREATE TABLE sales (id int)"
+    )
 
-    assert result == {"path": "sql://digitalhub/my-project/sales", "schema": {"fields": []}}
+    assert schema == TableSchema.model_validate({"fields": [{"name": "id", "type": "integer"}]})
     store.create_vector_table.assert_called_once_with(
         "sql://digitalhub/my-project/sales", "CREATE TABLE sales (id int)"
     )
     store.get_schema_from_table.assert_called_once_with("sales", "my-project")
     store.get_engine.assert_not_called()
-
-
-@pytest.mark.parametrize("path", ["sql://digitalhub/analytics/sales", "s3://bucket/sales"])
-def test_process_sql_kwargs_accepts_only_a_table_name(monkeypatch, path) -> None:
-    store = _sql_store(monkeypatch)
-    store.create_vector_table = Mock()
-
-    with pytest.raises(ValueError, match=r"sql://<table>"):
-        table_utils.process_sql_kwargs("sales", sql="CREATE TABLE sales (id int)", project="my-project", path=path)
-    store.create_vector_table.assert_not_called()

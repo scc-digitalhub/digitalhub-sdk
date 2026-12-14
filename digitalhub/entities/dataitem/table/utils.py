@@ -11,6 +11,7 @@ from digitalhub.entities._commons.enums import EntityTypes
 from digitalhub.entities._commons.utils import build_log_path_from_filename, build_log_path_from_source
 from digitalhub.entities._constructors.uuid import build_uuid
 from digitalhub.entities._mixin.material.utils import build_sql_path
+from digitalhub.entities.dataitem.table.models import TableSchema
 from digitalhub.stores.data.api import get_store
 from digitalhub.utils.exceptions import StoreError
 from digitalhub.utils.file_utils import eval_local_source
@@ -88,31 +89,28 @@ def process_data_kwargs(
     return kwargs
 
 
-def process_sql_kwargs(
-    name: str,
-    sql: str,
-    project: str,
-    path: str | None = None,
-    **kwargs,
-) -> dict:
+def build_sql_table_path(project: str, name: str, path: str | None = None) -> str:
     """
-    Create the table of a SQL dataitem in the project schema and read its schema.
+    Return the full path of a table of the project schema, named by ``path`` (``sql://<table>``) or by ``name``.
     """
     if path is None:
         path = f"sql://{name}"
     elif not has_sql_scheme(path) or "/" in path.split("://", 1)[1]:
         raise ValueError("With sql, the path can only name the table: sql://<table>.")
-    kwargs["path"] = build_sql_path(project, path)
+    return build_sql_path(project, path)
 
+
+def create_sql_table(project: str, path: str, sql: str) -> TableSchema:
+    """
+    Create the table at ``path`` with the ``sql`` statement and return its schema.
+    """
     from digitalhub.stores.data.sql.store import SqlStore
 
     store = get_store("sql://", project)
     if not isinstance(store, SqlStore):
         raise StoreError(f"Expected a SQL store, got {type(store).__name__}.")
-    schema, table = store.create_vector_table(kwargs["path"], sql)
-    kwargs["schema"] = store.get_schema_from_table(table, schema)
-
-    return kwargs
+    schema, table = store.create_vector_table(path, sql)
+    return TableSchema.model_validate(store.get_schema_from_table(table, schema))
 
 
 def post_process(
