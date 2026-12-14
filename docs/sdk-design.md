@@ -87,6 +87,8 @@ function.run(action="job", ...)
 
 **Inside the container**, a small entry point reads the run (`dh.get_run(run_id, project)`) and calls `run.run()`. The runtime executes it, for example by calling the user's handler or running dbt, and returns the run's status, such as its outputs. The SDK merges that status into the run and saves it.
 
+**A runtime leaves nothing behind.** It works in a temporary directory of the run, never in the project folder, and removes it at the end, also when the run fails, so runs in the same process never share files. A hydra job keeps its directory until its subtasks end; they find it from the job's run id (`job_ref`). A runtime that changes process state, as hydra does with `sys.argv`, restores it.
+
 **Core owns the state of the runs it executes.** For these runs the SDK drops `state` from what the runtime returns. Only local runs have their state set by the SDK: `CREATED → BUILT → READY → RUNNING → COMPLETED` or `ERROR`. The SDK checks only these transitions; Core keeps the full state machine.
 
 The run spec is the function spec, plus the task spec, plus the run's own fields. Core composes it the same way, so a run accepts every field of its function and task.

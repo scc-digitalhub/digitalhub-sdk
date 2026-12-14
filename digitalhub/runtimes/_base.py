@@ -11,15 +11,12 @@ from typing import Any, Generic
 
 from typing_extensions import TypeVar
 
-from digitalhub.context.api import get_context
 from digitalhub.entities._commons.keys import EntityRef
 from digitalhub.factory.entity import entity_factory
 from digitalhub.utils.exceptions import EntityError
 from digitalhub.utils.logger.logger import get_logger
 
 if typing.TYPE_CHECKING:
-    from pathlib import Path
-
     from digitalhub.entities.run._base.entity import Run
     from digitalhub.entities.run._base.spec import RunSpec
 
@@ -69,14 +66,6 @@ class Runtime(ABC, Generic[RunSpecT]):
             msg = f"Task {task_kind} not allowed."
             logger.exception(msg)
             raise RuntimeError(msg)
-
-    def _working_dir(self, name: str) -> Path:
-        """
-        Get a working directory of the runtime, in the root of the project context.
-        """
-        path = get_context(self.project).root / name
-        path.mkdir(parents=True, exist_ok=True)
-        return path
 
     @staticmethod
     def _execute(func: Callable, *args, **kwargs) -> Any:
