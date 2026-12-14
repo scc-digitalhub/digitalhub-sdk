@@ -14,7 +14,7 @@ from digitalhub.entities._commons.enums import State
 from digitalhub.entities.log._base.entity import Log
 from digitalhub.entities.run._base.processor import RunProcessor
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
-from digitalhub.utils.exceptions import BackendError, EntityError
+from digitalhub.utils.exceptions import BackendError, BuilderError, EntityError
 from digitalhub.utils.generic_utils import encode_string
 
 
@@ -116,6 +116,7 @@ def test_build_only_moves_the_run_to_built_and_core_builds_the_spec(monkeypatch)
     monkeypatch.setattr(run_processor_module.registry, "get_runtime_builder", get_runtime_builder)
     run = SimpleNamespace(
         id="run-id",
+        kind="python+job:run",
         spec={"task": "task://project/task-id"},
         status=SimpleNamespace(state=State.CREATED.value),
         local_execution=Mock(return_value=True),
@@ -127,7 +128,32 @@ def test_build_only_moves_the_run_to_built_and_core_builds_the_spec(monkeypatch)
     assert run.spec == built
     processor.crud_processor.patch_context_entity.assert_called_once_with(run, {"status": {"state": "BUILT"}})
     processor.crud_processor.read_context_entity.assert_not_called()
-    get_runtime_builder.assert_not_called()
+    get_runtime_builder.assert_called_once_with("python+job:run")
+    get_runtime_builder.return_value.build.assert_not_called()
+
+
+@pytest.mark.parametrize("local_execution", [True, False])
+@pytest.mark.parametrize("method", ["build", "run"])
+def test_a_run_without_runtime_raises_before_any_request(monkeypatch, method: str, local_execution: bool) -> None:
+    monkeypatch.setattr(
+        run_processor_module.registry, "get_runtime_builder", Mock(side_effect=BuilderError("only in Core"))
+    )
+    processor = RunProcessor(Mock())
+    run = SimpleNamespace(
+        id="run-id",
+        kind="container+job:run",
+        status=SimpleNamespace(state=State.CREATED.value),
+        local_execution=Mock(return_value=local_execution),
+        _setup_execution=Mock(),
+        _context=Mock(),
+    )
+
+    with pytest.raises(BuilderError, match="only in Core"):
+        getattr(processor, method)(run)
+
+    assert processor.crud_processor.method_calls == []
+    run._setup_execution.assert_not_called()
+    run._context.assert_not_called()
 
 
 def test_wait_returns_without_sleep_for_terminal_state(monkeypatch) -> None:
@@ -213,10 +239,12 @@ def test_wait_hands_a_serve_run_to_the_serve_processor(monkeypatch) -> None:
     processor.crud_processor.refresh_context_entity.assert_not_called()
 
 
-def test_build_of_a_local_run_starts_only_from_created() -> None:
+def test_build_of_a_local_run_starts_only_from_created(monkeypatch) -> None:
+    _use_runtime(monkeypatch, Mock())
     processor = RunProcessor(Mock())
     run = SimpleNamespace(
         id="run-id",
+        kind="python+job:run",
         status=SimpleNamespace(state=State.COMPLETED.value),
         local_execution=Mock(return_value=True),
     )
@@ -227,13 +255,15 @@ def test_build_of_a_local_run_starts_only_from_created() -> None:
     processor.crud_processor.patch_context_entity.assert_not_called()
 
 
-def test_run_marks_a_local_run_as_error_when_setup_fails() -> None:
+def test_run_marks_a_local_run_as_error_when_setup_fails(monkeypatch) -> None:
+    _use_runtime(monkeypatch, Mock())
     processor = RunProcessor(Mock())
     processor.crud_processor.patch_context_entity = Mock(side_effect=_fake_patch)
     processor.start_execution = Mock()
     processor.end_execution = Mock()
     run = SimpleNamespace(
         id="run-id",
+        kind="python+job:run",
         status=SimpleNamespace(state=State.RUNNING.value, message=None),
         local_execution=Mock(return_value=True),
         _setup_execution=Mock(side_effect=RuntimeError("setup failed")),

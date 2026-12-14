@@ -51,11 +51,13 @@ class RunProcessor:
         return self.run(run)
 
     def build(self, run: Run) -> None:
-        """Move a run to BUILT; Core builds its spec from the executable and the task."""
+        """Move a run to BUILT; Core builds its spec from the executable and the task. A kind without runtime raises."""
+        registry.get_runtime_builder(run.kind)
         self._transition(run, State.BUILT)
 
     def run(self, run: Run) -> Run:
-        """Execute the run state machine and persist the resulting status."""
+        """Execute the run state machine and persist the resulting status; a kind without runtime raises first."""
+        registry.get_runtime_builder(run.kind)
         self.crud_processor.refresh_context_entity(run)
         self.start_execution(run)
         try:
