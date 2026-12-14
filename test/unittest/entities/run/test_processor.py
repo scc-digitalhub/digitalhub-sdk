@@ -14,7 +14,7 @@ from digitalhub.entities._commons.enums import State
 from digitalhub.entities.log._base.entity import Log
 from digitalhub.entities.run._base.processor import RunProcessor
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
-from digitalhub.utils.exceptions import EntityError
+from digitalhub.utils.exceptions import BackendError, EntityError
 from digitalhub.utils.generic_utils import encode_string
 
 
@@ -274,6 +274,81 @@ def test_run_ends_execution_when_runtime_fails(monkeypatch) -> None:
     processor.end_execution.assert_called_once_with(run)
     assert run.status.state == State.ERROR.value
     assert run.status.message == "runtime failed"
+
+
+def _running_local_run() -> SimpleNamespace:
+    return SimpleNamespace(
+        id="run-id",
+        kind="python+run",
+        project="project",
+        status=SimpleNamespace(state=State.RUNNING.value, message=None),
+        _setup_execution=Mock(),
+        local_execution=Mock(return_value=True),
+        to_dict=Mock(return_value={}),
+    )
+
+
+def _processor_with_runtime(monkeypatch, runtime_run: Mock, patch=_fake_patch) -> RunProcessor:
+    processor = RunProcessor(Mock())
+    processor.crud_processor.patch_context_entity = Mock(side_effect=patch)
+    processor.start_execution = Mock()
+    processor.end_execution = Mock()
+    runtime = Mock()
+    runtime.run = runtime_run
+    _use_runtime(monkeypatch, runtime)
+    return processor
+
+
+def test_run_marks_a_local_run_as_error_when_interrupted(monkeypatch) -> None:
+    processor = _processor_with_runtime(monkeypatch, Mock(side_effect=KeyboardInterrupt))
+    run = _running_local_run()
+
+    with pytest.raises(KeyboardInterrupt):
+        processor.run(run)
+
+    processor.end_execution.assert_called_once_with(run)
+    assert run.status.state == State.ERROR.value
+    assert run.status.message == "KeyboardInterrupt"
+
+
+def test_run_marks_a_local_run_as_error_when_the_runtime_returns_no_state(monkeypatch) -> None:
+    processor = _processor_with_runtime(monkeypatch, Mock(return_value={"results": {"x": 1}}))
+    run = _running_local_run()
+
+    with pytest.raises(EntityError, match="cannot go from RUNNING to None"):
+        processor.run(run)
+
+    assert run.status.state == State.ERROR.value
+
+
+def test_run_marks_a_local_run_as_error_when_the_final_status_is_rejected(monkeypatch) -> None:
+    def reject_completed(run, payload: dict):
+        if payload["status"]["state"] == State.COMPLETED.value:
+            raise BackendError("rejected")
+        return _fake_patch(run, payload)
+
+    processor = _processor_with_runtime(
+        monkeypatch, Mock(return_value={"state": State.COMPLETED.value}), patch=reject_completed
+    )
+    run = _running_local_run()
+
+    with pytest.raises(BackendError, match="rejected"):
+        processor.run(run)
+
+    assert run.status.state == State.ERROR.value
+    assert run.status.message == "rejected"
+
+
+def test_run_raises_the_run_error_when_the_error_state_cannot_be_saved(monkeypatch) -> None:
+    processor = _processor_with_runtime(
+        monkeypatch, Mock(side_effect=RuntimeError("runtime failed")), patch=Mock(side_effect=ConnectionError("down"))
+    )
+    run = _running_local_run()
+
+    with pytest.raises(RuntimeError, match="runtime failed"):
+        processor.run(run)
+
+    processor.end_execution.assert_called_once_with(run)
 
 
 @pytest.mark.parametrize("state", [State.CREATED.value, State.STOPPED.value, State.COMPLETED.value])

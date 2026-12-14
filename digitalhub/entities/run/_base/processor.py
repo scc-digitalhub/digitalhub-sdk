@@ -17,10 +17,13 @@ from digitalhub.factory.registry import registry
 from digitalhub.stores.api import resolve_client
 from digitalhub.stores.client.paths import context_path
 from digitalhub.utils.exceptions import EntityError
+from digitalhub.utils.logger.logger import get_logger
 
 if typing.TYPE_CHECKING:
     from digitalhub.entities.run._base.entity import Run
     from digitalhub.runtimes._base import Runtime
+
+logger = get_logger(__name__)
 
 # States a local run goes through. Core keeps the state machine of the runs it
 # executes, and takes the status of local runs as the SDK sends it: only the
@@ -56,24 +59,30 @@ class RunProcessor:
         self.crud_processor.refresh_context_entity(run)
         self.start_execution(run)
         try:
-            try:
-                run._setup_execution()
-                status = self._build_runtime(run).run(run)
-            except Exception as error:
-                if run.local_execution():
-                    self._transition(run, State.ERROR, str(error))
-                else:
-                    self.crud_processor.patch_context_entity(run, {"status": {"message": str(error)}})
-                raise
+            run._setup_execution()
+            status = self._build_runtime(run).run(run)
+            if run.local_execution():
+                self._check_transition(run, status.get("state"))
+            else:
+                status.pop("state", None)
+            self.crud_processor.patch_context_entity(run, {"status": status})
+        except BaseException as error:
+            self._save_error(run, error)
+            raise
         finally:
             self.end_execution(run)
-
-        if run.local_execution():
-            self._check_transition(run, status.get("state"))
-        else:
-            status.pop("state", None)
-        self.crud_processor.patch_context_entity(run, {"status": status})
         return run
+
+    def _save_error(self, run: Run, error: BaseException) -> None:
+        """Move a local run to ERROR, or save the message of a remote one; a failure here is only logged."""
+        message = str(error) if isinstance(error, Exception) else type(error).__name__
+        try:
+            if run.local_execution():
+                self._transition(run, State.ERROR, message)
+            else:
+                self.crud_processor.patch_context_entity(run, {"status": {"message": message}})
+        except Exception:
+            logger.exception(f"Unable to save the error of run {run.id}.")
 
     def start_execution(self, run: Run) -> None:
         """Register the run as the active one and move a local run to READY, then RUNNING."""
