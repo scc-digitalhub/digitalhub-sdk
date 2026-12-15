@@ -93,7 +93,7 @@ function.run(action="job", ...)
 
 **Core owns the state of the runs it executes.** For these runs the SDK drops `state` from what the runtime returns. Only local runs have their state set by the SDK: `CREATED → BUILT → READY → RUNNING → COMPLETED` or `ERROR`. The SDK checks only these transitions; Core keeps the full state machine.
 
-The run spec is composed from the run's own fields, then the task fields the run does not set, then the function fields over all, so a run accepts every field of its function and task. Core composes it when a run it executes moves to BUILT, and skips local runs: for those the SDK composes the spec the same way when `function.run()` or `task.run()` creates the run, so Core stores it complete without a later spec change, which Core refuses.
+The run spec is the run's own fields, plus the task fields the run does not set, plus the function fields over all, so a run accepts every field of its function and task. Core composes it when a run it executes moves to BUILT. It skips local runs and refuses later spec changes, so the SDK composes theirs the same way before creating them.
 
 **Serve runs** expose a service. `run.wait()` waits until Core publishes the service in the run status. `run.invoke()` then calls it: directly when it can be reached, for example from inside the cluster, otherwise through the proxy in front of the cluster (`DHCORE_PROXY`), with the user's credentials.
 
