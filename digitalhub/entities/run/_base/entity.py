@@ -237,8 +237,10 @@ class Run(ContextEntity[RunSpecT_co, RunStatusT_co], UnversionedMixin, MetricsMi
         """
         Move a local run to BUILT, the step before ``run()``.
 
-        Core builds the run spec from the executable and the task. This does
-        not build images: ``function.build()`` executes the build action.
+        The spec already holds the fields of the executable and the task:
+        ``function.run()`` and ``task.run()`` add them when they create a local
+        run, because Core builds the spec only of the runs it executes. This
+        does not build images: ``function.build()`` executes the build action.
 
         Raises
         ------

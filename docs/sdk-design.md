@@ -58,7 +58,7 @@ Every entity has three sections:
 
 Most types are **versioned**: every save under the same name adds a version, and a read without a version returns the latest. Tasks and runs only have an id.
 
-**An entity is a local copy of an object in Core.** The user changes it locally, then calls `save()` or `update()`, or rereads it with `refresh()`. Entities can also be exported to YAML (`export()`) and created again from it: `import_*` creates a copy, with an empty status and optionally a new id, while `load_*` creates or updates the entity as it is. Both take a target project as `context`, and a project's shortcuts pass their own, so `project.load_artifact(file)` loads into that project. Entity classes stay small: every method delegates to a processor.
+**An entity is a local copy of an object in Core.** The user changes it locally, then calls `save()` or `update()`, or rereads it with `refresh()`. `save()` creates it (POST), while `update()` and `save(update=True)` replace it (PUT); state transitions, uploads and metrics send only what they change (PATCH). Every write ends by copying what Core stored into the local object. Entities can also be exported to YAML (`export()`) and created again from it: `import_*` creates a copy, with an empty status and optionally a new id, while `load_*` creates or updates the entity as it is. Both take a target project as `context`, and a project's shortcuts pass their own, so `project.load_artifact(file)` loads into that project. Entity classes stay small: every method delegates to a processor.
 
 **A project does not hold its entities.** Core sends the latest version of the project's artifacts, dataitems, models, functions and workflows inside its spec. The SDK drops them, so those lists in the spec are always empty. `project.functions` and the other properties ask Core at every access, with no cache, and a project's shortcuts, such as `project.log_artifact()`, do not read the project again. Only the project's `export()` reads its entities, listing each type: embedded entities go whole in the project file, the others in their own files, which the project file references. `import_project` and `load_project` create them from those files.
 
@@ -69,7 +69,7 @@ Most types are **versioned**: every save under the same name adds a version, and
 
 `build_spec` validates with a build context that turns the strict checks on; reads have none. Models nested in a section derive from `SectionModel`, and the contract check in each runtime's tests fails on a nested model that does not.
 
-**Extensions belong to an entity.** An extension is a typed sheet attached to a project, material, executable, run or container image, with a kind, a spec, a status and optionally files: instructions for Core (such as `autoscaler` on a run) or reports for the console (such as `security-report`). Its kinds are defined by Core or by the deploy, so the SDK does not model them: `Extension` (`entities/extension/`) is a plain class with a generic spec and status, outside the factory, and the only fields it knows are `spec.path` and `status.files`. Extensions are passed at creation as `{name, kind, **spec}`, or added and removed later on the saved parent with `add_extension` and `delete_extension`; `Extension.upload` stores files in the extension folder of the parent. Updates of the parent send `extensions: null`, so they never touch saved extensions.
+**Extensions belong to an entity.** An extension is a typed sheet attached to a project, material, executable, run or container image, with a kind, a spec, a status and optionally files: instructions for Core (such as `autoscaler` on a run) or reports for the console (such as `security-report`). Its kinds are defined by Core or by the deploy, so the SDK does not model them: `Extension` (`entities/extension/`) is a plain class with a generic spec and status, outside the factory, and the only fields it knows are `spec.path` and `status.files`. Extensions are passed at creation as `{name, kind, **spec}`, or added and removed later on the saved parent with `add_extension` and `delete_extension`; `Extension.upload` stores files in the extension folder of the parent. PUT and PATCH of the parent send `extensions: null`, so they never touch saved extensions.
 
 ## Executions
 
@@ -82,9 +82,9 @@ function.run(action="job", ...)
 ├─ run: built with the kind the action declares, saved in Core
 │
 ├─ remote (default)                       └─ local_execution=True
-│    Core builds the run and executes it       the SDK builds the run spec with the runtime
-│    in the cluster; with wait=True the        and executes it in this process,
-│    SDK polls Core until the run ends         sending each state to Core
+│    Core builds the run and executes it       the SDK builds the run spec when it
+│    in the cluster; with wait=True the        creates the run, then executes it in this
+│    SDK polls Core until the run ends         process, sending each state to Core
 ```
 
 **Inside the container**, a small entry point reads the run (`dh.get_run(run_id, project)`) and calls `run.run()`. The runtime executes it, for example by calling the user's handler or running dbt, and returns the run's status, such as its outputs. The SDK merges that status into the run and saves it.
@@ -93,7 +93,7 @@ function.run(action="job", ...)
 
 **Core owns the state of the runs it executes.** For these runs the SDK drops `state` from what the runtime returns. Only local runs have their state set by the SDK: `CREATED → BUILT → READY → RUNNING → COMPLETED` or `ERROR`. The SDK checks only these transitions; Core keeps the full state machine.
 
-The run spec is the function spec, plus the task spec, plus the run's own fields. Core composes it the same way, so a run accepts every field of its function and task.
+The run spec is composed from the run's own fields, then the task fields the run does not set, then the function fields over all, so a run accepts every field of its function and task. Core composes it when a run it executes moves to BUILT, and skips local runs: for those the SDK composes the spec the same way when `function.run()` or `task.run()` creates the run, so Core stores it complete without a later spec change, which Core refuses.
 
 **Serve runs** expose a service. `run.wait()` waits until Core publishes the service in the run status. `run.invoke()` then calls it: directly when it can be reached, for example from inside the cluster, otherwise through the proxy in front of the cluster (`DHCORE_PROXY`), with the user's credentials.
 
@@ -110,7 +110,7 @@ python = "digitalhub_runtime_python:entity_plugins"
 
 - the **kinds** it adds. An executable kind comes with its actions, and each action with its task kind and run kind. Each kind is declared once with its entity, spec and status classes (`ExecFamily`, `Action`, `BuilderDef`). `FunctionDef`, `WorkflowDef`, `TaskDef`, `RunDef` and `ModelDef` default to the core classes, so a runtime names only the spec and the classes of its own;
 - its **shortcut functions**, such as `log_mlflow()` in modelserve. Only model kinds have them: functions and workflows are created with `new_function(kind=...)` and `new_workflow(kind=...)`;
-- the **runtime** that executes its runs in the SDK, locally or inside the container: it builds the run spec and runs it. A runtime whose runs execute only in Core, such as container, has none.
+- the **runtime** that executes its runs in the SDK, locally or inside the container. A runtime whose runs execute only in Core, such as container, has none.
 
 A runtime imports from the core only `digitalhub.plugins` and the user API of `digitalhub`, such as `get_function`. A runtime built on another one, such as hydra and ray on python, does the same with that runtime: it imports its `plugins` (`digitalhub_runtime_python.plugins`) and its package, never its other modules. The contract check in each runtime's tests fails on any other import, so the core and the base runtimes can move their internals without breaking the others. The core never imports a runtime: it does not know which ones are installed.
 

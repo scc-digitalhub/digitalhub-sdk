@@ -227,7 +227,7 @@ def test_create_run_applies_extensions(monkeypatch) -> None:
 
     assert result is run
     processor.get_or_create_task.assert_called_once_with(executable, "execute")
-    build_run.assert_called_once_with(task, "python+run", save=False, parameter="value")
+    build_run.assert_called_once_with(task, "python+run", save=False, executable=executable, parameter="value")
     task.run.assert_not_called()
     (extension,) = run.to_dict()["extensions"]
     assert (extension["kind"], extension["spec"]) == ("autoscaler", {"auto_stop": 60})

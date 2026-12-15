@@ -51,7 +51,7 @@ class RunProcessor:
         return self.run(run)
 
     def build(self, run: Run) -> None:
-        """Move a run to BUILT; Core builds its spec from the executable and the task. A kind without runtime raises."""
+        """Move a run to BUILT; a kind without runtime raises."""
         registry.get_runtime_builder(run.kind)
         self._transition(run, State.BUILT)
 

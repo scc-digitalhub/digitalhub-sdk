@@ -161,7 +161,7 @@ class ContextEntityExecutableProcessor:
         """Create and persist a run for an executable action."""
         task = self.get_or_create_task(executable, action)
         run_kind = entity_factory.get_run_kind_from_action(executable.kind, action)
-        run = TaskProcessor(self.crud_processor).build_run(task, run_kind, save=False, **kwargs)
+        run = TaskProcessor(self.crud_processor).build_run(task, run_kind, save=False, executable=executable, **kwargs)
         run._extend_extensions(extensions or [])
         self.crud_processor.create_context_entity(run)
         return run
