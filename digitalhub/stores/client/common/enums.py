@@ -40,7 +40,6 @@ class ConfigurationVars(Enum):
     DB_PORT = "DB_PORT"
     DB_DATABASE = "DB_DATABASE"
     DB_PLATFORM = "DB_PLATFORM"
-    DB_PG_SCHEMA = "DB_SCHEMA"
 
     # DHCORE
     DHCORE_ENDPOINT = "DHCORE_ENDPOINT"
