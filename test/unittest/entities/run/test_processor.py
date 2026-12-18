@@ -15,6 +15,7 @@ from digitalhub.entities._commons.enums import State
 from digitalhub.entities.log._base.entity import Log
 from digitalhub.entities.run._base.processor import RunProcessor
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
+from digitalhub.entities.run._base.status import RunStatusWorkflow
 from digitalhub.utils.exceptions import BackendError, BuilderError, EntityError
 from digitalhub.utils.generic_utils import encode_string
 
@@ -206,6 +207,57 @@ def test_wait_logs_the_start_each_state_change_and_the_end(monkeypatch, caplog) 
     assert messages == [
         "Waiting for run run-id (function+job:run) to finish, state READY.",
         "Run run-id is RUNNING.",
+        "Run run-id COMPLETED in 2m13s.",
+    ]
+
+
+class _StatusWithSteps(RunStatusWorkflow):
+    step_states: dict[str, tuple[str, float | None]]
+
+    def steps(self) -> dict[str, tuple[str, float | None]]:
+        return self.step_states
+
+
+def test_wait_logs_each_step_of_a_workflow_run_that_appears_or_changes(monkeypatch, caplog) -> None:
+    download = "download-data (job)"
+    spire = "process-spire (job)"
+    statuses = iter(
+        [
+            _StatusWithSteps(state=State.RUNNING.value, step_states={download: ("Pending", None)}),
+            _StatusWithSteps(state=State.RUNNING.value, step_states={download: ("Running", None)}),
+            _StatusWithSteps(state=State.RUNNING.value, step_states={download: ("Running", None)}),
+            _StatusWithSteps(
+                state=State.RUNNING.value,
+                step_states={download: ("Succeeded", 62.0), spire: ("Running", None)},
+            ),
+            _StatusWithSteps(
+                state=State.COMPLETED.value,
+                step_states={download: ("Succeeded", 62.0), spire: ("Failed", 30.4)},
+            ),
+        ]
+    )
+    processor = RunProcessor(Mock())
+    processor.crud_processor.refresh_context_entity = Mock(
+        side_effect=lambda run: setattr(run, "status", next(statuses))
+    )
+    run = _waiting_run(monkeypatch)
+    clock_values = iter([0.0, 0.0, 5.0, 10.0, 15.0, 133.4])
+    monkeypatch.setattr(
+        polling_module,
+        "time",
+        SimpleNamespace(monotonic=lambda: next(clock_values), sleep=Mock()),
+    )
+
+    with caplog.at_level(logging.INFO, logger=polling_module.logger.name):
+        processor.wait(run)
+
+    assert caplog.messages == [
+        "Waiting for run run-id (function+job:run) to finish, state RUNNING.",
+        "Step download-data (job) is Pending.",
+        "Step download-data (job) is Running.",
+        "Step download-data (job) Succeeded in 1m02s.",
+        "Step process-spire (job) is Running.",
+        "Step process-spire (job) Failed in 0m30s.",
         "Run run-id COMPLETED in 2m13s.",
     ]
 

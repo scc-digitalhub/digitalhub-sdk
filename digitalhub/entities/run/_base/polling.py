@@ -9,6 +9,7 @@ import typing
 from collections.abc import Callable
 
 from digitalhub.entities._commons.enums import State
+from digitalhub.entities.run._base.status import RunStatusWorkflow
 from digitalhub.utils.logger.logger import get_logger
 
 if typing.TYPE_CHECKING:
@@ -23,6 +24,23 @@ TERMINAL_STATES = frozenset({State.STOPPED.value, State.ERROR.value, State.COMPL
 def finished(run: Run) -> str | None:
     """Outcome of a run in a terminal state, its state; None while it is not."""
     return run.status.state if run.status.state in TERMINAL_STATES else None
+
+
+def _duration(seconds: float) -> str:
+    """Seconds as minutes and seconds, for the log."""
+    minutes, seconds = divmod(round(seconds), 60)
+    return f"{minutes}m{seconds:02d}s"
+
+
+def _log_steps(steps: dict[str, tuple[str, float | None]], last_steps: dict[str, tuple[str, float | None]]) -> None:
+    """Log the steps that are not in ``last_steps`` or changed since."""
+    for name, (state, seconds) in steps.items():
+        if last_steps.get(name) == (state, seconds):
+            continue
+        if seconds is None:
+            logger.info(f"Step {name} is {state}.")
+        else:
+            logger.info(f"Step {name} {state} in {_duration(seconds)}.")
 
 
 def wait_until(
@@ -41,7 +59,8 @@ def wait_until(
     what the run is waited for, in the log and in the TimeoutError raised when ``timeout``
     expires; a ``timeout`` of None waits forever. The run is checked every ``poll_interval``
     seconds. With ``log_info`` the log tells the state of the run when the wait starts, each
-    change of state and the outcome, not every check.
+    change of state, each step of a workflow run that appears or changes
+    (``RunStatusWorkflow.steps``) and the outcome, not every check.
     """
     if timeout is not None and timeout < 0:
         raise ValueError("timeout must be non-negative.")
@@ -51,22 +70,27 @@ def wait_until(
     start = time.monotonic()
     announced = False
     last_state = None
+    last_steps: dict[str, tuple[str, float | None]] = {}
     while True:
         crud_processor.refresh_context_entity(run)
         elapsed = time.monotonic() - start
         result = outcome(run)
+        if log_info:
+            state = run.status.state
+            if result is None and not announced:
+                logger.info(f"Waiting for run {run.id} ({run.kind}) to {goal}, state {state}.")
+                announced = True
+            elif result is None and state != last_state:
+                logger.info(f"Run {run.id} is {state}.")
+            last_state = state
+            if isinstance(run.status, RunStatusWorkflow):
+                steps = run.status.steps()
+                _log_steps(steps, last_steps)
+                last_steps = steps
+            if result is not None:
+                logger.info(f"Run {run.id} {result} in {_duration(elapsed)}.")
         if result is not None:
-            if log_info:
-                minutes, seconds = divmod(round(elapsed), 60)
-                logger.info(f"Run {run.id} {result} in {minutes}m{seconds:02d}s.")
             return run
-        state = run.status.state
-        if log_info and not announced:
-            logger.info(f"Waiting for run {run.id} ({run.kind}) to {goal}, state {state}.")
-            announced = True
-        elif log_info and state != last_state:
-            logger.info(f"Run {run.id} is {state}.")
-        last_state = state
         if timeout is not None:
             remaining = timeout - elapsed
             if remaining <= 0:

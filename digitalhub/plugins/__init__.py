@@ -65,7 +65,7 @@ from digitalhub.entities.run._base.entity import (
     ServeRunMixin,
 )
 from digitalhub.entities.run._base.spec import LocalExecutionSpecMixin, RunSpecFunction, RunSpecWorkflow
-from digitalhub.entities.run._base.status import RunStatus
+from digitalhub.entities.run._base.status import RunStatus, RunStatusWorkflow
 from digitalhub.entities.task._base.builder import TaskBuilder
 from digitalhub.entities.task._base.definition import TaskDef
 from digitalhub.entities.task._base.entity import Task
