@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "digitalhub"
-version = "0.16.2b2"
+version = "0.16.2b3"
 description = "Python SDK for Digitalhub"
 readme = "README.md"
 authors = [
@@ -96,7 +96,7 @@ markers = [
 ]
 
 [tool.bumpver]
-current_version = "0.16.2b2"
+current_version = "0.16.2b3"
 version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
 commit_message  = "Bump version {old_version} -> {new_version}"
 commit          = false
