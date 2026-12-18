@@ -46,8 +46,12 @@ def _service(run: Run | InvokableRun) -> dict | None:
 
 
 def _deployed(run: Run) -> str | None:
-    """Outcome of a serve run whose service is published, or whose deployment ended."""
-    return "service deployed" if _service(run) is not None else finished(run)
+    """Outcome of a serve run whose service is published, with its url, or whose deployment ended."""
+    service = _service(run)
+    if service is None:
+        return finished(run)
+    url = service.get("url")
+    return "service deployed" if url is None else f"service deployed at http://{url}"
 
 
 class RunServeProcessor:

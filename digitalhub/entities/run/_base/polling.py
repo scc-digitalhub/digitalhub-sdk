@@ -9,7 +9,9 @@ import typing
 from collections.abc import Callable
 
 from digitalhub.entities._commons.enums import State
-from digitalhub.entities.run._base.status import RunStatusWorkflow
+from digitalhub.entities._commons.keys import EntityRef
+from digitalhub.entities._mixin.execution.spec import FunctionSpecMixin, WorkflowSpecMixin
+from digitalhub.entities.run._base.status import RunStatusWorkflow, WorkflowStep
 from digitalhub.utils.logger.logger import get_logger
 
 if typing.TYPE_CHECKING:
@@ -32,15 +34,60 @@ def _duration(seconds: float) -> str:
     return f"{minutes}m{seconds:02d}s"
 
 
-def _log_steps(steps: dict[str, tuple[str, float | None]], last_steps: dict[str, tuple[str, float | None]]) -> None:
-    """Log the steps that are not in ``last_steps`` or changed since."""
-    for name, (state, seconds) in steps.items():
-        if last_steps.get(name) == (state, seconds):
-            continue
-        if seconds is None:
-            logger.info(f"Step {name} is {state}.")
-        else:
-            logger.info(f"Step {name} {state} in {_duration(seconds)}.")
+def _executable_name(run: Run) -> str | None:
+    """Name of the function or workflow the run executes."""
+    if isinstance(run.spec, FunctionSpecMixin):
+        return EntityRef.parse(run.spec.function).name
+    if isinstance(run.spec, WorkflowSpecMixin):
+        return EntityRef.parse(run.spec.workflow).name
+    return None
+
+
+def _waiting_reasons(k8s: dict | None) -> str | None:
+    """Why the pods that Core lists in the k8s status of a run wait: not scheduled, or containers waiting."""
+    reasons = []
+    for pod in (k8s or {}).get("pods", []):
+        pod_status = pod.get("status", {})
+        for condition in pod_status.get("conditions", []):
+            if condition.get("type") == "PodScheduled" and condition.get("status") == "False":
+                reasons.append(condition.get("message") or condition.get("reason"))
+        for container in pod_status.get("initContainerStatuses", []) + pod_status.get("containerStatuses", []):
+            waiting = container.get("state", {}).get("waiting")
+            if waiting is not None:
+                reasons.append(", ".join(filter(None, (waiting.get("reason"), waiting.get("message")))))
+    return "; ".join(dict.fromkeys(reason.rstrip(".") for reason in reasons if reason)) or None
+
+
+def _exit_code(step: WorkflowStep) -> str:
+    """Exit code of a step that failed with one, for the log; empty otherwise."""
+    return "" if step.exit_code in (None, "0") else f"exit code {step.exit_code}"
+
+
+def _step_text(step: WorkflowStep) -> str:
+    """State of a step, with its duration and failing exit code once it finished."""
+    if step.seconds is None:
+        return f"is {step.state}"
+    text = f"{step.state} in {_duration(step.seconds)}"
+    return f"{text}, {_exit_code(step)}" if _exit_code(step) else text
+
+
+def _steps_summary(steps: dict[str, WorkflowStep]) -> str:
+    """One aligned line per step: name, state, duration and failing exit code."""
+    name_width = max(map(len, steps))
+    state_width = max(len(step.state) for step in steps.values())
+    lines = []
+    for name, step in steps.items():
+        duration = "" if step.seconds is None else _duration(step.seconds)
+        lines.append(f"  {name:<{name_width}}  {step.state:<{state_width}}  {duration}  {_exit_code(step)}".rstrip())
+    return "\n".join(lines)
+
+
+def _outcome_text(run: Run, result: str, elapsed: float) -> str:
+    """Last line of the wait: the outcome, its time and, for a failed run, the message of Core."""
+    text = f"Run {run.id} {result} in {_duration(elapsed)}"
+    if run.status.state == State.ERROR.value and run.status.message:
+        text += f": {run.status.message.strip().rstrip(',.')}"
+    return text + "."
 
 
 def wait_until(
@@ -58,9 +105,11 @@ def wait_until(
     ``outcome`` returns what happened, for the log, or None to keep waiting. ``goal`` names
     what the run is waited for, in the log and in the TimeoutError raised when ``timeout``
     expires; a ``timeout`` of None waits forever. The run is checked every ``poll_interval``
-    seconds. With ``log_info`` the log tells the state of the run when the wait starts, each
-    change of state, each step of a workflow run that appears or changes
-    (``RunStatusWorkflow.steps``) and the outcome, not every check.
+    seconds. With ``log_info`` the log tells, not at every check: the function or workflow of
+    the run and its state when the wait starts; each change of state, with the reasons its pods
+    wait when Core lists them; each step of a workflow run that appears or changes
+    (``RunStatusWorkflow.steps``); the outcome, with the message of a failed run and a summary
+    of the steps.
     """
     if timeout is not None and timeout < 0:
         raise ValueError("timeout must be non-negative.")
@@ -70,25 +119,31 @@ def wait_until(
     start = time.monotonic()
     announced = False
     last_state = None
-    last_steps: dict[str, tuple[str, float | None]] = {}
+    last_steps: dict[str, WorkflowStep] = {}
     while True:
         crud_processor.refresh_context_entity(run)
         elapsed = time.monotonic() - start
         result = outcome(run)
         if log_info:
-            state = run.status.state
-            if result is None and not announced:
-                logger.info(f"Waiting for run {run.id} ({run.kind}) to {goal}, state {state}.")
-                announced = True
-            elif result is None and state != last_state:
-                logger.info(f"Run {run.id} is {state}.")
-            last_state = state
-            if isinstance(run.status, RunStatusWorkflow):
-                steps = run.status.steps()
-                _log_steps(steps, last_steps)
-                last_steps = steps
+            if result is None:
+                reasons = _waiting_reasons(run.status.k8s)
+                state = run.status.state if reasons is None else f"{run.status.state}: {reasons}"
+                if not announced:
+                    name = _executable_name(run)
+                    label = run.kind if name is None else f"{name}, {run.kind}"
+                    logger.info(f"Waiting for run {run.id} ({label}) to {goal}, state {state}.")
+                    announced = True
+                elif state != last_state:
+                    logger.info(f"Run {run.id} is {state}.")
+                last_state = state
+            steps = run.status.steps() if isinstance(run.status, RunStatusWorkflow) else {}
+            for step_name, step in steps.items():
+                if last_steps.get(step_name) != step:
+                    logger.info(f"Step {step_name} {_step_text(step)}.")
+            last_steps = steps
             if result is not None:
-                logger.info(f"Run {run.id} {result} in {_duration(elapsed)}.")
+                summary = f"\n{_steps_summary(steps)}" if steps else ""
+                logger.info(f"{_outcome_text(run, result, elapsed)}{summary}")
         if result is not None:
             return run
         if timeout is not None:

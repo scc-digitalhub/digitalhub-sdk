@@ -15,7 +15,8 @@ from digitalhub.entities._commons.enums import State
 from digitalhub.entities.log._base.entity import Log
 from digitalhub.entities.run._base.processor import RunProcessor
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
-from digitalhub.entities.run._base.status import RunStatusWorkflow
+from digitalhub.entities.run._base.spec import RunSpecFunction, RunSpecWorkflow
+from digitalhub.entities.run._base.status import RunStatus, RunStatusWorkflow, WorkflowStep
 from digitalhub.utils.exceptions import BackendError, BuilderError, EntityError
 from digitalhub.utils.generic_utils import encode_string
 
@@ -33,7 +34,7 @@ def _executable() -> Mock:
     return executable
 
 
-def _waiting_run(monkeypatch, action: str = "job", **status) -> SimpleNamespace:
+def _waiting_run(monkeypatch, action: str = "job", spec=None, **status) -> SimpleNamespace:
     """Run of the given action, still running unless ``status`` says otherwise."""
     monkeypatch.setattr(
         run_processor_module.entity_factory,
@@ -43,8 +44,8 @@ def _waiting_run(monkeypatch, action: str = "job", **status) -> SimpleNamespace:
     return SimpleNamespace(
         id="run-id",
         kind=f"function+{action}:run",
-        spec=SimpleNamespace(task=f"function+{action}://project/function:function-id"),
-        status=SimpleNamespace(**{"state": State.RUNNING.value, **status}),
+        spec=SimpleNamespace(task=f"function+{action}://project/function:function-id") if spec is None else spec,
+        status=RunStatus(**{"state": State.RUNNING.value, **status}),
     )
 
 
@@ -211,54 +212,140 @@ def test_wait_logs_the_start_each_state_change_and_the_end(monkeypatch, caplog) 
     ]
 
 
-class _StatusWithSteps(RunStatusWorkflow):
-    step_states: dict[str, tuple[str, float | None]]
-
-    def steps(self) -> dict[str, tuple[str, float | None]]:
-        return self.step_states
-
-
-def test_wait_logs_each_step_of_a_workflow_run_that_appears_or_changes(monkeypatch, caplog) -> None:
-    download = "download-data (job)"
-    spire = "process-spire (job)"
-    statuses = iter(
-        [
-            _StatusWithSteps(state=State.RUNNING.value, step_states={download: ("Pending", None)}),
-            _StatusWithSteps(state=State.RUNNING.value, step_states={download: ("Running", None)}),
-            _StatusWithSteps(state=State.RUNNING.value, step_states={download: ("Running", None)}),
-            _StatusWithSteps(
-                state=State.RUNNING.value,
-                step_states={download: ("Succeeded", 62.0), spire: ("Running", None)},
-            ),
-            _StatusWithSteps(
-                state=State.COMPLETED.value,
-                step_states={download: ("Succeeded", 62.0), spire: ("Failed", 30.4)},
-            ),
-        ]
-    )
+def _wait_through(monkeypatch, caplog, statuses: list, clock: list[float], spec=None) -> list[str]:
+    """Wait for a run whose refresh gives the next of ``statuses`` at each poll, and return the log."""
+    values = iter(statuses)
     processor = RunProcessor(Mock())
-    processor.crud_processor.refresh_context_entity = Mock(
-        side_effect=lambda run: setattr(run, "status", next(statuses))
-    )
-    run = _waiting_run(monkeypatch)
-    clock_values = iter([0.0, 0.0, 5.0, 10.0, 15.0, 133.4])
+    processor.crud_processor.refresh_context_entity = Mock(side_effect=lambda run: setattr(run, "status", next(values)))
+    run = _waiting_run(monkeypatch, spec=spec)
+    clock_values = iter(clock)
     monkeypatch.setattr(
         polling_module,
         "time",
         SimpleNamespace(monotonic=lambda: next(clock_values), sleep=Mock()),
     )
-
     with caplog.at_level(logging.INFO, logger=polling_module.logger.name):
         processor.wait(run)
+    return caplog.messages
 
-    assert caplog.messages == [
+
+@pytest.mark.parametrize(
+    ("spec", "named"),
+    [
+        (
+            RunSpecFunction(task="python+job://project/task-id", function="python://project/train-model:function-id"),
+            "train-model",
+        ),
+        (
+            RunSpecWorkflow(task="hera+pipeline://project/task-id", workflow="hera://project/pipeline:workflow-id"),
+            "pipeline",
+        ),
+    ],
+)
+def test_wait_names_the_function_or_workflow_of_the_run(monkeypatch, caplog, spec, named) -> None:
+    statuses = [RunStatus(state=State.READY.value), RunStatus(state=State.COMPLETED.value)]
+
+    messages = _wait_through(monkeypatch, caplog, statuses, [0.0, 0.0, 5.0], spec=spec)
+
+    assert messages[0] == f"Waiting for run run-id ({named}, function+job:run) to finish, state READY."
+
+
+def _pod(conditions: list[dict] | None = None, waiting: list[dict] | None = None) -> dict:
+    """Pod as Core writes it in ``status.k8s``: Kubernetes fields in camelCase, empty ones left out."""
+    pod_status: dict = {"phase": "Pending"}
+    if conditions:
+        pod_status["conditions"] = conditions
+    if waiting:
+        pod_status["containerStatuses"] = [{"name": "main", "state": {"waiting": reason}} for reason in waiting]
+    return {"metadata": {"name": "pod"}, "status": pod_status}
+
+
+def test_wait_tells_why_the_pods_of_the_run_wait(monkeypatch, caplog) -> None:
+    unschedulable = {
+        "type": "PodScheduled",
+        "status": "False",
+        "reason": "Unschedulable",
+        "message": "0/4 nodes are available: 4 Insufficient nvidia.com/gpu.",
+    }
+    scheduled = {"type": "PodScheduled", "status": "True"}
+    creating = {"reason": "ContainerCreating"}
+    backoff = {"reason": "ImagePullBackOff", "message": 'Back-off pulling image "repo/image:1"'}
+    running = {"phase": "Running", "containerStatuses": [{"name": "main", "state": {"running": {}}}]}
+    statuses = [
+        RunStatus(state=State.PENDING.value, k8s={"pods": [_pod(conditions=[unschedulable])]}),
+        RunStatus(state=State.PENDING.value, k8s={"pods": [_pod(conditions=[unschedulable])]}),
+        RunStatus(
+            state=State.PENDING.value,
+            k8s={"pods": [_pod([scheduled], [creating]), _pod([scheduled], [creating])]},
+        ),
+        RunStatus(state=State.PENDING.value, k8s={"pods": [_pod([scheduled], [backoff])]}),
+        RunStatus(state=State.RUNNING.value, k8s={"pods": [{"status": running}]}),
+        RunStatus(state=State.COMPLETED.value, k8s={"pods": [{"status": running}]}),
+    ]
+
+    messages = _wait_through(monkeypatch, caplog, statuses, [0.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0])
+
+    assert messages == [
+        (
+            "Waiting for run run-id (function+job:run) to finish, state PENDING: "
+            "0/4 nodes are available: 4 Insufficient nvidia.com/gpu."
+        ),
+        "Run run-id is PENDING: ContainerCreating.",
+        'Run run-id is PENDING: ImagePullBackOff, Back-off pulling image "repo/image:1".',
+        "Run run-id is RUNNING.",
+        "Run run-id COMPLETED in 0m25s.",
+    ]
+
+
+def test_wait_ends_a_failed_run_with_its_message(monkeypatch, caplog) -> None:
+    statuses = [
+        RunStatus(state=State.RUNNING.value),
+        RunStatus(state=State.ERROR.value, message="Container error: exit code: 1, reason: Error, "),
+    ]
+
+    messages = _wait_through(monkeypatch, caplog, statuses, [0.0, 0.0, 30.0])
+
+    assert messages[-1] == "Run run-id ERROR in 0m30s: Container error: exit code: 1, reason: Error."
+
+
+class _StatusWithSteps(RunStatusWorkflow):
+    step_states: dict[str, WorkflowStep]
+
+    def steps(self) -> dict[str, WorkflowStep]:
+        return self.step_states
+
+
+def test_wait_logs_each_step_of_a_workflow_run_and_sums_them_up_at_the_end(monkeypatch, caplog) -> None:
+    download = "download-data (job)"
+    spire = "process-spire (job)"
+    statuses = [
+        _StatusWithSteps(state=State.RUNNING.value, step_states={download: WorkflowStep("Pending")}),
+        _StatusWithSteps(state=State.RUNNING.value, step_states={download: WorkflowStep("Running")}),
+        _StatusWithSteps(state=State.RUNNING.value, step_states={download: WorkflowStep("Running")}),
+        _StatusWithSteps(
+            state=State.RUNNING.value,
+            step_states={download: WorkflowStep("Succeeded", 62.0, "0"), spire: WorkflowStep("Running")},
+        ),
+        _StatusWithSteps(
+            state=State.COMPLETED.value,
+            step_states={download: WorkflowStep("Succeeded", 62.0, "0"), spire: WorkflowStep("Failed", 30.4, "1")},
+        ),
+    ]
+
+    messages = _wait_through(monkeypatch, caplog, statuses, [0.0, 0.0, 5.0, 10.0, 15.0, 133.4])
+
+    assert messages == [
         "Waiting for run run-id (function+job:run) to finish, state RUNNING.",
         "Step download-data (job) is Pending.",
         "Step download-data (job) is Running.",
         "Step download-data (job) Succeeded in 1m02s.",
         "Step process-spire (job) is Running.",
-        "Step process-spire (job) Failed in 0m30s.",
-        "Run run-id COMPLETED in 2m13s.",
+        "Step process-spire (job) Failed in 0m30s, exit code 1.",
+        (
+            "Run run-id COMPLETED in 2m13s.\n"
+            "  download-data (job)  Succeeded  1m02s\n"
+            "  process-spire (job)  Failed     0m30s  exit code 1"
+        ),
     ]
 
 

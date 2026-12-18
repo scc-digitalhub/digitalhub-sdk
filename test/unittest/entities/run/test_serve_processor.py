@@ -12,6 +12,7 @@ import digitalhub.entities.run._base.polling as polling_module
 import digitalhub.entities.run._base.serve_processor as serve_module
 from digitalhub.entities._commons.enums import State
 from digitalhub.entities.run._base.serve_processor import RunServeProcessor
+from digitalhub.entities.run._base.status import RunStatus
 from digitalhub.utils.exceptions import EntityError
 
 
@@ -21,7 +22,7 @@ def _serve_run(service: dict | None = None) -> SimpleNamespace:
         project="project",
         kind="function+serve:run",
         spec=SimpleNamespace(task="function+serve://project/function:function-id"),
-        status=SimpleNamespace(state=State.RUNNING.value, service=service),
+        status=RunStatus(state=State.RUNNING.value, service=service),
         _direct_service=None,
     )
 
@@ -68,7 +69,7 @@ def test_wait_logs_the_start_and_the_published_service(monkeypatch, caplog) -> N
 
     assert caplog.messages == [
         "Waiting for run run-id (function+serve:run) to deploy its service, state RUNNING.",
-        "Run run-id service deployed in 0m05s.",
+        "Run run-id service deployed at http://svc:8080 in 0m05s.",
     ]
 
 
