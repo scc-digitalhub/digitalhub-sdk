@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import logging
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -51,6 +52,24 @@ def test_wait_returns_when_the_service_is_published(monkeypatch) -> None:
 
     assert processor.crud_processor.refresh_context_entity.call_count == 2
     sleep.assert_called_once_with(1)
+
+
+def test_wait_logs_the_start_and_the_published_service(monkeypatch, caplog) -> None:
+    processor = RunServeProcessor(Mock())
+    run = _serve_run()
+    services = iter([None, {"url": "svc:8080"}])
+    processor.crud_processor.refresh_context_entity = Mock(
+        side_effect=lambda r: setattr(r.status, "service", next(services))
+    )
+    _clock(monkeypatch, 0.0, 0.0, 5.0)
+
+    with caplog.at_level(logging.INFO, logger=polling_module.logger.name):
+        processor.wait(run, poll_interval=1)
+
+    assert caplog.messages == [
+        "Waiting for run run-id (function+serve:run) to deploy its service, state RUNNING.",
+        "Run run-id service deployed in 0m05s.",
+    ]
 
 
 def test_wait_returns_when_the_deployment_fails(monkeypatch) -> None:

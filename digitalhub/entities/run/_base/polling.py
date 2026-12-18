@@ -21,8 +21,8 @@ TERMINAL_STATES = frozenset({State.STOPPED.value, State.ERROR.value, State.COMPL
 
 
 def finished(run: Run) -> str | None:
-    """Outcome of a run in a terminal state; None while it is not."""
-    return "finished" if run.status.state in TERMINAL_STATES else None
+    """Outcome of a run in a terminal state, its state; None while it is not."""
+    return run.status.state if run.status.state in TERMINAL_STATES else None
 
 
 def wait_until(
@@ -40,7 +40,8 @@ def wait_until(
     ``outcome`` returns what happened, for the log, or None to keep waiting. ``goal`` names
     what the run is waited for, in the log and in the TimeoutError raised when ``timeout``
     expires; a ``timeout`` of None waits forever. The run is checked every ``poll_interval``
-    seconds.
+    seconds. With ``log_info`` the log tells the state of the run when the wait starts, each
+    change of state and the outcome, not every check.
     """
     if timeout is not None and timeout < 0:
         raise ValueError("timeout must be non-negative.")
@@ -48,16 +49,24 @@ def wait_until(
         raise ValueError("poll_interval must be positive.")
 
     start = time.monotonic()
+    announced = False
+    last_state = None
     while True:
-        if log_info:
-            logger.info(f"Waiting for run {run.id} to {goal}...")
         crud_processor.refresh_context_entity(run)
         elapsed = time.monotonic() - start
         result = outcome(run)
         if result is not None:
             if log_info:
-                logger.info(f"Run {run.id} {result} in {elapsed:.2f} seconds.")
+                minutes, seconds = divmod(round(elapsed), 60)
+                logger.info(f"Run {run.id} {result} in {minutes}m{seconds:02d}s.")
             return run
+        state = run.status.state
+        if log_info and not announced:
+            logger.info(f"Waiting for run {run.id} ({run.kind}) to {goal}, state {state}.")
+            announced = True
+        elif log_info and state != last_state:
+            logger.info(f"Run {run.id} is {state}.")
+        last_state = state
         if timeout is not None:
             remaining = timeout - elapsed
             if remaining <= 0:

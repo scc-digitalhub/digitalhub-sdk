@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import logging
 from threading import current_thread
 from types import SimpleNamespace
 from unittest.mock import Mock, call
@@ -174,6 +175,53 @@ def test_wait_returns_without_sleep_for_terminal_state(monkeypatch) -> None:
 
     processor.crud_processor.refresh_context_entity.assert_called_once_with(run)
     sleep.assert_not_called()
+
+
+def _through_states(*states: str):
+    """Fake refresh that moves the run to the next of ``states`` at each poll."""
+    values = iter(states)
+    return lambda run: setattr(run.status, "state", next(values))
+
+
+def _wait_with_log(monkeypatch, caplog, states: list[str], clock: list[float], log_info: bool = True) -> list[str]:
+    processor = RunProcessor(Mock())
+    processor.crud_processor.refresh_context_entity = Mock(side_effect=_through_states(*states))
+    run = _waiting_run(monkeypatch)
+    clock_values = iter(clock)
+    monkeypatch.setattr(
+        polling_module,
+        "time",
+        SimpleNamespace(monotonic=lambda: next(clock_values), sleep=Mock()),
+    )
+    with caplog.at_level(logging.INFO, logger=polling_module.logger.name):
+        processor.wait(run, log_info=log_info)
+    return caplog.messages
+
+
+def test_wait_logs_the_start_each_state_change_and_the_end(monkeypatch, caplog) -> None:
+    states = [State.READY.value, State.RUNNING.value, State.RUNNING.value, State.COMPLETED.value]
+
+    messages = _wait_with_log(monkeypatch, caplog, states, [0.0, 0.0, 5.0, 10.0, 133.4])
+
+    assert messages == [
+        "Waiting for run run-id (function+job:run) to finish, state READY.",
+        "Run run-id is RUNNING.",
+        "Run run-id COMPLETED in 2m13s.",
+    ]
+
+
+def test_wait_logs_only_the_end_of_a_run_already_finished(monkeypatch, caplog) -> None:
+    messages = _wait_with_log(monkeypatch, caplog, [State.ERROR.value], [10.0, 10.25])
+
+    assert messages == ["Run run-id ERROR in 0m00s."]
+
+
+def test_wait_without_log_info_logs_nothing(monkeypatch, caplog) -> None:
+    states = [State.READY.value, State.COMPLETED.value]
+
+    messages = _wait_with_log(monkeypatch, caplog, states, [0.0, 0.0, 5.0], log_info=False)
+
+    assert messages == []
 
 
 def test_wait_sleeps_only_between_polls_and_times_out(monkeypatch) -> None:
