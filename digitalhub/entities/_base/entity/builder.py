@@ -37,6 +37,7 @@ class EntityBuilder(ABC, Generic[EntityT_co]):
     ENTITY_SPEC_CLASS: type[Spec]
     ENTITY_STATUS_CLASS: type[Status]
     ENTITY_KIND: str
+    ENTITY_SCHEMES: tuple[str, ...] = ()
 
     def __init__(self) -> None:
         for name in ("ENTITY_TYPE", "ENTITY_CLASS", "ENTITY_SPEC_CLASS", "ENTITY_STATUS_CLASS", "ENTITY_KIND"):

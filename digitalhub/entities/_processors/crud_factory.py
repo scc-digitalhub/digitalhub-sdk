@@ -7,6 +7,7 @@ from __future__ import annotations
 import builtins
 import typing
 from typing import Any, Generic, TypeVar
+from urllib.parse import urlparse
 
 from digitalhub.context.api import get_default_store
 from digitalhub.entities._commons.enums import State
@@ -17,6 +18,7 @@ from digitalhub.entities._mixin.material.utils import build_register_name, build
 from digitalhub.entities._processors.context.crud import ContextEntityCRUDProcessor
 from digitalhub.entities._processors.context.executable import ContextEntityExecutableProcessor
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
+from digitalhub.factory.registry import registry
 from digitalhub.utils.file_utils import eval_local_source
 from digitalhub.utils.types import SourcesOrListOfSources
 from digitalhub.utils.uri_utils import has_sql_scheme
@@ -211,9 +213,11 @@ class MaterialEntityCRUD(ContextEntityCRUD[MaterialEntityT]):
             if len(source) != 1:
                 raise ValueError(f"register_{self.entity_type} requires a single source path.")
             source = source[0]
-        if has_sql_scheme(source):
+        builder = registry.get_entity_builder(entity_kind, entity_type=self.entity_type)
+        declared_scheme = urlparse(source).scheme in builder.ENTITY_SCHEMES
+        if not declared_scheme and has_sql_scheme(source):
             source = build_sql_path(project, source)
-        name = build_register_name(name, source, entity_kind)
+        name = build_register_name(name, source, entity_kind, declared_scheme)
         processor = ContextEntityCRUDProcessor()
         entity = processor.build_context_entity_from_params(
             entity_type=self.entity_type,

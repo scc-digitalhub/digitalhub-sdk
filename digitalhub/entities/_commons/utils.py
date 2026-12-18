@@ -59,15 +59,18 @@ def build_log_name_from_source(source: str | list[str]) -> str:
 
     source_category = map_uri_scheme(source)
     if source_category == SchemeCategory.SQL.value:
-        source_name = parse_sql_path(source)["table"]
-    elif source_category == SchemeCategory.LOCAL.value:
+        return slugify_string(parse_sql_path(source)["table"])
+    if source_category == SchemeCategory.LOCAL.value:
         source_path = Path(source)
-        source_name = source_path.stem if source_path.is_file() else source_path.name
-    else:
-        parsed_source = urlparse(source)
-        source_path = Path(unquote(parsed_source.path.rstrip("/")))
-        source_name = source_path.stem or parsed_source.netloc
-    return slugify_string(source_name)
+        return slugify_string(source_path.stem if source_path.is_file() else source_path.name)
+    return build_name_from_uri(source)
+
+
+def build_name_from_uri(uri: str) -> str:
+    """Build an entity name from the last part of the URI path, or from its host."""
+    parsed_uri = urlparse(uri)
+    uri_path = Path(unquote(parsed_uri.path.rstrip("/")))
+    return slugify_string(uri_path.stem or parsed_uri.netloc)
 
 
 def build_log_path_as_partition(

@@ -31,6 +31,7 @@ class BuilderDef:
     base: type[EntityBuilder]
     mixins: tuple[type, ...] = field(default=(), kw_only=True)
     shortcuts: tuple[CrudPlugin, ...] = field(default=(), kw_only=True)
+    schemes: tuple[str, ...] = field(default=(), kw_only=True)
 
     def plugin(
         self,
@@ -46,5 +47,6 @@ class BuilderDef:
             ENTITY_CLASS = self.entity
             ENTITY_SPEC_CLASS = self.spec
             ENTITY_STATUS_CLASS = self.status
+            ENTITY_SCHEMES = self.schemes
 
         return EntityPlugin(builder=Builder, shortcuts=self.shortcuts, runtime_builder=runtime_builder)

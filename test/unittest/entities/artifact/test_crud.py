@@ -17,6 +17,7 @@ from digitalhub.entities._processors.context.crud import ContextEntityCRUDProces
 from digitalhub.entities._processors.context.material import ContextEntityMaterialProcessor
 from digitalhub.entities.artifact._base.entity import Artifact
 from digitalhub.factory.entity import entity_factory
+from digitalhub.factory.registry import registry
 
 
 def test_register_artifact_delegates_to_base_with_specific_kind(monkeypatch) -> None:
@@ -81,6 +82,49 @@ def test_register_base_artifact_uses_source_as_path_and_infers_name(monkeypatch)
     assert artifact.spec.path == source[0]
     assert artifact.spec.src_path == "s3://my-bucket/incoming/my-model.pkl"
     assert artifact.status.state == State.READY.value
+
+
+def _declare_schemes(monkeypatch, *schemes: str) -> None:
+    builder = registry.get_entity_builder(EntityKinds.ARTIFACT_ARTIFACT.value)
+    monkeypatch.setattr(type(builder), "ENTITY_SCHEMES", schemes)
+    monkeypatch.setattr(crud_factory, "kind_warning", Mock())
+    monkeypatch.setattr(ContextEntityCRUDProcessor, "create_context_entity", Mock(side_effect=lambda obj: obj))
+
+
+@pytest.mark.parametrize(
+    ("name", "expected_name"),
+    [
+        ("llama3", "llama3"),
+        (None, "llama3-latest"),
+    ],
+)
+def test_register_keeps_a_source_whose_scheme_the_kind_declares(monkeypatch, name, expected_name) -> None:
+    _declare_schemes(monkeypatch, "ollama")
+    name_warning = Mock()
+    monkeypatch.setattr(material_utils, "name_warning", name_warning)
+
+    artifact = artifact_base_crud.register_base_artifact(
+        project="my-project",
+        source="ollama://llama3:latest",
+        entity_kind=EntityKinds.ARTIFACT_ARTIFACT.value,
+        name=name,
+    )
+
+    assert artifact.spec.path == "ollama://llama3:latest"
+    assert artifact.name == expected_name
+    assert name_warning.called is (name is None)
+
+
+def test_register_rejects_a_scheme_the_kind_does_not_declare(monkeypatch) -> None:
+    _declare_schemes(monkeypatch, "other")
+
+    with pytest.raises(ValueError, match="Unknown scheme 'ollama'"):
+        artifact_base_crud.register_base_artifact(
+            project="my-project",
+            source="ollama://llama3:latest",
+            entity_kind=EntityKinds.ARTIFACT_ARTIFACT.value,
+            name="llama3",
+        )
 
 
 @pytest.mark.parametrize(

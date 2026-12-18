@@ -109,6 +109,7 @@ python = "digitalhub_runtime_python:entity_plugins"
 `entity_plugins` lists what the runtime brings:
 
 - the **kinds** it adds. An executable kind comes with its actions, and each action with its task kind and run kind. Each kind is declared once with its entity, spec and status classes (`ExecFamily`, `Action`, `BuilderDef`). `FunctionDef`, `WorkflowDef`, `TaskDef`, `RunDef` and `ModelDef` default to the core classes, so a runtime names only the spec and the classes of its own;
+- the **URI schemes** of a kind that the SDK does not know, such as `ollama` in modelserve (`schemes=("ollama",)`). The register of that kind keeps such a source as its path, takes the name from its path or host, and does not interpret it otherwise. Other kinds, and schemes nobody declares, still fail. There is no store for these schemes, so their files cannot be downloaded;
 - its **shortcut functions**, such as `log_mlflow()` in modelserve. Only model kinds have them: functions and workflows are created with `new_function(kind=...)` and `new_workflow(kind=...)`;
 - the **runtime** that executes its runs in the SDK, locally or inside the container. A runtime whose runs execute only in Core, such as container, has none.
 

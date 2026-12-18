@@ -119,6 +119,25 @@ def test_builder_def_generates_a_builder_with_its_classes() -> None:
     assert builder.ENTITY_STATUS_CLASS is DataitemStatus
 
 
+def test_builder_def_gives_the_builder_the_uri_schemes_of_its_kind() -> None:
+    declaration = BuilderDef(
+        EntityKinds.DATAITEM_TABLE,
+        DataitemTable,
+        DataitemSpecTable,
+        DataitemStatus,
+        base=DataitemBuilder,
+        schemes=("ollama",),
+    )
+
+    assert declaration.plugin().builder.ENTITY_SCHEMES == ("ollama",)
+
+
+def test_kinds_declare_no_uri_schemes_by_default() -> None:
+    assert _table().plugin().builder.ENTITY_SCHEMES == ()
+    assert registry.get_entity_builder(EntityKinds.ARTIFACT_ARTIFACT.value).ENTITY_SCHEMES == ()
+    assert registry.get_entity_builder("not-installed", entity_type="model").ENTITY_SCHEMES == ()
+
+
 @pytest.mark.parametrize(
     ("declaration", "entity", "status", "base"),
     [

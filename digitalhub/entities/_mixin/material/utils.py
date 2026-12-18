@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from digitalhub.entities._commons.utils import build_log_name_from_source, ensure_instance
+from digitalhub.entities._commons.utils import build_log_name_from_source, build_name_from_uri, ensure_instance
 from digitalhub.stores.data.api import get_store
 from digitalhub.utils.logger.logger import get_logger
 from digitalhub.utils.uri_utils import parse_sql_path
@@ -33,13 +33,15 @@ def name_warning(inferred_name: str, entity_kind: str) -> None:
     logger.warning(f"Name not provided for '{entity_kind}'. Inferred name: '{inferred_name}'.")
 
 
-def build_register_name(name: str | None, source: str, entity_kind: str) -> str:
+def build_register_name(name: str | None, source: str, entity_kind: str, declared_scheme: bool = False) -> str:
     """
     Return the name, or build it from the source and warn about the inferred name.
+
+    A source whose scheme the kind declares is not interpreted: the name comes from its path or host.
     """
     if name is not None:
         return name
-    name = build_log_name_from_source(source)
+    name = build_name_from_uri(source) if declared_scheme else build_log_name_from_source(source)
     name_warning(inferred_name=name, entity_kind=entity_kind)
     return name
 
